@@ -1,0 +1,47 @@
+# Later: after the first build
+
+Nothing here is needed for the first build in `BRIEF.md`. Don't build from it until the user says so.
+
+## Decided by the user
+
+- **Layers:** going down is going back in time. Each layer is a different part of the hotel and an earlier decade. Boss rooms are bigger than normal floors, still enclosed, and feel very different.
+- **Layer one:** vending machine, generator, lost luggage, badge machine, then the Night Guard.
+- **The collecting pattern**, the game's most repeated floor: stand in a zone and collect random finds of different rarities. Few upgrades: more finds, rarer finds, more per find. You get the common ones first, and luck from deeper floors brings you back to finish the set.
+- **Floor three, lost luggage:** suitcases slide down a chute. You hit them until they burst and the contents fly to you. Bigger trunks and rare golden ones come later.
+- **Floor four, badge machine:** stand on a mat and an old machine stamps a random staff title, shown over your head.
+- **First boss, the Night Guard:** a tall, faceless guard with a flashlight. You never attack, and it never hits you, because that would be too violent with a human-like figure. Survive until time runs out: a sweeping beam, freezing while it looks, lights out with a few safe lit spots, and flashing floor sections. Upgrades give more hearts.
+- **Restart:** a boss win rescues someone and always sends you back to the top. Permanent upgrades must be strong enough to skip the early floors or make them much faster. Bulbs found stay lit, but their boosts reset.
+- **Rebirth tokens** come from beating the same boss again on later runs. Rescued people forget you and sell permanent upgrades for tokens.
+- **First rescue, the restocker:** went down for more stock. In the guard's office: "I won't forget this." After the restart, at the machine: "Oh, hi. First day?"
+- **Second rescue, the front desk person:** sells upgrades for the whole hotel. Each run they hand you a numbered shift card and greet you as new. The lobby is a full room by then.
+- **Upgrade trees:** rare, two or three in the whole game, the first in layer two. Pads on the floor that you step on to buy, costing money or any nearby currency.
+- **Deeper activities:** leaking pipes (run to each leak and turn the valve) and laundry. The electrician is another person to rescue.
+- **Ending:** the last repairman, who was the last elevator operator, waits at the bottom to be replaced. The letters were for them.
+
+## The agent's reading, to confirm
+
+The first win over each boss restarts the run. Beating that boss again pays tokens and lets you continue down; otherwise layer two could never be reached.
+
+## Proposals, not agreed
+
+- **Layer themes:** 1 staff basement, today. 2 laundry and waterworks, 1970s. 3 kitchen and restaurant, 1950s. 4 guest floors on opening night, 1930s. The elevator looks newer the deeper it goes, and at the bottom the doors open on the same lobby, bright and full of people.
+- **Rooms:** layer 2 laundry in steps, pipes, a traveling salesman, the first tree. Layer 3 kitchen in steps, and a wine cellar that ages bottles while you're away. Layer 4 room service, a telephone switchboard, the second tree. One collection per layer. Background is in `C:/Users/easce/Projects/Improvement&Research/notes/incremental-rooms.md`.
+- **Luggage** gives old room keys as a currency. Some cases carry the last repairman's name tag.
+- **Badges** give the luck for rare bulbs and cost only earned currency. The rarest is "The Last Repairman".
+- **Night Guard:** an empty ballroom with pillars. A wall clock runs to 6:00 AM, then the guard walks away and the office unlocks. A later upgrade makes the clock faster.
+- **Restart:** resets coins, wall upgrades, keys, and bulb boosts. Keeps lit bulbs, badges, tokens, and rescued people. The first win also pays a few tokens, so there is something to buy at once.
+- **Restocker sells** double coins, a machine that starts fast, and a head start. **Front desk sells** already repaired floors and more hearts. **Electrician sells** keeping part of the bulb boosts; the user suggested such an upgrade but was not sure.
+- **Trees:** pads joined by wires that light up when bought, each lane improving another room.
+- **Others to rescue:** night clerk, bellhop, cook, housekeeper, a guest who never checked out.
+- **Guests phoning the front desk** with small requests, as a later update.
+- Early clues to the last repairman, such as old repairs on each floor.
+
+## Rules to respect
+
+- Roblox [bans simulated gambling](https://about.roblox.com/community-standards), and [selling random items or luck](https://create.roblox.com/docs/production/monetization/paid-random-items) brings extra rules. Keep bulbs and badges payable only with earned currency.
+- Aim for a Mild [content rating](https://create.roblox.com/docs/production/promotion/content-maturity): no jumpscares or gore. Checked 20 December 2026 for the earlier brief; re-check before the Night Guard.
+
+## Tried and dropped
+
+- A piston that launches you into the air to collect gears, as floor three: too weak. Roblox trampoline games had faded.
+- An upgrade tree in layer one.
