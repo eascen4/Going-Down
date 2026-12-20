@@ -24,7 +24,7 @@ An incremental game on Roblox with a story. You ride an old hotel's elevator dow
   - The machine is rounded and red, lit inside, with a round sign. The elevator is the one beautiful thing: patterned brass doors in a stepped frame.
   - Normal third-person camera.
   - The old lobbies looked fake and flat: walls blown out white, coins hard to see, text cut off. Avoid all three.
-  - Left to the agent: the restocking things sit in a shallow alcove, light shows under the staff door, one lamp dips slightly now and then, the camera zooms out 16 studs at most, the elevator is dim until repaired, and there are five panels until the upgrades are settled.
+  - Left to the agent: the restocking things sit in a shallow alcove, light shows under the staff door, one lamp dips slightly now and then, the camera zooms out 16 studs at most, the elevator is dim until repaired, and there are five panels with big amber buttons and blank plates until the upgrades are settled. The first view tilts down so the machine shows above the player's head. The jacket and a cap match the machine's red.
 - **Floor two:** a dark room with a dead generator. Stand in a zone and your character cranks it automatically. Cranking gives light bulbs of different rarities. Each type found lights up on the wall, so the room gets brighter. Power makes the vending machine faster.
 - **Pace of the first five minutes:** see the table. The user approved the sequence; the times are guesses.
 
@@ -71,7 +71,7 @@ Floor one, the elevator ride, and a rougher floor two, for one player. The lobby
 
 One step per session. Each ends with the user's yes.
 
-1. **Floor one's room.** Settle the layout and details with the user, then a gray version at real size with real lighting to walk through, then the finished look. *The gray version is built and waits for the user's walk-through.*
+1. **Floor one's room.** Settle the layout and details with the user, then a gray version at real size with real lighting to walk through, then the finished look. *The user approved the layout and size. The finished look is built and waits for their yes.*
 2. **Floor one's job.** Coins, pickup, sound, and wall upgrades, until sweeping feels good.
 3. **Opening and elevator.** The lobby view, the jam, the repair, and the ride.
 4. **Floor two.** The crank, the bulbs, and the faster vending machine.
