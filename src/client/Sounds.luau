@@ -4,7 +4,7 @@ local SoundService = game:GetService("SoundService")
 
 type Clip = { asset: number, volume: number, voices: number, seconds: number? }
 local clips: { [string]: Clip } = {
-	coin = { asset = 130378474223829, volume = 0.28, voices = 6 }, -- DS Coin Pickup
+	coin = { asset = 130378474223829, volume = 0.17, voices = 6 }, -- DS Coin Pickup
 	clink = { asset = 9125445715, volume = 0.16, voices = 2 }, -- PSE Coins Drop 3 Inch Medallions 11
 	rattle = { asset = 9116797024, volume = 0.4, voices = 2, seconds = 0.8 }, -- PSE Metal Rattle Thick Shake 2
 	press = { asset = 9120103801, volume = 0.6, voices = 1 }, -- PSE Toggle Switch Metal Industrial 32

@@ -85,7 +85,7 @@ One step per session. Each ends with the user's yes.
 4. **Floor two.** The crank, the bulbs, and the faster vending machine.
 5. **The ten-minute playtest** against the three questions.
 
-The room is ordinary parts in `place.rbxl` (`Workspace.FloorOne`), which is not in git, including the repair sign. Floor one's rules are `src/shared/FloorOne.luau`, its numbers `src/shared/Balance.luau`, and `tests/pacing.test.luau` simulates a player walking the real floor. The old lobby builder is gone. `pressElevator` and the ride timer are kept in the rules, with their tests, for step 3, but nothing in the game calls them yet. The place on Roblox is new.
+The room is ordinary parts in the place on Roblox (`Workspace.FloorOne`), which is not in git, including the repair sign. Floor one's rules are `src/shared/FloorOne.luau`, its numbers `src/shared/Balance.luau`, and `tests/pacing.test.luau` simulates a player walking the real floor. The old lobby builder is gone. `pressElevator` and the ride timer are kept in the rules, with their tests, for step 3, but nothing in the game calls them yet.
 
 ## Risks
 
