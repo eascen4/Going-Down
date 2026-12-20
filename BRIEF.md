@@ -18,13 +18,13 @@ An incremental game on Roblox with a story. You ride an old hotel's elevator dow
   - Upgrades are physical panels you walk up to. Only blank wall pieces in step 1, no buying.
   - One closed staff door, no window.
   - An open snack crate, a jacket with a name tag on a hook, and a stock list that stops halfway. Nothing spilled or broken. Generic text for now, such as SNACKS; no real names.
-  - Light like the boiler room photo: warm hanging lamps, cool walls, dark corners. Every coin on the floor must be visible on a phone.
+  - Light like the boiler room photo: warm hanging lamps, cool walls, dark corners, not an evenly bright room. Every coin on the floor must be visible on a phone. The machine's window must not wash out the snacks.
   - Walls blue-green below and old plaster above, not too blue. Plain gray floor.
   - Stylized but detailed, worn but still working. Not just blocks.
   - The machine is rounded and red, lit inside, with a round sign. The elevator is the one beautiful thing: patterned brass doors in a stepped frame.
   - Normal third-person camera.
   - The old lobbies looked fake and flat: walls blown out white, coins hard to see, text cut off. Avoid all three.
-  - Left to the agent: the restocking things sit in a shallow alcove, light shows under the staff door, one lamp dips slightly now and then, the camera zooms out 16 studs at most, the elevator is dim until repaired, and there are five panels with big amber buttons and blank plates until the upgrades are settled. The first view tilts down so the machine shows above the player's head. The jacket and a cap match the machine's red.
+  - Left to the agent: the restocking things sit in a shallow alcove, light shows under the staff door, one lamp dips slightly now and then, the camera zooms out 16 studs at most, the elevator is dim until repaired, and there are five panels with big amber buttons and blank plates until the upgrades are settled. The first view tilts down so the machine shows above the player's head. The jacket and a cap match the machine's red. Roblox draws simpler, flatter light at low graphics levels, even in Studio on Automatic, so the dark corners are shading painted on the walls, floor, and ceiling, not only missing light. Check any light change at levels 1 and 21.
 - **Floor two:** a dark room with a dead generator. Stand in a zone and your character cranks it automatically. Cranking gives light bulbs of different rarities. Each type found lights up on the wall, so the room gets brighter. Power makes the vending machine faster.
 - **Pace of the first five minutes:** see the table. The user approved the sequence; the times are guesses.
 
