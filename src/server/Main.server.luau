@@ -1,137 +1,112 @@
+-- Runs floor one for each player. The server owns coins, cash and levels; clients only draw them.
 local Players = game:GetService("Players")
-local Storage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
-local rules = require(Storage.Shared.Balance)
-local lobby = require(Storage.Shared.Lobby).new(rules)
-local room = require(script.Parent.Room)
-local buy = Instance.new("RemoteEvent")
-buy.Name = "BuyUpgrade"
-buy.Parent = Storage
+local Storage = game:GetService("ReplicatedStorage")
+local Balance = require(Storage.Shared.Balance)
+local FloorOne = require(Storage.Shared.FloorOne)
 
-local prompt = Instance.new("ProximityPrompt")
-prompt.ObjectText = `Floor 2 · ${rules.elevatorCost}`
-prompt.ActionText = "Repair and descend"
-prompt.MaxActivationDistance = 7
-prompt.RequiresLineOfSight = false
-prompt.Parent = room.button
+type Floor = typeof(FloorOne.new(Balance, math.random))
 
-local sign = Instance.new("SurfaceGui")
-sign.Face = Enum.NormalId.Back
-sign.CanvasSize = Vector2.new(780, 165)
-sign.Parent = room.lobby:WaitForChild("Lintel")
-local price = Instance.new("TextLabel")
-price.Size = UDim2.fromScale(1, 1)
-price.BackgroundTransparency = 1
-price.TextSize = 108
-price.Font = Enum.Font.GothamMedium
-price.TextColor3 = Color3.fromRGB(255, 229, 177)
-price.Text = prompt.ObjectText
-price.Parent = sign
+local function remote(name: string): RemoteEvent
+	local event = Instance.new("RemoteEvent")
+	event.Name = name
+	event.Parent = Storage
+	return event
+end
+local drop = remote("Drop")
+local collect = remote("Collect")
 
-local player = Players:GetPlayers()[1] or Players.PlayerAdded:Wait()
-player:SetAttribute("Cash", 0)
-player:SetAttribute("Floor", 1)
-local function characterRoot(): BasePart?
+local floors: { [Player]: Floor } = {}
+
+local function rootOf(player: Player): BasePart?
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if not humanoid or humanoid.Health <= 0 then
-		return nil
-	end
-	return humanoid.RootPart
+	return if humanoid and humanoid.Health > 0 then humanoid.RootPart else nil
 end
 
-buy.OnServerEvent:Connect(function(sender, upgrade)
-	if sender == player and typeof(upgrade) == "string" and lobby:buy(upgrade) then
-		player:SetAttribute(upgrade, true)
-		player:SetAttribute("Cash", lobby.cash)
+-- Clients read everything they show from these attributes.
+local function publish(player: Player, floor: Floor)
+	player:SetAttribute("Cash", floor.cash)
+	for _, upgrade in Balance.upgrades do
+		player:SetAttribute(upgrade.key, floor:level(upgrade.key))
 	end
+end
+
+local function join(player: Player)
+	-- Wait until the player's device has loaded, so the first coins are seen.
+	while player.Presence ~= Enum.PlayerPresence.Connected or not player.Character do
+		task.wait(0.1)
+		if not player.Parent then
+			return
+		end
+	end
+	local floor = FloorOne.new(Balance, math.random)
+	floors[player] = floor
+	publish(player, floor)
+end
+Players.PlayerAdded:Connect(join)
+for _, player in Players:GetPlayers() do
+	task.spawn(join, player)
+end
+Players.PlayerRemoving:Connect(function(player)
+	floors[player] = nil
 end)
 
-local coins: { [number]: Part } = {}
-local function drop(id: number, lane: number)
-	local coin = room.coinDrop()
-	-- Split a double drop across the machine so both coins stay visible.
-	local offset = if lane == 0 then math.random(-4, 4) else lane * math.random(1, 4)
-	local target = Vector3.new(coin.Position.X + offset, 0.2, math.random(-5, -1))
-	local tween = TweenService:Create(
-		coin,
-		TweenInfo.new(rules.coinFallSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
-		{ Position = target }
-	)
-	tween.Completed:Once(function()
-		if lobby.floor == 1 and not lobby.riding then
-			coins[id] = coin
-		else
-			coin:Destroy()
+local wall = workspace:WaitForChild("FloorOne"):WaitForChild("UpgradeWall")
+for index, upgrade in Balance.upgrades do
+	local button = wall:WaitForChild(`Panel{index}`):WaitForChild("Button") :: BasePart
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "Buy"
+	prompt.ObjectText = upgrade.name
+	prompt.ActionText = "Buy"
+	prompt.MaxActivationDistance = Balance.buyDistance
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = button
+	prompt.Triggered:Connect(function(player)
+		local floor, root = floors[player], rootOf(player)
+		if
+			floor
+			and root
+			and (root.Position - button.Position).Magnitude <= Balance.buyDistance + 4
+			and floor:buy(upgrade.key)
+		then
+			publish(player, floor)
 		end
 	end)
-	tween:Play()
 end
 
-local passenger: BasePart? = nil
-local start = room.rideStart
-prompt.Triggered:Connect(function(sender)
-	local root = characterRoot()
-	if
-		sender ~= player
-		or not root
-		or (root.Position - room.button.Position).Magnitude > prompt.MaxActivationDistance
-	then
+collect.OnServerEvent:Connect(function(player, ids)
+	local floor = floors[player]
+	if not floor or typeof(ids) ~= "table" or #ids > Balance.maxOnFloor then
 		return
 	end
-	if not lobby:pressElevator() then
-		return
+	local root = rootOf(player)
+	local allowed = floor:value("reach") + Balance.pickupSlack
+	local refused = {}
+	for _, id in ids do
+		local coin = floor:coin(id)
+		if coin then
+			local away = if root
+				then math.sqrt((root.Position.X - coin.x) ^ 2 + (root.Position.Z - coin.z) ^ 2)
+				else math.huge
+			if away <= allowed then
+				floor:collect(id)
+			else
+				table.insert(refused, coin)
+			end
+		end
 	end
-	prompt.Enabled = false
-	player:SetAttribute("Cash", lobby.cash)
-	player:SetAttribute("Riding", true)
-	for _, coin in coins do
-		coin:Destroy()
+	player:SetAttribute("Cash", floor.cash)
+	if #refused > 0 then
+		-- Put back coins the client took from too far away.
+		drop:FireClient(player, refused, true)
 	end
-	table.clear(coins)
-	passenger = root
-	root.Anchored = true
-	root.CFrame = start
 end)
 
 RunService.Heartbeat:Connect(function(dt)
-	local root = characterRoot()
-	if lobby.floor == 2 or (not root and not lobby.riding) then
-		return
-	end
-	local drops = lobby:advance(dt)
-	for index, id in drops do
-		drop(id, if #drops == 1 then 0 elseif index % 2 == 1 then -1 else 1)
-	end
-	if lobby.riding or lobby.floor == 2 then
-		local t = lobby.rideElapsed
-		local door = rules.doorSeconds
-		local progress = math.clamp((t - door) / (rules.rideSeconds - 2 * door), 0, 1)
-		local closed = math.clamp(math.min(t, rules.rideSeconds - t) / door, 0, 1)
-		room.move(progress, closed)
-		if root then
-			root.Anchored = true
-			root.CFrame = start - Vector3.new(0, room.depth * progress, 0)
-		end
-		if lobby.floor == 2 then
-			room.arrive()
-			if root then
-				root.Anchored = false
-			end
-			if passenger and passenger.Parent then
-				passenger.Anchored = false
-			end
-			player:SetAttribute("Floor", 2)
-			player:SetAttribute("Riding", false)
-		end
-	elseif root then
-		for id, coin in coins do
-			if (root.Position - coin.Position).Magnitude <= 5 and lobby:collect(id) then
-				coins[id] = nil
-				coin:Destroy()
-				player:SetAttribute("Cash", lobby.cash)
-			end
+	for player, floor in floors do
+		for _, coins in floor:advance(dt) do
+			drop:FireClient(player, coins, false)
 		end
 	end
 end)

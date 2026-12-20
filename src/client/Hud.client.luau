@@ -1,76 +1,151 @@
-local player = game:GetService("Players").LocalPlayer
-local storage = game:GetService("ReplicatedStorage")
-local rules = require(storage:WaitForChild("Shared"):WaitForChild("Balance"))
-local buy = storage:WaitForChild("BuyUpgrade") :: RemoteEvent
+-- Always on screen: your coins, with every price right below them.
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local StarterGui = game:GetService("StarterGui")
+local Storage = game:GetService("ReplicatedStorage")
+local Balance = require(Storage:WaitForChild("Shared"):WaitForChild("Balance"))
+local Format = require(script.Parent:WaitForChild("Format"))
+local player = Players.LocalPlayer
+
+-- Roblox's player list would cover the prices, and one player doesn't need it.
+StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
+
+local rgb = Color3.fromRGB
+local DARK, CREAM = rgb(24, 22, 20), rgb(255, 240, 208)
+local AMBER, MUTED = rgb(255, 182, 64), rgb(176, 164, 142)
+local ROW, WIDTH = 24, 196
+local PURSE = 42 -- the height of the coin total
+local REPAIR = #Balance.upgrades + 1
+
 local gui = Instance.new("ScreenGui")
-gui.Name = "LobbyHud"
+gui.Name = "Hud"
 gui.ResetOnSpawn = false
+-- Use the empty strip beside the Roblox menu, so the prices stay clear of a phone's jump button.
+gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
 gui.Parent = player:WaitForChild("PlayerGui")
 
-local cream = Color3.fromRGB(255, 239, 202)
-local green = Color3.fromRGB(23, 46, 39)
-local brass = Color3.fromRGB(230, 184, 107)
-local function style(label: TextLabel | TextButton)
-	label.Font = Enum.Font.GothamMedium
-	label.TextColor3 = cream
-	local border = Instance.new("UIStroke")
-	border.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	border.Color = brass
-	border.Transparency = 0.5
-	border.Parent = label
+local function round(parent: Instance, radius: UDim)
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = radius
+	corner.Parent = parent
 end
 
-local status = Instance.new("TextLabel")
-status.Position = UDim2.fromOffset(12, 12)
-status.Size = UDim2.fromOffset(224, 36)
-status.BackgroundColor3 = green
-style(status)
-status.TextSize = 16
-status.Parent = gui
+local function label(parent: Instance, size: number, font: Enum.Font): TextLabel
+	local item = Instance.new("TextLabel")
+	item.BackgroundTransparency = 1
+	item.Font = font
+	item.TextSize = size
+	item.TextColor3 = CREAM
+	item.Parent = parent
+	return item
+end
 
-local function upgrade(key: string, title: string, cost: number, index: number)
-	local button = Instance.new("TextButton")
-	local function layout()
-		local size = gui.AbsoluteSize
-		if size.Y < 500 and size.X >= 560 then
-			button.Size = UDim2.fromOffset(154, 42)
-			button.Position = UDim2.new(0.5, index * 160 - 157, 1, -52)
-		else
-			button.Size = UDim2.fromOffset(176, 38)
-			button.Position = UDim2.fromOffset(12, 54 + index * 44)
-		end
+local list = Instance.new("Frame")
+list.AnchorPoint = Vector2.new(1, 0)
+list.Position = UDim2.new(1, -8, 0, 4)
+list.Size = UDim2.fromOffset(WIDTH, PURSE + ROW * REPAIR + 9)
+list.BackgroundColor3 = DARK
+list.BackgroundTransparency = 0.25
+list.Parent = gui
+round(list, UDim.new(0, 10))
+local listScale = Instance.new("UIScale")
+listScale.Parent = list
+
+local function fit()
+	local screen = gui.AbsoluteSize
+	-- Phones get the smallest size that still reads; big screens get larger text.
+	listScale.Scale = math.clamp(math.min(screen.X, screen.Y) / 600, 1, 1.5)
+end
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+fit()
+
+local icon = Instance.new("Frame")
+icon.Position = UDim2.fromOffset(14, 9)
+icon.Size = UDim2.fromOffset(26, 26)
+icon.BackgroundColor3 = rgb(255, 205, 70)
+icon.Parent = list
+round(icon, UDim.new(1, 0))
+local rim = Instance.new("UIStroke")
+rim.Color = rgb(196, 132, 30)
+rim.Thickness = 3
+rim.Parent = icon
+local amount = label(list, 34, Enum.Font.GothamBlack)
+amount.AnchorPoint = Vector2.new(0, 0.5)
+amount.Position = UDim2.fromOffset(50, 22)
+amount.TextXAlignment = Enum.TextXAlignment.Left
+local amountScale = Instance.new("UIScale")
+amountScale.Parent = amount
+
+local function cash(): number
+	return tonumber(player:GetAttribute("Cash")) or 0
+end
+
+local function row(index: number, title: string, costNow: () -> number?): () -> ()
+	local back = Instance.new("Frame")
+	back.Position =
+		UDim2.fromOffset(4, PURSE + (index - 1) * ROW + (if index == REPAIR then 3 else 0))
+	back.Size = UDim2.new(1, -8, 0, ROW - 2)
+	back.BackgroundColor3 = AMBER
+	back.Parent = list
+	round(back, UDim.new(0, 6))
+	-- Only the repair fills up, because that's what you save for.
+	local saved = Instance.new("Frame")
+	saved.BackgroundColor3 = rgb(150, 92, 30)
+	saved.Parent = back
+	round(saved, UDim.new(0, 6))
+	local name = label(back, 14, Enum.Font.GothamBold)
+	name.TextXAlignment = Enum.TextXAlignment.Left
+	name.Text = title
+	local price = label(back, 15, Enum.Font.GothamBlack)
+	price.TextXAlignment = Enum.TextXAlignment.Right
+	for _, item in { name, price } do
+		item.Position = UDim2.fromOffset(8, 0)
+		item.Size = UDim2.new(1, -16, 1, 0)
 	end
-	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
-	layout()
-	style(button)
-	button.TextSize = 15
-	button.Parent = gui
-	button.Activated:Connect(function()
-		buy:FireServer(key)
+	return function()
+		local cost = costNow()
+		local ready = cost ~= nil and cash() >= cost
+		back.BackgroundTransparency = if ready then 0 else 1
+		name.TextColor3 = if ready then DARK elseif cost then CREAM else MUTED
+		price.TextColor3 = name.TextColor3
+		price.Text = if cost then Format.number(cost) else "MAX"
+		saved.Visible = index == REPAIR and not ready
+		saved.Size = UDim2.fromScale(math.min(cash() / (cost or 1), 1), 1)
+	end
+end
+
+local refreshers = {}
+for index, upgrade in Balance.upgrades do
+	local refresh = row(index, upgrade.name, function()
+		return upgrade.costs[tonumber(player:GetAttribute(upgrade.key)) or 1]
 	end)
-	return function(cash: number, active: boolean)
-		local owned = player:GetAttribute(key) == true
-		button.Visible = active
-		button.Interactable = not owned and cash >= cost
-		button.Text = title .. (if owned then " · Owned" else ` · ${cost}`)
-		button.BackgroundColor3 = if button.Interactable then brass else green
-		button.TextColor3 = if button.Interactable then green else cream
+	table.insert(refreshers, refresh)
+end
+table.insert(
+	refreshers,
+	row(REPAIR, "Elevator repair", function()
+		return Balance.repairCost
+	end)
+)
+local function refreshAll()
+	for _, refresh in refreshers do
+		refresh()
 	end
 end
+player.AttributeChanged:Connect(refreshAll)
+refreshAll()
 
-local speed = upgrade("speed", "Faster drops", rules.speedCost, 0)
-local quantity = upgrade("quantity", "More coins", rules.quantityCost, 1)
-local function refresh()
-	local cash = tonumber(player:GetAttribute("Cash")) or 0
-	local arrived = player:GetAttribute("Floor") == 2
-	local riding = player:GetAttribute("Riding") == true
-	local destination = if arrived
-		then "Floor 2"
-		elseif riding then "Going down"
-		else `Floor 2 · ${rules.elevatorCost}`
-	status.Text = `Cash ${cash}    |    {destination}`
-	speed(cash, not arrived and not riding)
-	quantity(cash, not arrived and not riding)
-end
-player.AttributeChanged:Connect(refresh)
-refresh()
+-- The total counts up quickly instead of jumping, and swells a little while it grows.
+local shown, swell = 0, 0
+RunService.PreRender:Connect(function(dt)
+	local target = cash()
+	if target > shown then
+		shown = math.min(target, shown + math.max((target - shown) * dt * 14, dt * 20))
+		swell = math.min(1, swell + dt * 12)
+	else
+		shown = target
+		swell = math.max(0, swell - dt * 6)
+	end
+	amount.Text = Format.number(shown)
+	amountScale.Scale = 1 + 0.12 * swell
+end)

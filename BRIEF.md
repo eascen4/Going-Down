@@ -25,6 +25,15 @@ An incremental game on Roblox with a story. You ride an old hotel's elevator dow
   - Normal third-person camera.
   - The old lobbies looked fake and flat: walls blown out white, coins hard to see, text cut off. Avoid all three.
   - Left to the agent: the restocking things sit in a shallow alcove, light shows under the staff door, one lamp dips slightly now and then, the camera zooms out 16 studs at most, the elevator is dim until repaired, and there are five panels with big amber buttons and blank plates until the upgrades are settled. The first view tilts down so the machine shows above the player's head. The jacket and a cap match the machine's red. Roblox draws simpler, flatter light at low graphics levels, even in Studio on Automatic, so the dark corners are shading painted on the walls, floor, and ceiling, not only missing light. Check any light change at levels 1 and 21.
+- **Floor one's job** (settled 20 December 2026):
+  - The machine shakes by itself and drops coins on the floor. You sweep them up by walking near them.
+  - Coins fly to you with a small pop and a number, like the worms. It must feel satisfying, not weak. Golden coins get a bigger burst.
+  - Five wall upgrades: more coins per shake, faster shakes, wider pickup reach, coin value, and golden coins as a later one. You walk up to a panel to buy, and see the difference after each one.
+  - Sound: a hum, the rattle, a coin sound that stays pleasant when it repeats, and the elevator's bell. Only sounds free to use on Roblox.
+  - The elevator shows its repair price. Paying, the opening, and the ride come in step 3.
+  - Easy to read on a phone: what you have and what things cost are always on screen.
+  - Pacing: first upgrade around 0:30, the repair affordable around 4:00. Prices and timings were left to the agent and checked by simulation.
+  - Built by the agent where the user left it open: coin value shows as a taller stack, a golden coin is one big glowing coin worth 10 times; each purchase makes the machine shake at once; the reach shows as a circle on the floor; affordable buttons glow and pulse; a price card at the top right with the coin total, every price, and the repair's progress; a brass-framed sign beside the elevator with the repair price and a bar, and the bell rings once when you can afford it; buying is a Roblox prompt at the panel, shown only within 5 studs so a neighbour's prompt can't take over.
 - **Floor two:** a dark room with a dead generator. Stand in a zone and your character cranks it automatically. Cranking gives light bulbs of different rarities. Each type found lights up on the wall, so the room gets brighter. Power makes the vending machine faster.
 - **Pace of the first five minutes:** see the table. The user approved the sequence; the times are guesses.
 
@@ -42,10 +51,9 @@ An incremental game on Roblox with a story. You ride an old hotel's elevator dow
 
 Ask the user before building any of these:
 
-- **Wall upgrades:** more coins per shake, faster shakes, wider pickup reach, coin value, and golden coins a little later. Each changes something you can see.
-- **Sound:** an electrical hum, the machine's rattle, a coin sound that stays pleasant when repeated, the elevator's bell and motor, and the phone upstairs.
+- **Sound still to settle:** the elevator's motor and the phone upstairs, for step 3.
 - **Bulbs:** which ones exist and what each boosts. Repeats strengthen that bulb's boost, and the rarest sockets stay visibly dark.
-- All names, prices, sizes, timings, and wording.
+- All names, prices, sizes, timings, and wording, except floor one's, which the user left to the agent.
 
 ## References
 
@@ -72,12 +80,12 @@ Floor one, the elevator ride, and a rougher floor two, for one player. The lobby
 One step per session. Each ends with the user's yes.
 
 1. **Floor one's room.** Settle the layout and details with the user, then a gray version at real size with real lighting to walk through, then the finished look. *The user approved the layout and size. The finished look is built and waits for their yes.*
-2. **Floor one's job.** Coins, pickup, sound, and wall upgrades, until sweeping feels good.
+2. **Floor one's job.** Coins, pickup, sound, and wall upgrades, until sweeping feels good. *Built and played through by the agent; waits for the user's yes on feel.*
 3. **Opening and elevator.** The lobby view, the jam, the repair, and the ride.
 4. **Floor two.** The crank, the bulbs, and the faster vending machine.
 5. **The ten-minute playtest** against the three questions.
 
-The new room is ordinary parts in `place.rbxl` (`Workspace.FloorOne`), which is not in git. The first attempt's scripts are still here: coin drops, two upgrades, a paid elevator, tests, and `src/server/Room.luau`, which builds the old lobby. `Main` and `Hud` are switched off by their `.meta.json` files, so the old lobby no longer appears. In step 2, reuse the rules where they fit, connect them to the new room, and delete `Room.luau`. The place on Roblox is new.
+The room is ordinary parts in `place.rbxl` (`Workspace.FloorOne`), which is not in git, including the repair sign. Floor one's rules are `src/shared/FloorOne.luau`, its numbers `src/shared/Balance.luau`, and `tests/pacing.test.luau` simulates a player walking the real floor. The old lobby builder is gone. `pressElevator` and the ride timer are kept in the rules, with their tests, for step 3, but nothing in the game calls them yet. The place on Roblox is new.
 
 ## Risks
 
