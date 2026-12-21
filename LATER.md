@@ -6,6 +6,8 @@ Nothing here is needed for the first build in `BRIEF.md`. Don't build from it un
 
 - **Repairs after a rebirth:** shorten the elevator cutscene on floors the player has already repaired. Keep the full scene for a floor they repair for the first time. The shorter timing is still open.
 
+- **Automatic sweeper:** a later upgrade that sweeps floor one's coins for you and sends them down a pipe to the generator room. It costs another currency; which one is still open.
+- **Variants of the generator room** come back later, so the game needs a good supply of bulb designs. Not all should be tied to a place.
 - **Layers:** going down is going back in time. Each layer is a different part of the hotel and an earlier decade. Boss rooms are bigger than normal floors, still enclosed, and feel very different.
 - **Layer one:** vending machine, generator, lost luggage, badge machine, then the Night Guard.
 - **The collecting pattern**, the game's most repeated floor: stand in a zone and collect random finds of different rarities. Few upgrades: more finds, rarer finds, more per find. You get the common ones first, and luck from deeper floors brings you back to finish the set.
@@ -29,6 +31,7 @@ The first win over each boss restarts the run. Beating that boss again pays toke
 
 - **Layer themes:** 1 staff basement, today. 2 laundry and waterworks, 1970s. 3 kitchen and restaurant, 1950s. 4 guest floors on opening night, 1930s. The elevator looks newer the deeper it goes, and at the bottom the doors open on the same lobby, bright and full of people.
 - **Rooms:** layer 2 laundry in steps, pipes, a traveling salesman, the first tree. Layer 3 kitchen in steps, and a wine cellar that ages bottles while you're away. Layer 4 room service, a telephone switchboard, the second tree. One collection per layer. Background is in `C:/Users/easce/Projects/Improvement&Research/notes/incremental-rooms.md`.
+- **Bulbs for later generator rooms**, shown to the user but not chosen yet: Kitchen (greenish humming tube), Candle (ballroom, gold, sways as if people danced above), Heartbeat (beats faster as you approach), Cut wire (glows although its wire is cut), Descent (elevator; its filament is an arrow pointing down, brighter on deeper floors), Dark (black glass that dims the lamps around it).
 - **Luggage** gives old room keys as a currency. Some cases carry the last repairman's name tag.
 - **Badges** give the luck for rare bulbs and cost only earned currency. The rarest is "The Last Repairman".
 - **Night Guard:** an empty ballroom with pillars. A wall clock runs to 6:00 AM, then the guard walks away and the office unlocks. A later upgrade makes the clock faster.

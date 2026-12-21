@@ -42,10 +42,16 @@ local upgrades: { Upgrade } = {
 	},
 }
 
+-- The other floors are straight above and below, so being beside something also means being at
+-- its height. From the floor to the ceiling, in studs.
+local function onFloorOne(y: number): boolean
+	return y >= 0 and y <= 14
+end
+
 local function inBoardRange(x: number, y: number, z: number): boolean
 	-- Interior walls, including the recessed restocking area. Coins land in a smaller area.
 	local right = if z >= -18 and z <= -8 then 18 else 15
-	return x >= -15 and x <= right and y >= 0 and y <= 14 and z >= -20 and z <= 20
+	return x >= -15 and x <= right and onFloorOne(y) and z >= -20 and z <= 20
 end
 
 return table.freeze({
@@ -55,6 +61,7 @@ return table.freeze({
 		{ name = "Coin value", items = { upgrades[4], upgrades[5] } },
 	},
 	inBoardRange = inBoardRange,
+	onFloorOne = onFloorOne,
 	repairCost = 2000,
 	goldenTimes = 10,
 

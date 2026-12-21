@@ -16,6 +16,7 @@ local rules = table.freeze({
 	mouth = { x = 0, z = -15 },
 	floor = { left = -12, right = 12, back = -14, front = 17 },
 	rideSeconds = 5,
+	pickupSlack = 2,
 })
 local keys = { "coins", "speed", "reach", "value", "golden" }
 local shakeSeconds = rules.upgrades[2].values[1]
@@ -54,6 +55,17 @@ test("Drops wait for the interval and pay only on pickup", function()
 	assert(floor.cash == 0, "paid before pickup")
 	assert(floor:collect(shakes[1][1].id), "first pickup failed")
 	assert(floor.cash == 1, "incorrect pickup value")
+end)
+
+test("Coins are out of reach from other floors", function()
+	local floor = newFloor()
+	local coin = floor:advance(shakeSeconds)[1][1]
+	assert(floor:canReach(coin.id, coin.x, 3, coin.z), "refused beside the coin")
+	assert(floor:canReach(coin.id, coin.x + 6.9, 3, coin.z), "refused at the edge of the reach")
+	assert(not floor:canReach(coin.id, coin.x + 7.1, 3, coin.z), "reached past the edge")
+	assert(not floor:canReach(coin.id, coin.x, -37, coin.z), "reached from floor two")
+	assert(not floor:canReach(coin.id, coin.x, 43, coin.z), "reached from the lobby")
+	assert(not floor:canReach(coin.id + 1, coin.x, 3, coin.z), "reached an unknown coin")
 end)
 
 test("Unknown and already collected coins pay nothing", function()

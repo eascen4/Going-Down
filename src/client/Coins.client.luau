@@ -214,6 +214,13 @@ player:GetAttributeChangedSignal("reach"):Connect(function()
 	pulse = if level("reach") > 1 then 1 else 0
 end)
 
+-- The machine can't be heard on the floors underneath.
+local hum = Sounds.hum(Machine.body)
+local HUM_VOLUME = hum.Volume
+local function below(): boolean
+	return workspace.CurrentCamera.CFrame.Position.Y < 0
+end
+
 drop.OnClientEvent:Connect(function(list: { Info }, returned: boolean)
 	if player:GetAttribute("RepairStarted") then
 		return
@@ -222,8 +229,10 @@ drop.OnClientEvent:Connect(function(list: { Info }, returned: boolean)
 	if not returned then
 		local strength = ((level("coins") - 1) / 4 + (level("speed") - 1) / 3) / 2
 		Machine.shake(Balance.rattleSeconds, strength)
-		Sounds.play("rattle", 0.95 + math.random() * 0.1, 0.6 + 0.5 * strength)
-		if #list > 0 then
+		if not below() then
+			Sounds.play("rattle", 0.95 + math.random() * 0.1, 0.6 + 0.5 * strength)
+		end
+		if #list > 0 and not below() then
 			local landing = Balance.rattleSeconds + Balance.coinFlightSeconds * 0.8
 			task.delay(landing, Sounds.play, "clink", 1.25 + math.random() * 0.2, 1)
 		end
@@ -287,6 +296,10 @@ RunService.PreRender:Connect(function(dt)
 	if player:GetAttribute("InScene") then
 		root = nil -- no sweeping, and no circle on the floor, during the opening
 	end
+	if root and not Balance.onFloorOne(root.Position.Y) then
+		root = nil -- nor from another floor
+	end
+	hum.Volume = if below() then 0 else HUM_VOLUME
 
 	pulse = math.max(0, pulse - dt * 1.2)
 	shownReach += (reach() - shownReach) * math.min(1, dt * 7)
@@ -359,5 +372,3 @@ RunService.PreRender:Connect(function(dt)
 		collect:FireServer(taken)
 	end
 end)
-
-Sounds.hum(Machine.body)

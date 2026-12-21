@@ -107,7 +107,7 @@ function Sounds.coin(golden: boolean)
 end
 
 -- The machine's electrical hum, louder as you get closer.
-function Sounds.hum(source: BasePart)
+function Sounds.hum(source: BasePart): AudioPlayer
 	local voice = Instance.new("AudioPlayer")
 	voice.Name = "hum"
 	voice.Asset = `rbxassetid://{HUM}`
@@ -131,6 +131,7 @@ function Sounds.hum(source: BasePart)
 	else
 		voice:Play()
 	end
+	return voice
 end
 
 -- Loops a clip from silence, for a scene to fade in and out.

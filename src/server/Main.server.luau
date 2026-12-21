@@ -144,15 +144,12 @@ collect.OnServerEvent:Connect(function(player, ids)
 		return
 	end
 	local root = rootOf(player)
-	local allowed = floor:value("reach") + Balance.pickupSlack
 	local refused = {}
 	for _, id in ids do
 		local coin = floor:coin(id)
 		if coin then
-			local away = if root
-				then math.sqrt((root.Position.X - coin.x) ^ 2 + (root.Position.Z - coin.z) ^ 2)
-				else math.huge
-			if away <= allowed then
+			local pos = root and root.Position
+			if pos and floor:canReach(id, pos.X, pos.Y, pos.Z) then
 				floor:collect(id)
 			else
 				table.insert(refused, coin)

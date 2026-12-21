@@ -60,7 +60,15 @@ An incremental game on Roblox with a story. You ride an old hotel's elevator dow
   - The repaired elevator descends smoothly, with a gentle vibration and a steady motor hum. Keep the lights steady and leave out the creaks so the player can feel the repair worked.
   - For step 3, end at arrival with the doors closed. The reveal waits for floor two in step 4.
 - **Upgrade UI across all rooms:** at most three upgrades per board. Split larger groups across boards. Use the approved dark hotel directory style with cream lettering, fine brass lines, simple line icons and amber accents. Keep purchase feedback restrained. Give each upgrade a column with its name, level, icon, current and next effect, and a price button aligned with its neighbours.
-- **Floor two:** a dark room with a dead generator. Stand in a zone and your character cranks it automatically. Cranking gives light bulbs of different rarities. Each type found lights up on the wall, so the room gets brighter. Power makes the vending machine faster.
+- **Floor two:** a dark room with a dead generator. Stand in a zone and your character cranks it automatically. Cranking gives light bulbs of different rarities. Each type found lights up on the wall, so the room gets brighter. Each bulb makes floor one's coins worth more.
+  - While the player is downstairs, floor one's coins pile up. They go back to a floor buried in coins and sweep it. Extra coins merge into bigger, more valuable heaps once the floor is full (settled 21 December 2026).
+  - Bulbs raise two things: floor one's coin value and luck. Common bulbs add a little, rare ones a lot. Luck means better odds of rare bulbs, and of golden coins on floor one. This replaces both the faster vending machine and the separate first-find bonuses. The first of each type also lights its socket (settled 21 December 2026).
+  - Bulbs are a mix: some come from places around the hotel, some are strange, and not all of them are tied to a place (settled 21 December 2026).
+  - The first room's six bulbs, common to rarest: Service (plain, warm), Frosted (milky globe, soft light), Switchboard (tiny, red, blinks like an unanswered call; fairly easy to find, so something odd shows early), Moth (a moth's shadow circles inside, with no moth), Guard's (cold white, one narrow beam), Window (a tiny lit room inside that is not this one, with someone standing in it) (settled 21 December 2026).
+  - Its upgrades are more finds, rarer finds and more per find, on one board, paid with coins from floor one. After a minute or so of cranking, the first trip back up should pay for at least one upgrade, ideally two (settled 21 December 2026).
+  - Layout (approved): a bit bigger than floor one, 36 by 46 studs inside. The generator stands in the center of the room, and all six sockets are in a row on the back wall, across from the elevator. The player can crank from anywhere around the generator; a marked line on the floor shows the area. There is a handle on every side, all turning together, and the character turns the nearest one. The upgrade board is on the left wall (settled 21 December 2026).
+  - On arrival it is nearly black. The elevator's warm light falls across the floor and catches the generator, so its doors stay open. The six sockets catch a faint glint. Left to the agent: each new bulb also reaches farther toward the elevator, until the full set lights the whole room (settled 21 December 2026).
+- **Fast travel between floors** (asked for 21 December 2026, being designed in its own thread): buttons on the right side of the screen, one of which opens a menu of floors to teleport to, like *Depth Incremental*'s Teleport menu.
 - **Pace of the first five minutes:** see the table. The user approved the sequence; the times are guesses.
 
 | Time | What happens |
@@ -78,7 +86,7 @@ An incremental game on Roblox with a story. You ride an old hotel's elevator dow
 Ask the user before building any of these:
 
 - **Sound still to settle:** the exact motor and phone sounds in the opening. The opening uses the test's sounds; the user approved the scene without naming them.
-- **Bulbs:** which ones exist and what each boosts. Repeats strengthen that bulb's boost, and the rarest sockets stay visibly dark.
+- **Bulbs:** the odds and how much coin value and luck each adds. The rarest sockets stay visibly dark.
 - All names, prices, sizes, timings, and wording, except floor one's, which the user left to the agent.
 
 ## References
@@ -108,7 +116,7 @@ One step per session. Each ends with the user's yes.
 1. **Floor one's room.** The user approved the revised layout, lighting, machine, snacks and uniform in Roblox version 13. Use this version as the reference for later rooms.
 2. **Floor one's job.** Coins, pickup, sound, and clickable upgrades, until sweeping feels good. *With room-wide buying, the typical simulation averages 30 seconds to the first upgrade and 4:03 to afford repair. The user still needs to judge readability and feel in Play.*
 3. **Opening and elevator.** The lobby view, the jam, the repair, and the ride. *The opening is built and approved. The repair and ride are built through the closed-door arrival and await the user's Play feedback.*
-4. **Floor two.** The crank, the bulbs, and the faster vending machine.
+4. **Floor two.** The crank, the bulbs, and the coin value and luck they add.
 5. **The ten-minute playtest** against the three questions.
 
 The room is ordinary parts in the place on Roblox (`Workspace.FloorOne`), which is not in git, including the repair sign. Floor one's rules are `src/shared/FloorOne.luau`, its numbers `src/shared/Balance.luau`, and `tests/pacing.test.luau` simulates a player walking the real floor. The old lobby builder is gone. The server checks the hold, distance and payment. The agent chose a one-second hold on the call button. `Opening.client.luau` reuses the car for the repair and simulates descent in place. `RepairPose.luau` poses the player's avatar. Step 4 will need to hand back camera and movement control on floor two.

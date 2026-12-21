@@ -16,6 +16,7 @@ type Rules = {
 		read front: number,
 	},
 	read rideSeconds: number,
+	read pickupSlack: number,
 }
 export type Coin = { id: number, x: number, z: number, value: number, golden: boolean }
 
@@ -105,6 +106,15 @@ function FloorOne.new(rules: Rules, random: typeof(math.random))
 		count -= 1
 		state.cash += coin.value
 		return true
+	end
+
+	-- Whether a player standing here may pick this coin up.
+	function state:canReach(id: number, x: number, y: number, z: number): boolean
+		local coin = onFloor[id]
+		local allowed = state:value("reach") + rules.pickupSlack
+		return coin ~= nil
+			and Balance.onFloorOne(y)
+			and (x - coin.x) ^ 2 + (z - coin.z) ^ 2 <= allowed ^ 2
 	end
 
 	function state:buy(key: string): boolean
