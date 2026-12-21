@@ -1,11 +1,9 @@
--- Walks a simulated player around the real floor: sweep the nearest coins, and walk to a panel
--- as soon as the cheapest upgrade is affordable. Times count from spawning in the elevator.
+-- Sweep the nearest coins and buy from the current spot when an upgrade is affordable.
+-- Times count from spawning in the elevator.
 local FloorOne = require("../src/shared/FloorOne")
 local rules = require("../src/shared/Balance")
 
 local TICK = 0.05
-local panelZ: { [string]: number } =
-	{ coins = -16.2, speed = -10.6, reach = -2.7, value = 2.7, golden = 11.5 }
 
 type Player = { speed: number, pause: number, skip: { [string]: boolean }?, save: number? }
 
@@ -51,9 +49,8 @@ local function simulate(player: Player, seed: number)
 		most = math.max(most, lying)
 
 		if key and floor.cash >= price then
-			targetX, targetZ, nearest = -12, panelZ[key], math.huge
-			if math.abs(x + 12) < 3 and math.abs(z - panelZ[key]) < 3 then
-				assert(floor:buy(key), "purchase refused")
+			if wait <= 0 then
+				assert(floor:buyAt(key, floor:level(key), x, 3, z), "purchase refused")
 				table.insert(bought, `{key} {math.round(time)}s`)
 				first = if first == 0 then time else first
 				golden = if key == "golden" and golden == 0 then time else golden

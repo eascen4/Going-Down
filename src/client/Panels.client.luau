@@ -1,8 +1,6 @@
--- The five upgrade panels and the elevator's repair sign: what they say, and how they react.
+-- The two upgrade boards and the elevator's repair sign: what they say, and how they react.
 local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
 local Storage = game:GetService("ReplicatedStorage")
-local TweenService = game:GetService("TweenService")
 local Balance = require(Storage:WaitForChild("Shared"):WaitForChild("Balance"))
 local Format = require(script.Parent:WaitForChild("Format"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
@@ -41,123 +39,203 @@ local function write(parent: Instance, y: number, height: number, font: Enum.Fon
 	return label
 end
 
--- What the next level changes, in the player's terms.
-local function change(key: string, now: number, next: number?): string
-	local unit = if key == "golden" then 100 else 1
-	local numbers = `{now * unit}` .. (if next then ` → {next * unit}` else "")
-	if key == "coins" then
-		return `{numbers} per shake`
-	elseif key == "speed" then
-		return `every {numbers} seconds`
-	elseif key == "reach" then
-		return `reach {numbers}`
-	elseif key == "value" then
-		return `worth {numbers} each`
-	end
-	return `{numbers} in 100, worth x{Balance.goldenTimes}`
-end
-
 local function cash(): number
 	return tonumber(player:GetAttribute("Cash")) or 0
 end
 
-type Glow = { light: PointLight, button: BasePart }
-local glowing: { Glow } = {}
 local refreshers: { () -> () } = {}
 
-for index, upgrade in Balance.upgrades do
-	local panel = floor:WaitForChild("UpgradeWall"):WaitForChild(`Panel{index}`)
-	local button = panel:WaitForChild("Button") :: BasePart
-	local sleeve = panel:WaitForChild("ButtonSide") :: BasePart
-	local light = panel:WaitForChild("ButtonLamp"):WaitForChild("ButtonLight") :: PointLight
-	local prompt = button:WaitForChild("Buy") :: ProximityPrompt
-	local idleColor, idleBrightness = button.Color, light.Brightness
-	local buttonHome, sleeveHome = button.Position, sleeve.Position
+local wall = floor:WaitForChild("UpgradeWall")
+local buy = Storage:WaitForChild("BuyUpgrade") :: RemoteEvent
+local guiParent = player:WaitForChild("PlayerGui")
+local dark, paper, brass = rgb(24, 22, 20), rgb(255, 240, 208), rgb(217, 173, 103)
+local amber, muted = rgb(239, 180, 90), rgb(201, 186, 160)
 
-	local nameBack = surface(panel:WaitForChild("NamePlate") :: BasePart, Enum.NormalId.Right)
-	local name = write(nameBack, 0.06, 0.5, Enum.Font.GothamBlack)
-	name.Text = string.upper(upgrade.name)
-	local effect = write(nameBack, 0.6, 0.32, Enum.Font.GothamBold)
-	local priceBack = surface(panel:WaitForChild("PricePlate") :: BasePart, Enum.NormalId.Right)
-	local price = write(priceBack, 0.06, 0.88, Enum.Font.GothamBlack)
+local function box(
+	parent: Instance,
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+	color: Color3
+): Frame
+	local part = Instance.new("Frame")
+	part.BorderSizePixel = 0
+	part.Position = UDim2.fromOffset(x, y)
+	part.Size = UDim2.fromOffset(w, h)
+	part.BackgroundColor3 = color
+	part.Parent = parent
+	return part
+end
 
-	local burst = Instance.new("ParticleEmitter")
-	burst.Enabled = false
-	burst.Color = ColorSequence.new(rgb(255, 210, 110))
-	burst.LightEmission = 1
-	burst.LightInfluence = 0
-	burst.Size = NumberSequence.new(0.4, 0)
-	burst.Lifetime = NumberRange.new(0.3, 0.7)
-	burst.Speed = NumberRange.new(8, 16)
-	burst.Drag = 4
-	burst.SpreadAngle = Vector2.new(70, 70)
-	burst.EmissionDirection = Enum.NormalId.Right
-	burst.Parent = button
+local function caption(
+	parent: Instance,
+	y: number,
+	height: number,
+	size: number,
+	font: Enum.Font,
+	text: string,
+	color: Color3
+): TextLabel
+	local label = write(parent, 0, 1, font)
+	label.Size = UDim2.new(1, 0, 0, height)
+	label.Position = UDim2.new(0.5, 0, 0, y)
+	label.TextScaled = false
+	label.TextSize = size
+	label.TextColor3 = color
+	label.Text = text
+	return label
+end
 
-	local glow: Glow = { light = light, button = button }
+-- Small line drawings on the same fixed canvas as the lettering.
+local function icon(parent: Frame, key: string)
+	local function line(x: number, y: number, w: number, h: number, angle: number?)
+		box(parent, 128 + x - w / 2, 246 + y - h / 2, w, h, brass).Rotation = angle or 0
+	end
+	local function ring(y: number, w: number, h: number)
+		local circle = box(parent, 128 - w / 2, 246 + y - h / 2, w, h, dark)
+		Instance.new("UICorner", circle).CornerRadius = UDim.new(1, 0)
+		local stroke = Instance.new("UIStroke")
+		stroke.Thickness = 3
+		stroke.Color = brass
+		stroke.Parent = circle
+	end
+	if key == "coins" then
+		for y = 15, -15, -15 do
+			ring(y, 48, 19)
+		end
+	elseif key == "speed" then
+		ring(2, 47, 47)
+		line(0, -27, 4, 11)
+		line(0, -32, 16, 4)
+		line(0, -5, 3, 16)
+		line(6, 6, 16, 3, 35)
+	elseif key == "reach" then
+		ring(0, 41, 41)
+		ring(0, 10, 10)
+		for _, d in { -22, 22 } do
+			line(d, 0, 17, 3)
+			line(0, d, 3, 17)
+		end
+	elseif key == "value" then
+		ring(0, 52, 52)
+		ring(0, 39, 39)
+		line(0, 0, 3, 22)
+		line(-4, -8, 10, 3, -35)
+		line(0, 10, 14, 3)
+	else
+		for _, d in { -1, 1 } do
+			line(d * 10, -14, 35, 3, d * 55)
+			line(d * 10, 14, 35, 3, -d * 55)
+		end
+		line(21, -22, 15, 3)
+		line(21, -22, 3, 15)
+	end
+end
+
+local function column(back: Frame, index: number, upgrade: Balance.Upgrade)
+	local key = upgrade.key
+	local col = box(back, 14 + (index - 1) * 256, 0, 256, 412, dark)
+	col.Name = key
+	if index > 1 then
+		box(col, 0, 105, 2, 260, rgb(88, 70, 49))
+	end
+	caption(col, 105, 50, 30, Enum.Font.GothamBold, upgrade.name, paper)
+	local levelText = caption(col, 155, 34, 26, Enum.Font.GothamBold, "", muted)
+	icon(col, key)
+	local effect = caption(col, 281, 44, 33, Enum.Font.GothamBold, "", paper)
+	local button = Instance.new("TextButton")
+	button.Name = "Buy"
+	button.Size = UDim2.fromOffset(222, 64)
+	button.Position = UDim2.fromOffset(17, 332)
+	button.BorderSizePixel = 0
+	button.Font = Enum.Font.GothamBold
+	button.TextSize = 34
+	button.Parent = col
+	Instance.new("UICorner", button).CornerRadius = UDim.new(0, 6)
+	-- Keep the price as the visible button, with the rest of its column as a touch target.
+	local target = Instance.new("TextButton")
+	target.Name = "Upgrade"
+	target.Text = ""
+	target.BackgroundTransparency = 1
+	target.Size = UDim2.fromOffset(246, 236)
+	target.Position = UDim2.fromOffset(5, 96)
+	target.Selectable = false
+	target.Parent = col
 	local known = 1
 	local function refresh()
-		local level = tonumber(player:GetAttribute(upgrade.key)) or 1
+		local level = tonumber(player:GetAttribute(key)) or 1
 		local cost: number? = upgrade.costs[level]
 		local ready = cost ~= nil and cash() >= cost
-		effect.Text = change(upgrade.key, upgrade.values[level], upgrade.values[level + 1])
-		price.Text = if cost then Format.number(cost) else "MAX"
-		nameBack.BackgroundColor3 = if ready then LIT else CREAM
-		priceBack.BackgroundColor3 = if ready then LIT else CREAM
-		prompt.Enabled = cost ~= nil
-		if cost then
-			prompt.ObjectText = `{upgrade.name}: {Format.number(cost)}`
-			prompt.ActionText = if ready then "Buy" else `Need {Format.number(cost - cash())} more`
+		levelText.Text = `LEVEL  {level - 1} / {#upgrade.costs}`
+		local function value(n: number): string
+			if key == "golden" then
+				return `{math.round(n * 100)}%`
+			end
+			return tostring(n)
 		end
-
-		local place = table.find(glowing, glow)
-		if ready and not place then
-			table.insert(glowing, glow)
-			button.Material = Enum.Material.Neon
-		elseif place and not ready then
-			table.remove(glowing, place)
-			button.Material = Enum.Material.SmoothPlastic
-			light.Brightness = idleBrightness
-			button.Color = idleColor
-		end
-		if not cost then
-			button.Color = rgb(110, 70, 40)
-		end
-
+		local nextValue = upgrade.values[level + 1]
+		effect.Text = value(upgrade.values[level])
+			.. (if nextValue then " → " .. value(nextValue) else "")
+			.. (if key == "speed" then " s" else "")
+		button.Text = if cost then Format.number(cost) .. " coins" else "MAX"
+		button.BackgroundColor3 = if ready then amber else rgb(54, 48, 41)
+		button.TextColor3 = if ready then dark else muted
+		button.AutoButtonColor = ready
 		if level > known then
-			burst:Emit(40)
 			Sounds.play("press")
-			task.delay(0.08, Sounds.play, "coin", 0.6, 1.5)
-			task.delay(0.18, Sounds.play, "coin", 0.9, 1.5)
-			local push = Vector3.new(-0.32, 0, 0)
-			button.Position, sleeve.Position = buttonHome + push, sleeveHome + push
-			local out = Enum.EasingDirection.Out
-			local back = TweenInfo.new(0.4, Enum.EasingStyle.Back, out, 0, false, 0.1)
-			TweenService:Create(button, back, { Position = buttonHome }):Play()
-			TweenService:Create(sleeve, back, { Position = sleeveHome }):Play()
 		end
 		known = level
 	end
 	table.insert(refreshers, refresh)
-
-	prompt.Triggered:Connect(function()
-		local cost: number? = upgrade.costs[tonumber(player:GetAttribute(upgrade.key)) or 1]
-		if cost and cash() < cost then
-			Sounds.play("deny")
-			price.TextColor3 = rgb(200, 30, 20)
-			TweenService:Create(price, TweenInfo.new(0.6), { TextColor3 = INK }):Play()
+	local function purchase()
+		local cost = upgrade.costs[known]
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if not cost or not root or not root:IsA("BasePart") then
+			return
 		end
-	end)
+		local pos = root.Position
+		if cash() < cost or not Balance.inBoardRange(pos.X, pos.Y, pos.Z) then
+			Sounds.play("deny")
+			return
+		end
+		buy:FireServer(key, known)
+	end
+	button.Activated:Connect(purchase)
+	target.Activated:Connect(purchase)
 end
 
--- An affordable button breathes, so you can spot it from across the room.
-RunService.PreRender:Connect(function()
-	local wave = 0.5 + 0.5 * math.sin(os.clock() * 4)
-	for _, glow in glowing do
-		glow.light.Brightness = 2 + 1.6 * wave
-		glow.button.Color = rgb(255, 120, 20):Lerp(rgb(255, 190, 70), wave)
+for _, board in Balance.boards do
+	local part = wall:WaitForChild(board.name) :: BasePart
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = board.name
+	gui.ResetOnSpawn = false
+	gui.Adornee = part
+	gui.Face = Enum.NormalId.Right
+	gui.LightInfluence = 0.08
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+	local width = #board.items * 256 + 28
+	gui.CanvasSize = Vector2.new(width, 420)
+	local back = box(gui, 0, 0, width, 420, dark)
+	for i, upgrade in board.items do
+		column(back, i, upgrade)
 	end
-end)
+	local border = box(back, 9, 9, width - 18, 402, dark)
+	border.BackgroundTransparency = 1
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = rgb(158, 122, 75)
+	stroke.Thickness = 3
+	stroke.Parent = border
+	for _, x in { 9, width - 27 } do
+		for _, y in { 9, 393 } do
+			box(back, x, y, 18, 18, stroke.Color)
+			box(back, x + 3, y + 3, 12, 12, dark)
+		end
+	end
+	caption(back, 20, 60, 50, Enum.Font.Antique, string.upper(board.name), paper)
+	box(back, 36, 87, width - 72, 2, rgb(158, 122, 75))
+	gui.Parent = guiParent
+end
 
 local plate = floor:WaitForChild("RepairSign"):WaitForChild("Plate") :: BasePart
 local sign = surface(plate, Enum.NormalId.Front)

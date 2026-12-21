@@ -7,7 +7,7 @@ export type Upgrade = {
 	costs: { number },
 }
 
--- In panel order, from the machine to the elevator.
+-- In reading order across the two boards.
 local upgrades: { Upgrade } = {
 	{
 		key = "coins",
@@ -42,8 +42,19 @@ local upgrades: { Upgrade } = {
 	},
 }
 
+local function inBoardRange(x: number, y: number, z: number): boolean
+	-- Interior walls, including the recessed restocking area. Coins land in a smaller area.
+	local right = if z >= -18 and z <= -8 then 18 else 15
+	return x >= -15 and x <= right and y >= 0 and y <= 14 and z >= -20 and z <= 20
+end
+
 return table.freeze({
 	upgrades = upgrades,
+	boards = {
+		{ name = "Collection", items = { upgrades[1], upgrades[2], upgrades[3] } },
+		{ name = "Coin value", items = { upgrades[4], upgrades[5] } },
+	},
+	inBoardRange = inBoardRange,
 	repairCost = 2000,
 	goldenTimes = 10,
 
@@ -60,9 +71,6 @@ return table.freeze({
 	mouth = { x = 0, z = -15.5 },
 	floor = { left = -12.5, right = 12, back = -14, front = 17 },
 
-	-- Short enough that only the panel you stand at offers to sell. Roblox otherwise picks
-	-- the prompt the camera faces, which can be the neighbour.
-	buyDistance = 5,
 	-- How much farther than the reach the server accepts, to allow for lag.
 	pickupSlack = 8,
 

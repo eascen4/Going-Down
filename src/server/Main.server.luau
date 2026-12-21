@@ -69,28 +69,19 @@ Players.PlayerRemoving:Connect(function(player)
 	reported[player] = nil
 end)
 
-local wall = workspace:WaitForChild("FloorOne"):WaitForChild("UpgradeWall")
-for index, upgrade in Balance.upgrades do
-	local button = wall:WaitForChild(`Panel{index}`):WaitForChild("Button") :: BasePart
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.Name = "Buy"
-	prompt.ObjectText = upgrade.name
-	prompt.ActionText = "Buy"
-	prompt.MaxActivationDistance = Balance.buyDistance
-	prompt.RequiresLineOfSight = false
-	prompt.Parent = button
-	prompt.Triggered:Connect(function(player)
-		local floor, root = floors[player], rootOf(player)
-		if
-			floor
-			and root
-			and (root.Position - button.Position).Magnitude <= Balance.buyDistance + 4
-			and floor:buy(upgrade.key)
-		then
+local buy = remote("BuyUpgrade")
+buy.OnServerEvent:Connect(function(player, key, shownLevel)
+	if typeof(key) ~= "string" or typeof(shownLevel) ~= "number" then
+		return
+	end
+	local floor, root = floors[player], rootOf(player)
+	if floor and root then
+		local pos = root.Position
+		if floor:buyAt(key, shownLevel, pos.X, pos.Y, pos.Z) then
 			publish(player, floor)
 		end
-	end)
-end
+	end
+end)
 
 collect.OnServerEvent:Connect(function(player, ids)
 	local floor = floors[player]

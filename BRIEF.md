@@ -23,30 +23,34 @@ An incremental game on Roblox with a story. You ride an old hotel's elevator dow
   - Start from the Opus test build (`ModelTest/going-down/OpusElevator`, `ReplicatedStorage.Sets.Lobby`), whose room and mood the user preferred. Light and color come from the Astra build (`ModelTest/going-down/AstraElevator`, `Workspace.NightDesk`): cold blue storm light along a wet floor against small warm lamps. Opus's light was too dull.
   - The user approved the light and look. Only the guest's corner, which the opening doesn't show, is still plain. For scripts: lamps carry an `Order` attribute (1 dies first, the desk lamp last). A flash raises `Storm.Night`, `Storm.Lightning`, `Storm.DoorLight`, the `Storm.Bolt` parts and the painted `Paint.Shaft` sheets. Keep `Night` darker than (176, 204, 226), which hides the bolt. The lobby has its own copy of the elevator, dimmed.
   - From the same test: the elevator's jam was a bit too exaggerated.
-- **Floor one:** the vending machine shakes by itself and drops coins. You sweep them up by walking near them, like *Depth Incremental*'s worms. Upgrades are on the wall and cost coins.
-- **Floor one's room** (settled 20 December 2026):
+- **Floor one:** the vending machine shakes by itself and drops coins. You sweep them up by walking near them, like *Depth Incremental*'s worms. Upgrades cost coins.
+- **Floor one's room** (revised 21 December 2026):
   - A service room where the elevator drops off deliveries. Someone was halfway through restocking the machine.
   - An average room, neither huge nor cramped: about 40 by 30 studs, ceiling 14. The machine is across from the elevator, so you see it when the doors open.
-  - Upgrades on one long wall. Pipes, gauges, and the restocking things on the other. The middle stays clear.
-  - Upgrades are physical panels you walk up to. Only blank wall pieces in step 1, no buying.
+  - Keep the middle clear. Keep the ceiling pipes, cut back the wall pipes and remove the dials and gears.
+  - The user approved the clearer layout with the staff noticeboard in Roblox version 11. Keep the three pinned papers on the right wall beside the restocking alcove and the floor beneath it clear.
+  - Across rooms, keep sightlines clear and use detail where it helps players read the room. Do not use the original floor one as a template.
   - One closed staff door, no window.
-  - An open snack crate, a jacket with a name tag on a hook, and a stock list that stops halfway. Nothing spilled or broken. Generic text for now, such as SNACKS; no real names.
-  - Light like the boiler room photo: warm hanging lamps, cool walls, dark corners, not an evenly bright room. Every coin on the floor must be visible on a phone. The machine's window must not wash out the snacks.
+  - An open snack crate, a shirt on a hook, and a stock list that stops halfway. Keep the shirt flat with straight sleeves, a chest pocket and a badge above it. Draw the pocket and badge on the surface. No modeled wrinkles or cuffs. Nothing spilled or broken. Generic text for now, such as SNACKS; no real names.
+  - Shallow, round opal-glass lights sit flush against the ceiling with dark, aged metal rims. Keep the player's view clear. Soft amber pools of light, cool walls and dark corners like the boiler room photo. Every coin on the floor must be visible on a phone. The machine's window must not wash out the snacks.
   - Walls blue-green below and old plaster above, not too blue. Plain gray floor.
   - Stylized but detailed, worn but still working. Not just blocks.
-  - The machine is rounded and red, lit inside, with a round sign. The elevator is the one beautiful thing: patterned brass doors in a stepped frame.
+  - The first machine should feel a little ominous. Keep its rounded shape, with faded brick-red paint, a warm amber light inside and no sign above it. Use simple snack packets with flat labels. The elevator is the one beautiful thing: patterned brass doors in a stepped frame.
   - Normal third-person camera.
   - The old lobbies looked fake and flat: walls blown out white, coins hard to see, text cut off. Avoid all three.
-  - Left to the agent: the restocking things sit in a shallow alcove, light shows under the staff door, one lamp dips slightly now and then, the camera zooms out 16 studs at most, the elevator is dim until repaired, and there are five panels with big amber buttons and blank plates until the upgrades are settled. The first view tilts down so the machine shows above the player's head. The jacket and a cap match the machine's red. Roblox draws simpler, flatter light at low graphics levels, even in Studio on Automatic, so the dark corners are shading painted on the walls, floor, and ceiling, not only missing light. Check any light change at levels 1 and 21.
+  - Left to the agent: the restocking things sit in a shallow alcove, light shows under the staff door, one lamp dips slightly now and then, the camera zooms out 16 studs at most, and the elevator is dim until repaired. The first view tilts down so the machine shows above the player's head. The shirt and a cap match the machine's red. Roblox draws simpler, flatter light at low graphics levels, even in Studio on Automatic, so the dark corners are shading painted on the walls, floor, and ceiling, not only missing light. Check any light change at levels 1 and 21.
 - **Floor one's job** (settled 20 December 2026):
   - The machine shakes by itself and drops coins on the floor. You sweep them up by walking near them.
   - Coins fly to you with a small pop and a number, like the worms. It must feel satisfying, not weak. Golden coins get a bigger burst.
-  - Five wall upgrades: more coins per shake, faster shakes, wider pickup reach, coin value, and golden coins as a later one. You walk up to a panel to buy, and see the difference after each one.
+  - Five upgrades: more coins per shake, faster shakes, wider pickup reach, coin value, and golden coins as a later one. Each purchase should make a visible difference.
+  - Replace the physical panels with two flat, clickable boards on the left wall as you enter from the elevator. Facing the wall, group upgrades by starting price. The left board, **Collection**, has More coins, Faster shakes and Wider reach. The right board, **Coin value**, has Coin value and Golden coins. Keep this order as prices change.
+  - Players can click or tap either board from anywhere inside floor one's room, including the restocking alcove. No need to approach the wall.
   - Sound: a hum, the rattle, a coin sound that stays pleasant when it repeats, and the elevator's bell. Only sounds free to use on Roblox.
   - The elevator shows its repair price. Paying, the opening, and the ride come in step 3.
-  - Easy to read on a phone: what you have and what things cost are always on screen.
+  - Keep the player's coin total visible on screen and easy to read on a phone. Show upgrade prices on the wall and the repair price at the elevator.
   - Pacing: first upgrade around 0:30, the repair affordable around 4:00. Prices and timings were left to the agent and checked by simulation.
-  - Built by the agent where the user left it open: coin value shows as a taller stack, a golden coin is one big glowing coin worth 10 times; each purchase makes the machine shake at once; the reach shows as a circle on the floor; affordable buttons glow and pulse; a price card at the top right with the coin total, every price, and the repair's progress; a brass-framed sign beside the elevator with the repair price and a bar, and the bell rings once when you can afford it; buying is a Roblox prompt at the panel, shown only within 5 studs so a neighbour's prompt can't take over.
+  - Built by the agent where the user left it open: coin value shows as a taller stack, a golden coin is one big glowing coin worth 10 times; each purchase makes the machine shake at once; the reach shows as a circle on the floor; a brass-framed sign beside the elevator with the repair price and a bar, and the bell rings once when you can afford it.
+- **Upgrade UI across all rooms:** at most three upgrades per board. Split larger groups across boards. Use the approved dark hotel directory style with cream lettering, fine brass lines, simple line icons and amber accents. Keep purchase feedback restrained. Give each upgrade a column with its name, level, icon, current and next effect, and a price button aligned with its neighbours.
 - **Floor two:** a dark room with a dead generator. Stand in a zone and your character cranks it automatically. Cranking gives light bulbs of different rarities. Each type found lights up on the wall, so the room gets brighter. Power makes the vending machine faster.
 - **Pace of the first five minutes:** see the table. The user approved the sequence; the times are guesses.
 
@@ -92,8 +96,8 @@ Floor one, the elevator ride, and a rougher floor two, for one player. The lobby
 
 One step per session. Each ends with the user's yes.
 
-1. **Floor one's room.** Settle the layout and details with the user, then a gray version at real size with real lighting to walk through, then the finished look. *The user approved the layout and size. The finished look is built and waits for their yes.*
-2. **Floor one's job.** Coins, pickup, sound, and wall upgrades, until sweeping feels good. *Built and played through by the agent; waits for the user's yes on feel.*
+1. **Floor one's room.** The user approved the revised layout, lighting, machine, snacks and uniform in Roblox version 13. Use this version as the reference for later rooms.
+2. **Floor one's job.** Coins, pickup, sound, and clickable upgrades, until sweeping feels good. *With room-wide buying, the typical simulation averages 30 seconds to the first upgrade and 4:03 to afford repair. The user still needs to judge readability and feel in Play.*
 3. **Opening and elevator.** The lobby view, the jam, the repair, and the ride. *The opening is built and approved. The repair and the ride are not built yet.*
 4. **Floor two.** The crank, the bulbs, and the faster vending machine.
 5. **The ten-minute playtest** against the three questions.

@@ -120,6 +120,10 @@ function FloorOne.new(rules: Rules, random: typeof(math.random))
 		return true
 	end
 
+	function state:buyAt(key: string, shownLevel: number, x: number, y: number, z: number): boolean
+		return Balance.inBoardRange(x, y, z) and levels[key] == shownLevel and state:buy(key)
+	end
+
 	-- Not connected to the game yet: paying for the repair is step 3.
 	function state:pressElevator(): boolean
 		if state.riding or state.floor ~= 1 or state.cash < rules.repairCost then
