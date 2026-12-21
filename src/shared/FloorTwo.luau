@@ -93,6 +93,13 @@ function FloorTwo.new(rules: Rules, random: typeof(math.random))
 		levels[upgrade.key] = 1
 	end
 
+	function room:restore(saved: { [string]: number }, bulbs: { [string]: number })
+		for key in levels do
+			levels[key] = saved[key]
+		end
+		counts = table.clone(bulbs)
+	end
+
 	function room:value(key: string): number
 		return upgrades[key].values[levels[key]]
 	end

@@ -55,6 +55,7 @@ local function inBoardRange(x: number, y: number, z: number): boolean
 end
 
 return table.freeze({
+	saves = { interval = 30, lease = 120, attempts = 4, retry = 2 },
 	upgrades = upgrades,
 	boards = {
 		{ name = "Collection", items = { upgrades[1], upgrades[2], upgrades[3] } },

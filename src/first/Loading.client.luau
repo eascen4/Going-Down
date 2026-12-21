@@ -206,7 +206,9 @@ local progress = Progress.new()
 while not progress.done do
 	local dt = RunService.PreRender:Wait()
 	progress:step(dt, {
-		arrived = game:IsLoaded() and player.Presence == Enum.PlayerPresence.Connected,
+		arrived = player:GetAttribute("ResumeFloor") ~= nil
+			and game:IsLoaded()
+			and player.Presence == Enum.PlayerPresence.Connected,
 		inView = player:GetAttribute("FirstViewReady") == true,
 	})
 	draw(progress.share)

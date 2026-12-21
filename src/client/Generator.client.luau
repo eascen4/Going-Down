@@ -178,6 +178,19 @@ local function fly(rank: number, amount: number, side: number, lift: number)
 	part:Destroy()
 end
 
+local function restoreSockets()
+	if player:GetAttribute("Repaired") then
+		for key, socket in sockets do
+			if ((player:GetAttribute("bulb_" .. key) :: number?) or 0) > 0 then
+				socket.lit = true
+				setSocket(socket, 1)
+			end
+		end
+	end
+end
+player:GetAttributeChangedSignal("Repaired"):Connect(restoreSockets)
+restoreSockets()
+
 found.OnClientEvent:Connect(function(keys: { string }, extras: { string })
 	sinceFind, wait = 0, findSeconds()
 	local amounts, kinds = {} :: { [number]: number }, 0
