@@ -293,11 +293,8 @@ RunService.PreRender:Connect(function(dt)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local root = if humanoid and humanoid.Health > 0 then humanoid.RootPart else nil
-	if player:GetAttribute("InScene") then
-		root = nil -- no sweeping, and no circle on the floor, during the opening
-	end
-	if root and not Balance.onFloorOne(root.Position.Y) then
-		root = nil -- nor from another floor
+	if player:GetAttribute("InScene") or (player:GetAttribute("Floor") or 1) ~= 1 then
+		root = nil -- no sweeping, and no circle on the floor, during scenes or on other floors
 	end
 	hum.Volume = if below() then 0 else HUM_VOLUME
 

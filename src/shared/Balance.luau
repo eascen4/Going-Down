@@ -106,6 +106,37 @@ return table.freeze({
 		reportLimit = 30,
 	},
 
+	-- The floors in the Teleport menu, and where you land: just outside the elevator, facing the room.
+	-- Floor two is a stand-in deep below until its room is built.
+	floors = {
+		{
+			name = "Floor One",
+			picture = "",
+			arrive = { x = 0, y = 3, z = 15 },
+		},
+		{
+			name = "Floor Two",
+			picture = "",
+			arrive = { x = 0, y = -197, z = 15 },
+		},
+	},
+
+	-- Fast travel, in seconds after choosing a floor: the brass doors slide shut, stay shut and open.
+	travel = {
+		close = 0.35,
+		ding = 0.5,
+		shut = 0.3,
+		open = 0.35,
+		-- How long after floor two opens the Teleport button appears for the first time.
+		buttonDelay = 3,
+		-- The doors open again if the server has not answered by now.
+		answerLimit = 5,
+		-- The camera lands this close behind the player, then eases back to their own zoom as they
+		-- walk into the room, or gives up waiting after some seconds.
+		landingZoom = 5.8,
+		landingSeconds = 8,
+	},
+
 	-- Seconds from successful payment, including the repair and the ride.
 	rideSeconds = 11,
 	repair = {

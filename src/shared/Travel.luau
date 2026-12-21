@@ -1,0 +1,46 @@
+-- Fast travel's rules: which floors are open, which one the player is on, and the trip under way.
+-- Knows nothing about Studio.
+local Balance = require("./Balance")
+
+local Travel = {}
+
+function Travel.new(floors: number)
+	local trip = { at = 1, highest = 1, target = nil :: number? }
+
+	-- Opens every floor down to this one. Floors never close again.
+	function trip:open(floor: number)
+		trip.highest = math.clamp(floor, trip.highest, floors)
+	end
+
+	-- Starts a trip if it is allowed. The request comes from the player's device, so it can be
+	-- anything.
+	function trip:leave(floor: unknown): boolean
+		if typeof(floor) ~= "number" or floor ~= math.floor(floor) then
+			return false
+		end
+		if trip.target or floor == trip.at or floor < 1 or floor > trip.highest then
+			return false
+		end
+		trip.target = floor
+		return true
+	end
+
+	function trip:arrive()
+		trip.at = trip.target or trip.at
+		trip.target = nil
+	end
+
+	return trip
+end
+
+-- How much of a floor's upgrades are bought. Rounds down, so 100 means all of them.
+function Travel.percent(upgrades: { Balance.Upgrade }, levelOf: (string) -> number): number
+	local bought, total = 0, 0
+	for _, upgrade in upgrades do
+		bought += levelOf(upgrade.key) - 1
+		total += #upgrade.costs
+	end
+	return math.floor(100 * bought / total)
+end
+
+return Travel
