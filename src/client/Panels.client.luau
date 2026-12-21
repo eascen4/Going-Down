@@ -325,40 +325,60 @@ hang(
 	KEYS
 )
 
-local plate = floor:WaitForChild("RepairSign"):WaitForChild("Plate") :: BasePart
-local sign = surface(plate, Enum.NormalId.Front)
-local prompt =
-	floor:WaitForChild("Elevator"):WaitForChild("CallButton"):WaitForChild("Repair") :: ProximityPrompt
-local title = write(sign, 0.07, 0.2, Enum.Font.GothamBold)
-local repair = write(sign, 0.28, 0.42, Enum.Font.GothamBlack)
-repair.Text = `REPAIR {Format.number(Balance.repairCost)}`
-local track = Instance.new("Frame")
-track.Position = UDim2.fromScale(0.06, 0.76)
-track.Size = UDim2.fromScale(0.88, 0.14)
-track.BorderSizePixel = 0
-track.BackgroundColor3 = INK
-track.Parent = sign
-local bar = Instance.new("Frame")
-bar.BorderSizePixel = 0
-bar.BackgroundColor3 = rgb(255, 160, 40)
-bar.Parent = track
-local rang = false
-table.insert(refreshers, function()
-	local share = math.min(cash() / Balance.repairCost, 1)
-	local paid = player:GetAttribute("RepairStarted") ~= nil
-		or player:GetAttribute("Repaired") == true
-	prompt.Enabled = share == 1 and not paid and not player:GetAttribute("InScene")
-	sign.Visible = not paid
-	if paid then
-		return
-	end
-	bar.Size = UDim2.fromScale(share, 1)
-	sign.BackgroundColor3 = if share == 1 then LIT else CREAM
-	title.Text = if share == 1 then "YOU CAN AFFORD THE" else "ELEVATOR OUT OF ORDER"
-	if share == 1 and not rang then
-		rang = true
-		Sounds.play("bell")
-	end
+-- The sign beside a broken elevator: its price, how close you are, and a bell once you can pay.
+local function repairSign(
+	hall: Instance,
+	price: number,
+	problem: string,
+	forSale: () -> boolean,
+	isPaid: () -> boolean
+)
+	local plate = hall:WaitForChild("RepairSign"):WaitForChild("Plate") :: BasePart
+	local prompt =
+		hall:WaitForChild("Elevator"):WaitForChild("CallButton"):WaitForChild("Repair") :: ProximityPrompt
+	prompt.ObjectText = `{Format.number(price)} coins`
+	local sign = surface(plate, Enum.NormalId.Front)
+	local title = write(sign, 0.07, 0.2, Enum.Font.GothamBold)
+	local repair = write(sign, 0.28, 0.42, Enum.Font.GothamBlack)
+	repair.Text = `REPAIR {Format.number(price)}`
+	local track = Instance.new("Frame")
+	track.Position = UDim2.fromScale(0.06, 0.76)
+	track.Size = UDim2.fromScale(0.88, 0.14)
+	track.BorderSizePixel = 0
+	track.BackgroundColor3 = INK
+	track.Parent = sign
+	local bar = Instance.new("Frame")
+	bar.BorderSizePixel = 0
+	bar.BackgroundColor3 = rgb(255, 160, 40)
+	bar.Parent = track
+	local rang = false
+	table.insert(refreshers, function()
+		local share = math.min(cash() / price, 1)
+		local shown = forSale() and not isPaid()
+		prompt.Enabled = shown and share == 1 and not player:GetAttribute("InScene")
+		sign.Visible = shown
+		if not shown then
+			return
+		end
+		bar.Size = UDim2.fromScale(share, 1)
+		sign.BackgroundColor3 = if share == 1 then LIT else CREAM
+		title.Text = if share == 1 then "YOU CAN AFFORD THE" else problem
+		if share == 1 and not rang then
+			rang = true
+			Sounds.play("bell")
+		end
+	end)
+end
+repairSign(floor, Balance.repairCost, "ELEVATOR OUT OF ORDER", function()
+	return true
+end, function()
+	return player:GetAttribute("RepairStarted") ~= nil or player:GetAttribute("Repaired") == true
+end)
+-- Floor two's sign stays dark until the first bulb, like its board.
+repairSign(workspace:WaitForChild("FloorTwo"), two.repairCost, "IT WON'T GO ANY LOWER", function()
+	return player:GetAttribute("CanTravel") == true
+end, function()
+	return player:GetAttribute("LaterRepairStarted") ~= nil or player:GetAttribute("Highest") == 3
 end)
 
 local function refreshAll()

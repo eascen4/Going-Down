@@ -1,5 +1,6 @@
 -- Floor one's rules: what drops, what it pays, and what can be bought. Knows nothing about Studio.
 local Balance = require("./Balance")
+local Hold = require("./Hold")
 
 type Rules = {
 	read upgrades: { Balance.Upgrade },
@@ -230,26 +231,18 @@ function FloorOne.new(rules: Rules, random: typeof(math.random))
 		return true
 	end
 
-	-- A completed prompt can report release just before the trigger. Measure the
-	-- actual hold, never the time spent waiting after an early release.
-	local began: number? = nil
-	local released: number? = nil
+	local hold = Hold.new()
 	function state:beginHold(now: number)
-		began, released = now, nil
+		hold:begin(now)
 	end
 	function state:endHold(now: number)
-		released = released or now
+		hold:stop(now)
 	end
 	function state:finishHold(
 		now: number,
 		timing: { read hold: number, read holdTolerance: number }
 	): boolean
-		local start, stop = began, released or now
-		began, released = nil, nil
-		return start ~= nil
-			and now - stop <= timing.holdTolerance
-			and stop - start >= timing.hold - timing.holdTolerance
-			and state:pressElevator()
+		return hold:complete(now, timing) and state:pressElevator()
 	end
 
 	return state

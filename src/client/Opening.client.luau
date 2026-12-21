@@ -31,7 +31,7 @@ end
 local lobby = workspace:WaitForChild("Lobby")
 local floor = workspace:WaitForChild("FloorOne")
 
--- The two cars --------------------------------------------------------------------------------
+-- The cars ------------------------------------------------------------------------------------
 type Door = { model: Model, open: CFrame, shut: CFrame }
 type Lamp = { light: Light, full: number }
 type Glass = { part: BasePart, full: Color3 }
@@ -78,6 +78,7 @@ end
 local upper = newCar(lobby:WaitForChild("Elevator"))
 local lower = newCar(floor:WaitForChild("Elevator"))
 local bottom = newCar(workspace:WaitForChild("FloorTwo"):WaitForChild("Elevator"))
+local deepest = newCar(workspace:WaitForChild("FloorThree"):WaitForChild("Elevator"))
 
 -- Runs a change every frame for some seconds, from 0 to 1.
 local function over(seconds: number, change: (number) -> ())
@@ -348,7 +349,11 @@ local function stepBack(seconds: number)
 			camera.FieldOfView = wide + (FOV - wide) * k
 		end)
 		-- Returning characters are held by the server until it receives ViewFinished.
-		if player:GetAttribute("ResumeFloor") == 0 or player:GetAttribute("RepairStarted") then
+		if
+			player:GetAttribute("ResumeFloor") == 0
+			or player:GetAttribute("RepairStarted")
+			or player:GetAttribute("LaterRepairStarted")
+		then
 			root.Anchored = false
 		end
 	end
@@ -605,10 +610,13 @@ end
 local resume = player:GetAttribute("ResumeFloor") :: number
 local skipped = resume > 0
 if skipped then
-	eye = if resume == 2 then EYE - LIFT else EYE
+	eye = EYE - LIFT * (resume - 1)
 	setDoors(lower, 0)
 	if player:GetAttribute("Repaired") then
 		setDoors(bottom, 0)
+	end
+	if player:GetAttribute("Highest") == 3 then
+		setDoors(deepest, 0)
 	end
 end
 
@@ -625,13 +633,20 @@ end
 
 local finished = Storage:WaitForChild("ViewFinished") :: RemoteEvent
 finished:FireServer()
-if player:GetAttribute("Repaired") then
-	return
-end
 
--- The repair, the ride down, and the first look at floor two.
-local function repairRide(started: number)
-	local R = Balance.repair
+-- A repair, the ride down, and the first look at the next floor.
+type Ride = {
+	beats: typeof(Balance.repair) | typeof(Balance.laterRepair),
+	seconds: number,
+	arrival: typeof(Balance.arrival),
+	hall: Instance,
+	from: Car,
+	to: Car,
+	-- How far below floor one it starts.
+	depth: Vector3,
+}
+local function repairRide(ride: Ride, started: number)
+	local R, from, eyes = ride.beats, ride.from, EYE - ride.depth
 	local poseAvatar = require(script.Parent:WaitForChild("RepairPose"))
 	local motor = Sounds.motor()
 	player:SetAttribute("InScene", true)
@@ -652,7 +667,7 @@ local function repairRide(started: number)
 		local character = player.Character
 		if character and character ~= actor and character:FindFirstChild("HumanoidRootPart") then
 			actor = character
-			pose = poseAvatar(character)
+			pose = poseAvatar(character, R, -ride.depth.Y)
 		end
 		if pose and actor == character then
 			pose(elapsed())
@@ -661,7 +676,7 @@ local function repairRide(started: number)
 
 	-- Only the cabin behind the open doors jolts. Leave the hallway and frame still.
 	local cabin, rest, shifted = {}, {}, {}
-	for _, part in floor:WaitForChild("Elevator"):GetChildren() do
+	for _, part in ride.hall:WaitForChild("Elevator"):GetChildren() do
 		if part:IsA("BasePart") and part.Position.Z > 21.7 then
 			table.insert(cabin, part)
 			table.insert(rest, part.CFrame)
@@ -674,7 +689,7 @@ local function repairRide(started: number)
 		workspace:BulkMoveTo(cabin, shifted, Enum.BulkMoveMode.FireCFrameChanged)
 	end
 	-- Keep the whole entrance in frame even on a narrow display.
-	local hall = CFrame.lookAt(Vector3.new(0.7, 5.25, 6.5), Vector3.new(0.7, 5.25, 20))
+	local hall = CFrame.lookAt(Vector3.new(0.7, 5.25, 6.5), Vector3.new(0.7, 5.25, 20)) - ride.depth
 	local view = RunService.PreRender:Connect(function()
 		local t = elapsed()
 		if t < R.firstPerson then
@@ -688,18 +703,18 @@ local function repairRide(started: number)
 			hideCharacter(1)
 			camera.FieldOfView = FOV
 			local speed =
-				math.clamp(math.min(t - R.descent, Balance.rideSeconds - t) / R.brakeSeconds, 0, 1)
-			camera.CFrame = EYE * CFrame.new(0, 0.024 * speed * math.noise(t * 12, 1), 0)
+				math.clamp(math.min(t - R.descent, ride.seconds - t) / R.brakeSeconds, 0, 1)
+			camera.CFrame = eyes * CFrame.new(0, 0.024 * speed * math.noise(t * 12, 1), 0)
 			motor.Volume = 0.16 + 0.26 * speed
 		end
 		camera.Focus = camera.CFrame * CFrame.new(0, 0, -10)
 	end)
 
-	setPower(lower, 0.45)
+	setPower(from, 0.45)
 	at(R.shake)
 	Sounds.play("jam", 0.8, 0.7)
 	Sounds.play("rattle", 0.85, 0.6)
-	setPower(lower, 1)
+	setPower(from, 1)
 	volumeTo(motor, 0.16, R.joltSeconds)
 	over(R.joltSeconds, function(k)
 		jolt(-0.16 * math.sin(k * math.pi * 5) * (1 - k))
@@ -711,33 +726,58 @@ local function repairRide(started: number)
 	if actor then
 		local root = actor:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if root then
-			root.CFrame = CFrame.new(0, 3, 26.6)
+			root.CFrame = CFrame.new(0, 3, 26.6) - ride.depth
 		end
 	end
 	Sounds.play("rattle", 0.7, 0.35)
-	slideDoors(lower, 1, math.max(0.01, R.descent - elapsed()))
-	at(Balance.rideSeconds)
+	slideDoors(from, 1, math.max(0.01, R.descent - elapsed()))
+	at(ride.seconds)
 	view:Disconnect()
 	motor:Destroy()
 
-	-- Floor two's car looks the same from inside, so the view moves down behind the shut doors.
-	local A = Balance.arrival
-	local ended = Balance.rideSeconds
-	camera.CFrame = EYE - LIFT
+	-- The next car looks the same from inside, so the view moves down behind the shut doors.
+	local A = ride.arrival
+	local ended = ride.seconds
+	camera.CFrame = eyes - LIFT
 	camera.Focus = camera.CFrame * CFrame.new(0, 0, -10)
 	hideCharacter(1)
 	at(ended + A.bell)
 	Sounds.play("bell")
 	at(ended + A.doors)
 	Sounds.play("rattle", 0.7, 0.35)
-	slideDoors(bottom, 0, A.doorsSeconds)
+	slideDoors(ride.to, 0, A.doorsSeconds)
 	-- The repaired elevator stands open on both floors from now on.
-	setDoors(lower, 0)
+	setDoors(from, 0)
 	at(ended + A.stepBack)
 	stepBack(A.stepBackSeconds)
 end
 
-if not player:GetAttribute("RepairStarted") then
-	player:GetAttributeChangedSignal("RepairStarted"):Wait()
+-- When the server says it was paid for.
+local function paid(attribute: string): number
+	while not player:GetAttribute(attribute) do
+		player:GetAttributeChangedSignal(attribute):Wait()
+	end
+	return player:GetAttribute(attribute) :: number
 end
-repairRide(player:GetAttribute("RepairStarted") :: number)
+if not player:GetAttribute("Repaired") then
+	repairRide({
+		beats = Balance.repair,
+		seconds = Balance.rideSeconds,
+		arrival = Balance.arrival,
+		hall = floor,
+		from = lower,
+		to = bottom,
+		depth = Vector3.zero,
+	}, paid("RepairStarted"))
+end
+if player:GetAttribute("Highest") ~= 3 then
+	repairRide({
+		beats = Balance.laterRepair,
+		seconds = Balance.laterRepair.rideSeconds,
+		arrival = Balance.laterArrival,
+		hall = workspace:WaitForChild("FloorTwo"),
+		from = bottom,
+		to = deepest,
+		depth = LIFT,
+	}, paid("LaterRepairStarted"))
+end

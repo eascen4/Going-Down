@@ -1,6 +1,7 @@
 local Balance = require("./Balance")
 local FloorOne = require("./FloorOne")
 local FloorTwo = require("./FloorTwo")
+local FloorThree = require("./FloorThree")
 local Travel = require("./Travel")
 local Saves = {}
 
@@ -15,6 +16,9 @@ export type Data = {
 	highest: number,
 	repaired: boolean,
 	pending: boolean,
+	-- Missing in saves from before floor three. `paid` with floor three still shut means the player
+	-- left during the ride: it plays again, free.
+	three: { keys: number, opened: boolean, paid: boolean }?,
 }
 
 local function whole(n: any, min: number, max: number): boolean
@@ -31,8 +35,8 @@ function Saves.valid(d: any): boolean
 		or (d.size == 0) ~= (d.pile == 0)
 		or type(d.repaired) ~= "boolean"
 		or type(d.pending) ~= "boolean"
-		or not whole(d.at, 1, 2)
-		or not whole(d.highest, 1, 2)
+		or not whole(d.at, 1, 3)
+		or not whole(d.highest, 1, 3)
 		or type(d.bulbs) ~= "table"
 		or type(d.levels) ~= "table"
 	then
@@ -45,6 +49,28 @@ function Saves.valid(d: any): boolean
 			end
 		end
 	end
+	local three = d.three
+	if three == nil then
+		if d.highest == 3 then
+			return false
+		end
+	else
+		if
+			type(three) ~= "table"
+			or not whole(three.keys, 0, 2 ^ 53 - 1)
+			or type(three.opened) ~= "boolean"
+			or type(three.paid) ~= "boolean"
+			or (d.highest == 3 and not three.paid)
+			or (three.paid and d.highest < 3 and (d.highest ~= 2 or d.at ~= 2))
+		then
+			return false
+		end
+		for _, u in Balance.floorThree.upgrades do
+			if not whole(d.levels[u.key], 1, #u.values) then
+				return false
+			end
+		end
+	end
 	local found = false
 	for _, bulb in Balance.floorTwo.bulbs do
 		if not whole(d.bulbs[bulb.key], 0, bulb.limit) then
@@ -52,13 +78,16 @@ function Saves.valid(d: any): boolean
 		end
 		found = found or d.bulbs[bulb.key] > 0
 	end
-	return (d.highest == 2) == found
+	-- Before the first bulb the player is on floor two, which isn't open for travel yet.
+	return (d.highest >= 2) == found
+		and d.at <= math.max(d.highest, 2)
 		and (if d.repaired then not d.pending and (found or d.at == 2) else not found and d.at == 1)
 end
 
 function Saves.new(data: Data?)
 	local floor = FloorOne.new(Balance, math.random)
 	local generator = FloorTwo.new(Balance.floorTwo, math.random)
+	local luggage = FloorThree.new(Balance.floorThree, math.random)
 	local trip = Travel.new(#Balance.floors)
 	if data then
 		generator:restore(data.levels, data.bulbs)
@@ -68,23 +97,48 @@ function Saves.new(data: Data?)
 		floor.coinBoost, floor.luck = generator:coinBoost(), generator:luck()
 		trip:ride(data.at)
 		trip:open(data.highest)
+		local three = data.three
+		if three then
+			luggage:restore(data.levels, three.keys, three.opened)
+			generator.repaired = data.highest == 3
+			generator.riding = three.paid and not generator.repaired
+		end
 	end
 	return {
 		floor = floor,
 		generator = generator,
+		luggage = luggage,
 		trip = trip,
 		pending = if data then data.pending else false,
 	}
 end
 
-function Saves.snapshot(state: typeof(Saves.new())): Data
+-- For test starts: puts a new player on floor two or three with what it takes to get there.
+function Saves.reach(state: typeof(Saves.new()), number: number)
 	local floor, generator = state.floor, state.generator
+	local levels = {}
+	for _, u in Balance.floorTwo.upgrades do
+		levels[u.key] = generator:level(u.key)
+	end
+	generator:restore(levels, { [Balance.floorTwo.bulbs[1].key] = 1 })
+	generator.repaired = number == 3
+	floor.floor = 2
+	floor.coinBoost, floor.luck = generator:coinBoost(), generator:luck()
+	state.trip:open(number)
+	state.trip:ride(number)
+end
+
+function Saves.snapshot(state: typeof(Saves.new())): Data
+	local floor, generator, luggage = state.floor, state.generator, state.luggage
 	local levels, bulbs = {}, {}
 	for _, u in Balance.upgrades do
 		levels[u.key] = floor:level(u.key)
 	end
 	for _, u in Balance.floorTwo.upgrades do
 		levels[u.key] = generator:level(u.key)
+	end
+	for _, u in Balance.floorThree.upgrades do
+		levels[u.key] = luggage:level(u.key)
 	end
 	for _, b in Balance.floorTwo.bulbs do
 		bulbs[b.key] = generator:count(b.key)
@@ -102,6 +156,11 @@ function Saves.snapshot(state: typeof(Saves.new())): Data
 		highest = state.trip.highest,
 		repaired = floor.floor == 2 and not pending,
 		pending = pending,
+		three = {
+			keys = luggage.keys,
+			opened = luggage.opened,
+			paid = generator.riding or generator.repaired,
+		},
 	}
 end
 

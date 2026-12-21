@@ -12,7 +12,7 @@ local function test(name: string, check: () -> ())
 	end
 end
 
-local Y = rules.arrive.y
+local Y = Balance.floors[3].arrive.y
 local function rolling(): typeof(math.random)
 	local seed = 0
 	return function(): number

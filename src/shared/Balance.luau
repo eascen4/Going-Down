@@ -119,6 +119,11 @@ return table.freeze({
 			picture = "",
 			arrive = { x = 0, y = -37, z = 15 },
 		},
+		{
+			name = "Floor Three",
+			picture = "",
+			arrive = { x = 0, y = -77, z = 15 },
+		},
 	},
 
 	-- Fast travel, in seconds after choosing a floor: the brass doors slide shut, stay shut and open.
@@ -146,6 +151,8 @@ return table.freeze({
 		-- Inside the walls, from the floor to the ceiling. The board sells anywhere in here.
 		room = { halfX = 18, back = -26, front = 20, bottom = -40, top = -20 },
 		firstFindSeconds = 3,
+		-- Repairing the elevator again, to go one deeper. Paid with floor one's coins.
+		repairCost = 250000,
 		-- The board, paid with floor one's coins.
 		upgradeBoard = "Generator",
 		upgrades = {
@@ -221,7 +228,6 @@ return table.freeze({
 
 	-- The lost luggage, straight below floor two. Positions are the player's middle.
 	floorThree = {
-		arrive = { x = 0, y = -77, z = 15 },
 		room = { halfX = 19, back = -24, front = 20, bottom = -80, top = -66 },
 		-- Where cases come to rest, clear of the walls, the gate and the elevator.
 		floor = { left = -16, right = 16, back = -20, front = 14 },
@@ -323,5 +329,27 @@ return table.freeze({
 		firstPerson = 5,
 		descent = 7,
 		brakeSeconds = 0.75,
+	},
+
+	-- The second repair is a quick refit: the same scene, from the payment to the end of the ride in
+	-- about five seconds, and a shorter arrival.
+	laterRepair = {
+		rideSeconds = 5,
+		workPeriod = 0.5,
+		shake = 1,
+		joltSeconds = 0.4,
+		stand = 1.15,
+		upright = 1.95,
+		ding = 2.05,
+		firstPerson = 2.4,
+		descent = 3.2,
+		brakeSeconds = 0.5,
+	},
+	laterArrival = {
+		bell = 0.15,
+		doors = 0.4,
+		doorsSeconds = 1.2,
+		stepBack = 1.7,
+		stepBackSeconds = 1,
 	},
 })

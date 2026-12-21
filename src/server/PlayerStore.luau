@@ -20,9 +20,16 @@ function PlayerStore.open(player: Player): Handle?
 		)
 	local memory: Session.Record? = nil
 	-- Rehearse an interrupted descent without touching either data store.
-	if sandbox and workspace:GetAttribute("TestPaidRepair") == true then
+	-- True is the ride to floor two, 2 the ride to floor three.
+	local paid = workspace:GetAttribute("TestPaidRepair")
+	if sandbox and (paid == true or paid == 2) then
 		local sample = Saves.new()
-		sample.pending = true
+		if paid == true then
+			sample.pending = true
+		else
+			Saves.reach(sample, 2)
+			sample.generator.riding = true
+		end
 		memory = { version = 1, expires = 0, data = Saves.snapshot(sample) }
 	end
 	local function update(transform: (any) -> Session.Record?, loading: boolean): Session.Record?

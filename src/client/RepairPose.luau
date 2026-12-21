@@ -1,6 +1,12 @@
 -- Pose the local avatar after the animator evaluates its tracks, before physics.
-local Storage = game:GetService("ReplicatedStorage")
-local T = require(Storage:WaitForChild("Shared"):WaitForChild("Balance")).repair
+type Beats = {
+	read workPeriod: number,
+	read shake: number,
+	read joltSeconds: number,
+	read stand: number,
+	read upright: number,
+	read firstPerson: number,
+}
 local rig = require(script.Parent:WaitForChild("Rig"))
 
 local function ease(t: number, a: number, b: number)
@@ -8,7 +14,8 @@ local function ease(t: number, a: number, b: number)
 	return k * k * (3 - 2 * k)
 end
 
-return function(character: Model)
+-- `ground` is the height of the hallway floor.
+return function(character: Model, T: Beats, ground: number)
 	local root = character:WaitForChild("HumanoidRootPart") :: BasePart
 	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
 	local bend = rig(character)
@@ -25,7 +32,7 @@ return function(character: Model)
 		local heightLoss = if classic then 0.25 else 0.37
 		root.CFrame = CFrame.new(
 			-2.04 + 0.28 * up,
-			height * (1 - heightLoss * low) + 0.06,
+			ground + height * (1 - heightLoss * low) + 0.06,
 			22.9 + 0.45 * up
 		) * CFrame.Angles(0, math.rad(87 - 28 * up - 39 * look), 0)
 		bend("LeftHip", 86 * low, 0, -5 * low)

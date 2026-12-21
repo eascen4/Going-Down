@@ -1,6 +1,8 @@
--- Floor two's rules: where cranking counts, which bulbs it finds, and what they do.
+-- Floor two's rules: where cranking counts, which bulbs it finds, what they do, and the second
+-- repair of the elevator.
 -- Knows nothing about Studio.
 local Balance = require("./Balance")
+local Hold = require("./Hold")
 
 export type Bulb = {
 	key: string,
@@ -30,6 +32,7 @@ type Rules = {
 	},
 	read upgrades: { Balance.Upgrade },
 	read bulbs: { Bulb },
+	read repairCost: number,
 }
 -- `counted` is false when you already have as many of this kind as you can.
 export type Find = { bulb: Bulb, new: boolean, counted: boolean }
@@ -83,7 +86,9 @@ function FloorTwo.boost(rules: Rules, countOf: (string) -> number, kind: "value"
 end
 
 function FloorTwo.new(rules: Rules, random: typeof(math.random))
-	local room = {}
+	-- `riding` from the payment until floor three; `repaired` from then on.
+	local room = { riding = false, repaired = false }
+	local rideElapsed = 0
 	local counts: { [string]: number } = {}
 	local untilFind = rules.firstFindSeconds
 	local levels: { [string]: number } = {}
@@ -186,6 +191,43 @@ function FloorTwo.new(rules: Rules, random: typeof(math.random))
 		return FloorTwo.percent(rules, function(key)
 			return room:count(key)
 		end)
+	end
+
+	-- The elevator is only for sale once the first bulb is in.
+	local hold = Hold.new()
+	function room:beginHold(now: number)
+		hold:begin(now)
+	end
+	function room:endHold(now: number)
+		hold:stop(now)
+	end
+	function room:finishHold(
+		wallet: { cash: number },
+		now: number,
+		timing: { read hold: number, read holdTolerance: number }
+	): boolean
+		if not hold:complete(now, timing) or room.riding or room.repaired then
+			return false
+		end
+		if room:percent() == 0 or wallet.cash < rules.repairCost then
+			return false
+		end
+		wallet.cash -= rules.repairCost
+		room.riding = true
+		return true
+	end
+
+	-- True once, when the ride down ends.
+	function room:ride(seconds: number): boolean
+		if not room.riding then
+			return false
+		end
+		rideElapsed += seconds
+		if rideElapsed < Balance.laterRepair.rideSeconds then
+			return false
+		end
+		room.riding, room.repaired = false, true
+		return true
 	end
 
 	return room

@@ -144,8 +144,9 @@ local hintKey = write(hint, "T", 14, CREAM)
 hintKey.Size = UDim2.fromScale(1, 1)
 
 -- The menu ------------------------------------------------------------------------------------
-local WIDTH, HEIGHT = 660, 420
-local menu = box(gui, WOOD, UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(WIDTH, HEIGHT))
+-- Wide enough for the open floors, and at least two.
+local menuWidth, HEIGHT = 660, 420
+local menu = box(gui, WOOD, UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(menuWidth, HEIGHT))
 menu.Name = "Menu"
 menu.AnchorPoint = Vector2.new(0.5, 0.5)
 menu.Active = true -- clicks don't reach the boards behind it
@@ -262,13 +263,22 @@ local function percent(number: number): number
 			return tonumber(player:GetAttribute("bulb_" .. key)) or 0
 		end)
 	end
-	return Rules.percent(Balance.upgrades, function(key)
-		return tonumber(player:GetAttribute(key)) or 1
-	end)
+	return Rules.percent(
+		if number == 3 then Balance.floorThree.upgrades else Balance.upgrades,
+		function(key)
+			return tonumber(player:GetAttribute(key)) or 1
+		end
+	)
+end
+
+-- A floor that isn't open yet leaves no trace in the menu.
+local function openFloors(): number
+	return math.max(tonumber(player:GetAttribute("Highest")) or 1, 2)
 end
 
 local function refresh()
 	for number, card in cards do
+		card.button.Visible = number <= openFloors()
 		local here = number == floorNow()
 		card.button.Active = not here
 		card.button.Selectable = not here
@@ -343,12 +353,18 @@ showHint()
 
 local function resize()
 	local size = gui.AbsoluteSize
-	fit = math.clamp(math.min(size.X / (WIDTH + 40), size.Y / (HEIGHT + 30)), 0.4, 1.5)
+	fit = math.clamp(math.min(size.X / (menuWidth + 40), size.Y / (HEIGHT + 30)), 0.4, 1.5)
 	menuScale.Scale = fit
 	sideScale.Scale = math.clamp(math.min(size.X, size.Y) / 600, 0.85, 1.5)
 end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
-resize()
+local function widen()
+	menuWidth = 42 + openFloors() * 309
+	menu.Size = UDim2.fromOffset(menuWidth, HEIGHT)
+	resize()
+end
+player:GetAttributeChangedSignal("Highest"):Connect(widen)
+widen()
 
 -- The button pops in once, a little after floor two opens. After that it only steps aside for
 -- scenes.
@@ -464,18 +480,17 @@ local function rootNow(): BasePart?
 end
 
 -- Walking into the elevator opens the menu, and walking out closes it. Closed by hand, it stays
--- closed until the player walks in again.
+-- closed until the player walks in again. A first ride ends inside the car: that isn't walking in.
 local inCar = false
 RunService.PreRender:Connect(function()
 	local root = rootNow()
 	local at = if root then root.Position else Vector3.zero
-	local inside = root ~= nil
-		and side.Visible
-		and not busy
-		and Rules.inElevator(floorNow(), at.X, at.Y, at.Z)
+	local inside = root ~= nil and Rules.inElevator(floorNow(), at.X, at.Y, at.Z)
 	if inside ~= inCar then
 		inCar = inside
-		setMenu(inside)
+		if side.Visible and not busy then
+			setMenu(inside)
+		end
 	end
 end)
 

@@ -45,6 +45,14 @@ function FloorThree.new(rules: Rules, random: typeof(math.random))
 		levels[upgrade.key] = 1
 	end
 
+	-- The luggage itself isn't saved: every visit starts with a fresh floor and a whole trunk.
+	function room:restore(saved: { [string]: number }, keys: number, opened: boolean)
+		for key in levels do
+			levels[key] = saved[key]
+		end
+		room.keys, room.opened = keys, opened
+	end
+
 	function room:value(key: string): number
 		return upgrades[key].values[levels[key]]
 	end

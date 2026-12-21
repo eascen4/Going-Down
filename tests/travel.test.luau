@@ -94,7 +94,7 @@ test("You land just outside floor one's elevator, facing the machine", function(
 	local spot, room = Balance.floors[1].arrive, Balance.floor
 	assert(spot.x == 0 and spot.z < 20 and spot.z >= room.front - 2, "not at the elevator")
 	assert(Balance.inBoardRange(spot.x, spot.y, spot.z), "outside the room")
-	assert(#Balance.floors == 2, "the first build has two floors")
+	assert(#Balance.floors == 3, "three floors are built")
 	local two, zone = Balance.floors[2].arrive, Balance.floorTwo.zone
 	assert(two.x == 0 and two.z == spot.z, "not at floor two's elevator")
 	assert(math.abs(two.y - zone.y) < 0.01, "floor two's landing is at the wrong height")
