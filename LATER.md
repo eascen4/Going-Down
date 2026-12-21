@@ -14,6 +14,7 @@ Nothing here is needed for the first build in `BRIEF.md`. Don't build from it un
 - **Rebirth tokens** come from beating the same boss again on later runs. Rescued people forget you and sell permanent upgrades for tokens.
 - **First rescue, the restocker:** went down for more stock. In the guard's office: "I won't forget this." After the restart, at the machine: "Oh, hi. First day?"
 - **Second rescue, the front desk person:** sells upgrades for the whole hotel. Each run they hand you a numbered shift card and greet you as new. The lobby is a full room by then.
+- **The lobby** opens to the player after the first boss and holds the five people they rescue. Each stands for a kind of floor: the restocker the beginning floors, the front desk person messages and mail (a telephone switchboard, a mail room with tubes, unclaimed letters), which ties the phone ringing in the opening to the letters in the ending, the electrician electrical rooms and perhaps a boss themed around them, the cook the kitchen, wine and pastry floors, and a guest the general hotel room floors.
 - **Upgrade trees:** rare, two or three in the whole game, the first in layer two. Pads on the floor that you step on to buy, costing money or any nearby currency.
 - **Deeper activities:** leaking pipes (run to each leak and turn the valve) and laundry. The electrician is another person to rescue.
 - **Ending:** the last repairman, who was the last elevator operator, waits at the bottom to be replaced. The letters were for them.
@@ -32,7 +33,7 @@ The first win over each boss restarts the run. Beating that boss again pays toke
 - **Restart:** resets coins, wall upgrades, keys, and bulb boosts. Keeps lit bulbs, badges, tokens, and rescued people. The first win also pays a few tokens, so there is something to buy at once.
 - **Restocker sells** double coins, a machine that starts fast, and a head start. **Front desk sells** already repaired floors and more hearts. **Electrician sells** keeping part of the bulb boosts; the user suggested such an upgrade but was not sure.
 - **Trees:** pads joined by wires that light up when bought, each lane improving another room.
-- **Others to rescue:** night clerk, bellhop, cook, housekeeper, a guest who never checked out.
+- **Others to rescue**, not chosen for the lobby's five: night clerk, bellhop, housekeeper.
 - **Guests phoning the front desk** with small requests, as a later update.
 - Early clues to the last repairman, such as old repairs on each floor.
 

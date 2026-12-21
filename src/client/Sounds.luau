@@ -12,6 +12,12 @@ local clips: { [string]: Clip } = {
 	press = { asset = 9120103801, volume = 0.6, voices = 1 }, -- PSE Toggle Switch Metal Industrial 32
 	deny = { asset = 91501650514390, volume = 0.12, voices = 1 }, -- DS Error Buzz
 	bell = { asset = 9114132512, volume = 0.7, voices = 1 }, -- PSE Door Chime 10
+	-- The elevator.
+	phone = { asset = 9117304268, volume = 0.3, voices = 1 }, -- PSE Phone Ring 1920s Hand Crank Rattly Buzz 1
+	jam = { asset = 9116684884, volume = 0.9, voices = 3 }, -- PSE Metal Impacts 5
+	creak = { asset = 9116644054, volume = 0.3, voices = 1 }, -- PSE Metal Hatch Squeak Open Quickly Close 2
+	rain = { asset = 9112854469, volume = 0.3, voices = 1 }, -- PSE Rain On Water 1
+	thunder = { asset = 9120018411, volume = 0.9, voices = 2, seconds = 6 }, -- PSE Thunder Distant Rumble 1
 }
 local HUM = 9112823813 -- PSE Light Bulb Buzz 2
 
@@ -125,6 +131,35 @@ function Sounds.hum(source: BasePart)
 	else
 		voice:Play()
 	end
+end
+
+-- Loops a clip from silence, for a scene to fade in and out.
+function Sounds.loop(name: string): AudioPlayer
+	local voice = voices[name][1]
+	voice.Looping = true
+	voice.Volume = 0
+	voice:Play()
+	return voice
+end
+
+-- The elevator's motor: the bulb buzz slowed into a low hum, silent until a scene raises it.
+function Sounds.motor(): AudioPlayer
+	local voice = Instance.new("AudioPlayer")
+	voice.Name = "motor"
+	voice.Asset = `rbxassetid://{HUM}`
+	voice.Looping = true
+	voice.Volume = 0
+	voice.PlaybackSpeed = 0.42
+	local soften = Instance.new("AudioEqualizer")
+	soften.HighGain = -30
+	soften.MidGain = -6
+	soften.LowGain = 6
+	voice.Parent = folder
+	soften.Parent = folder
+	wire(voice, soften)
+	wire(soften, output)
+	voice:Play()
+	return voice
 end
 
 return Sounds

@@ -4,6 +4,7 @@ local RunService = game:GetService("RunService")
 local Storage = game:GetService("ReplicatedStorage")
 local Balance = require(Storage.Shared.Balance)
 local FloorOne = require(Storage.Shared.FloorOne)
+local Opening = require(Storage.Shared.Opening)
 
 type Floor = typeof(FloorOne.new(Balance, math.random))
 
@@ -15,6 +16,7 @@ local function remote(name: string): RemoteEvent
 end
 local drop = remote("Drop")
 local collect = remote("Collect")
+local openingStarted = remote("OpeningStarted")
 
 local floors: { [Player]: Floor } = {}
 
@@ -32,10 +34,24 @@ local function publish(player: Player, floor: Floor)
 	end
 end
 
+-- When each player's opening began, as reported by their device. Only the first report counts.
+local reported: { [Player]: number } = {}
+openingStarted.OnServerEvent:Connect(function(player)
+	reported[player] = reported[player] or os.clock()
+end)
+
 local function join(player: Player)
 	-- Wait until the player's device has loaded, so the first coins are seen.
 	while player.Presence ~= Enum.PlayerPresence.Connected or not player.Character do
 		task.wait(0.1)
+		if not player.Parent then
+			return
+		end
+	end
+	-- The machine stands still until the opening has shown it.
+	local joined = os.clock()
+	while os.clock() < Opening.machineAt(joined, reported[player], Balance.opening) do
+		task.wait()
 		if not player.Parent then
 			return
 		end
@@ -50,6 +66,7 @@ for _, player in Players:GetPlayers() do
 end
 Players.PlayerRemoving:Connect(function(player)
 	floors[player] = nil
+	reported[player] = nil
 end)
 
 local wall = workspace:WaitForChild("FloorOne"):WaitForChild("UpgradeWall")

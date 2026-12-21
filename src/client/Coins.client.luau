@@ -272,6 +272,9 @@ RunService.PreRender:Connect(function(dt)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local root = if humanoid and humanoid.Health > 0 then humanoid.RootPart else nil
+	if player:GetAttribute("InScene") then
+		root = nil -- no sweeping, and no circle on the floor, during the opening
+	end
 
 	pulse = math.max(0, pulse - dt * 1.2)
 	shownReach += (reach() - shownReach) * math.min(1, dt * 7)

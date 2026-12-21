@@ -11,6 +11,18 @@ An incremental game on Roblox with a story. You ride an old hotel's elevator dow
 - **Rooms:** ordinary rooms of about the same size, detailed, with the right lighting and mood.
 - **Loading screen** (settled 21 December 2026): a brass floor dial like the elevator's, whose needle drops from 5 to L as the game loads, a progress bar along the bottom, and the logo in a corner, blinking slowly. "GOING DOWN" stands in for the logo. It hides the opening until its lamps are fully lit, because Roblox fades them in over about a second. Left to the agent: the bottom right corner, the bell when the needle reaches L, and a fade through black. Built in `src/first`; waits for the user's yes on look and feel.
 - **Opening:** you start inside the elevator. The doors open for a few seconds on the dark lobby, with an empty front desk. They close, it drops one floor, and jams at the vending machine.
+  - Built from the Opus test, with a gentler bump and jam. The user approved it, jam included. It is `src/client/Opening.client.luau`, with its timings in `Balance.opening`. First person with a limited free look, then the normal camera once the first coins land.
+  - The machine stands still until then. The server counts from the device's own report that the scene has started, and gives up waiting after 30 seconds.
+  - Left to the agent: about 22 seconds in all, the lobby's lamps die one by one, and the picture keeps the lobby's own colors, without the test's gray filter.
+- **The lobby** (settled 21 December 2026):
+  - One real room, not a stage set. The opening shows it from the elevator, and the player first walks into it after the first boss. Its true size and layout are settled now; only what the elevator sees is finished now.
+  - It must hold everyone the player rescues. Five people are planned.
+  - Everyone has their own place, themed to them, dark and empty until they are rescued; each rescue lights one up. The restocker has broken vending machines, the front desk person the reception desk with a switchboard and slots full of unclaimed letters, the electrician electrical gear, the cook kitchen things, wine and pastries, and a guest a corner like a hotel room. Every corner of the room is used. The restocker is met at floor one's machine first, as in `LATER.md`, and has their place here after that.
+  - The user approved the layout (`Workspace.Lobby`). Left to the agent: 44 by 56 studs, ceiling 16, 40 studs straight above floor one; one person per corner (restocker back left, cook back right, electrician front left, guest front right) and the desk on the right between them. The guest's corner is beside the elevator, so the opening doesn't show it.
+  - Seen from the elevator: decrepit and abandoned, with cobwebs, an empty reception counter on the right, and glass doors far off with a storm outside.
+  - Start from the Opus test build (`ModelTest/going-down/OpusElevator`, `ReplicatedStorage.Sets.Lobby`), whose room and mood the user preferred. Light and color come from the Astra build (`ModelTest/going-down/AstraElevator`, `Workspace.NightDesk`): cold blue storm light along a wet floor against small warm lamps. Opus's light was too dull.
+  - The user approved the light and look. Only the guest's corner, which the opening doesn't show, is still plain. For scripts: lamps carry an `Order` attribute (1 dies first, the desk lamp last). A flash raises `Storm.Night`, `Storm.Lightning`, `Storm.DoorLight`, the `Storm.Bolt` parts and the painted `Paint.Shaft` sheets. Keep `Night` darker than (176, 204, 226), which hides the bolt. The lobby has its own copy of the elevator, dimmed.
+  - From the same test: the elevator's jam was a bit too exaggerated.
 - **Floor one:** the vending machine shakes by itself and drops coins. You sweep them up by walking near them, like *Depth Incremental*'s worms. Upgrades are on the wall and cost coins.
 - **Floor one's room** (settled 20 December 2026):
   - A service room where the elevator drops off deliveries. Someone was halfway through restocking the machine.
@@ -52,7 +64,7 @@ An incremental game on Roblox with a story. You ride an old hotel's elevator dow
 
 Ask the user before building any of these:
 
-- **Sound still to settle:** the elevator's motor and the phone upstairs, for step 3.
+- **Sound still to settle:** the elevator's motor and the phone upstairs. The opening uses the test's sounds; the user approved the scene without naming them.
 - **Bulbs:** which ones exist and what each boosts. Repeats strengthen that bulb's boost, and the rarest sockets stay visibly dark.
 - All names, prices, sizes, timings, and wording, except floor one's, which the user left to the agent.
 
@@ -64,7 +76,7 @@ Coins and floor must be easy to see on a phone: dark corners, not a dark room.
 
 ## The first build
 
-Floor one, the elevator ride, and a rougher floor two, for one player. The lobby only needs to look right from inside the elevator for now; it becomes a full room later.
+Floor one, the elevator ride, and a rougher floor two, for one player. The lobby is built at its true size, but only what the elevator sees is finished; the player walks into it after the first boss.
 
 **It works if, after ten minutes, the user says yes to all three:**
 
@@ -82,7 +94,7 @@ One step per session. Each ends with the user's yes.
 
 1. **Floor one's room.** Settle the layout and details with the user, then a gray version at real size with real lighting to walk through, then the finished look. *The user approved the layout and size. The finished look is built and waits for their yes.*
 2. **Floor one's job.** Coins, pickup, sound, and wall upgrades, until sweeping feels good. *Built and played through by the agent; waits for the user's yes on feel.*
-3. **Opening and elevator.** The lobby view, the jam, the repair, and the ride.
+3. **Opening and elevator.** The lobby view, the jam, the repair, and the ride. *The opening is built and approved. The repair and the ride are not built yet.*
 4. **Floor two.** The crank, the bulbs, and the faster vending machine.
 5. **The ten-minute playtest** against the three questions.
 

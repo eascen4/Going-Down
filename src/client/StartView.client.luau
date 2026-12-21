@@ -1,4 +1,5 @@
--- Tilt the first view down a little, so the machine shows above the player's head.
+-- Tilt the view down a little on each spawn, so the machine shows above the player's head.
+-- The first time, the opening covers this and ends in the same tilt.
 -- The camera scripts keep whatever direction the camera has, so setting it once is enough.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -17,8 +18,6 @@ local function tilt(character: Model)
 	end
 	local _, yaw = root.CFrame:ToOrientation()
 	camera.CFrame = CFrame.new(camera.CFrame.Position) * CFrame.fromOrientation(-PITCH, yaw, 0)
-	-- The loading screen waits for this before it lets the lamps settle.
-	player:SetAttribute("FirstViewReady", true)
 end
 
 player.CharacterAdded:Connect(tilt)

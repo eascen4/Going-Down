@@ -66,6 +66,30 @@ return table.freeze({
 	-- How much farther than the reach the server accepts, to allow for lag.
 	pickupSlack = 8,
 
+	-- The opening, in seconds after the loading screen has turned black and starts to clear.
+	opening = {
+		doorsOpen = 1.2,
+		-- Two tries, then dragged open.
+		doorsOpenSeconds = 3.2,
+		lampsDie = 7,
+		lampGap = 0.45,
+		deskDies = 8.9,
+		doorsClose = 9.5,
+		doorsCloseSeconds = 1.4,
+		drop = 11,
+		worse = 12,
+		bump = 13,
+		jam = 14.2,
+		-- In the dark the view moves down to floor one's car, whose lamps then need time to light.
+		arrive = 14.8,
+		weakLight = 15.9,
+		reopen = 16.5,
+		-- The vending machine starts; its first coins fall firstShakeSeconds later.
+		machine = 18.2,
+		-- How long the server waits for a device to report that its opening is playing.
+		reportLimit = 30,
+	},
+
 	-- For step 3, the elevator ride.
 	rideSeconds = 6,
 })
