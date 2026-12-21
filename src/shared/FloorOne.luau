@@ -73,6 +73,33 @@ function FloorOne.new(rules: Rules, random: typeof(math.random))
 		end
 	end
 
+	function state:pile(): (number, number, number)
+		local total, drops = 0, 0
+		for _, coin in onFloor do
+			total += coin.value
+			drops += coin.drops
+		end
+		return total, count, drops
+	end
+
+	-- Restore the total and size of the pile without rerolling its payout.
+	function state:restore(saved: { [string]: number }, total: number, size: number, drops: number)
+		for key in levels do
+			levels[key] = saved[key]
+		end
+		for left = size, 1, -1 do
+			lastId += 1
+			count += 1
+			local x, z = landing()
+			local value, depth = math.floor(total / left), math.floor(drops / left)
+			local coin = { id = lastId, x = x, z = z, value = value, golden = false, drops = depth }
+			onFloor[lastId] = coin
+			grown[lastId] = coin
+			total -= value
+			drops -= depth
+		end
+	end
+
 	-- What a coin pays. A fraction is settled by chance, so small boosts count from the first bulb
 	-- on and coins still pay whole numbers.
 	local function worth(golden: boolean): number

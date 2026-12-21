@@ -347,7 +347,10 @@ local function stepBack(seconds: number)
 			camera.CFrame = from:Lerp(to, smooth(k))
 			camera.FieldOfView = wide + (FOV - wide) * k
 		end)
-		root.Anchored = false
+		-- Returning characters are held by the server until it receives ViewFinished.
+		if player:GetAttribute("ResumeFloor") == 0 or player:GetAttribute("RepairStarted") then
+			root.Anchored = false
+		end
 	end
 	for _, screen in hidden do
 		screen.Enabled = true
@@ -596,12 +599,17 @@ local function play()
 	motor:Destroy()
 end
 
--- A test start begins in floor one's car with its doors open.
-local Opening = require(Storage.Shared.Opening)
-local skipped = Opening.testCoins(RunService:IsStudio(), workspace:GetAttribute("TestCoins")) ~= nil
+while player:GetAttribute("ResumeFloor") == nil do
+	player:GetAttributeChangedSignal("ResumeFloor"):Wait()
+end
+local resume = player:GetAttribute("ResumeFloor") :: number
+local skipped = resume > 0
 if skipped then
-	eye = EYE
+	eye = if resume == 2 then EYE - LIFT else EYE
 	setDoors(lower, 0)
+	if player:GetAttribute("Repaired") then
+		setDoors(bottom, 0)
+	end
 end
 
 -- The view is in place: the loading screen may let the lamps settle. It lifts from black.
@@ -613,6 +621,12 @@ if skipped then
 	handOver(0.3)
 else
 	play()
+end
+
+local finished = Storage:WaitForChild("ViewFinished") :: RemoteEvent
+finished:FireServer()
+if player:GetAttribute("Repaired") then
+	return
 end
 
 -- The repair, the ride down, and the first look at floor two.

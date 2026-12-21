@@ -4,6 +4,16 @@ Nothing here is needed for the first build in `BRIEF.md`. Don't build from it un
 
 ## Decided by the user
 
+- **Player saves** (approved in Play, 21 December 2026). Returning players keep their coins, upgrades, bulbs and elevator repairs. They spawn beside the elevator on the last floor they were on.
+  - Studio uses temporary saves by default. To test across Play sessions, set `TestSaves` to true on Workspace and remove `TestCoins`. This uses the separate `StudioProgress` data store. Verified across three Play sessions.
+  - Each player has one automatic save. There is no slot selection.
+  - Save every 30 seconds, on exit, and immediately at major milestones including paying for a repair and unlocking a floor.
+  - Show the brass loading screen on every visit. Replay the opening from the start if interrupted. Once the player finishes it, skip it on future visits and go straight to their saved floor.
+  - Save the total value of uncollected floor-one coins, including coins that piled up while downstairs. Rebuild an equivalent pile when the player returns. Positions can change.
+  - If loading fails, retry automatically. If retries run out, disconnect the player with a message explaining that the save could not be loaded and asking them to rejoin. Never overwrite a save after a failed load.
+  - If a player disconnects during the first repair or descent, they return to floor one and replay the full sequence. The repair stays paid, even if the replay is interrupted again.
+  - Offline coin earnings unlock with the automatic sweeper. Until then, progress pauses while the player is away. The rate and time limit are still open.
+
 - **Repairs after a rebirth:** shorten the elevator cutscene on floors the player has already repaired. Keep the full scene for a floor they repair for the first time. The shorter timing is still open.
 
 - **Detailed assets for floor two:** the finished look of the six bulbs (the moth's shadow, the Guard's beam, the tiny lit room) at real bulb size, and its props and wear, get their own pass (user, 21 December 2026). Left to the agent: check the room's brightness on low graphics settings then, because it looks flat and too bright once about four bulbs are lit.

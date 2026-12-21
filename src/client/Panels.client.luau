@@ -346,6 +346,7 @@ local rang = false
 table.insert(refreshers, function()
 	local share = math.min(cash() / Balance.repairCost, 1)
 	local paid = player:GetAttribute("RepairStarted") ~= nil
+		or player:GetAttribute("Repaired") == true
 	prompt.Enabled = share == 1 and not paid and not player:GetAttribute("InScene")
 	sign.Visible = not paid
 	if paid then

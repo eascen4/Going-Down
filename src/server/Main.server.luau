@@ -8,6 +8,8 @@ local FloorOne = require(Storage.Shared.FloorOne)
 local FloorTwo = require(Storage.Shared.FloorTwo)
 local FloorThree = require(Storage.Shared.FloorThree)
 local Opening = require(Storage.Shared.Opening)
+local Saves = require(Storage.Shared.Saves)
+local PlayerStore = require(script.Parent.PlayerStore)
 local Travel = require(Storage.Shared.Travel)
 
 type Floor = typeof(FloorOne.new(Balance, math.random))
@@ -84,7 +86,87 @@ openingStarted.OnServerEvent:Connect(function(player)
 	reported[player] = reported[player] or os.clock()
 end)
 
+local sessions: {
+	[Player]: {
+		store: PlayerStore.Handle,
+		state: typeof(Saves.new()),
+		ready: boolean,
+		finished: boolean,
+	},
+} =
+	{}
+local shuttingDown = false
+
+local function checkpoint(player: Player, release: boolean)
+	local session = sessions[player]
+	if session then
+		session.store.save(if session.finished then Saves.snapshot(session.state) else nil, release)
+	end
+end
+
+local function beginRide(player: Player, root: BasePart)
+	local session = sessions[player]
+	session.state.pending = true
+	root.Anchored = true
+	root.CFrame = CFrame.new(0, 3, 26.6)
+	player:SetAttribute("RepairStarted", workspace:GetServerTimeNow())
+	publish(player, session.state.floor)
+	checkpoint(player, false)
+end
+
+local function ready(player: Player)
+	local session = sessions[player]
+	if not session or not session.ready or not session.finished or floors[player] then
+		return
+	end
+	local state = session.state
+	local root = rootOf(player)
+	if not root then
+		return
+	end
+	floors[player] = state.floor
+	generators[player] = state.generator
+	trips[player] = state.trip
+	if state.pending then
+		state.floor.riding = true
+		beginRide(player, root)
+	else
+		root.Anchored = false
+	end
+end
+
+remote("ViewFinished").OnServerEvent:Connect(function(player)
+	local session = sessions[player]
+	if session then
+		session.finished = true
+		ready(player)
+	end
+end)
+
 local function join(player: Player)
+	if shuttingDown then
+		return
+	end
+	local store = PlayerStore.open(player)
+	if not store then
+		return
+	end
+	if shuttingDown or not player.Parent then
+		store.save(nil, true)
+		return
+	end
+	local state = Saves.new(store.data)
+	local session = { store = store, state = state, ready = false, finished = false }
+	sessions[player] = session
+	local returning = store.data ~= nil or testCoins ~= nil
+	task.spawn(function()
+		while sessions[player] == session do
+			task.wait(Balance.saves.interval)
+			if sessions[player] == session then
+				checkpoint(player, false)
+			end
+		end
+	end)
 	local function seat(character: Model)
 		local root = character:WaitForChild("HumanoidRootPart") :: BasePart
 		local floor = floors[player]
@@ -92,6 +174,10 @@ local function join(player: Player)
 		if floor and floor.riding then
 			root.Anchored = true
 			root.CFrame = CFrame.new(0, 3, 26.6)
+		elseif returning and not trip then
+			placeAt(root, state.trip.at)
+			root.Anchored = true
+			ready(player)
 		elseif trip then
 			-- After dying, come back at the elevator of the floor you were on.
 			placeAt(root, trip.at)
@@ -105,23 +191,30 @@ local function join(player: Player)
 			return
 		end
 	end
+	if returning then
+		state.floor.cash = testCoins or state.floor.cash
+		seat(player.Character :: Model)
+		publishGenerator(player, state.generator)
+		publish(player, state.floor)
+		publishTrip(player, state.trip)
+		player:SetAttribute("Repaired", state.floor.floor == 2)
+		session.ready = true
+	end
+	player:SetAttribute("ResumeFloor", if returning then state.trip.at else 0)
+	if returning then
+		return
+	end
 	-- The machine stands still until the opening has shown it.
 	local joined = os.clock()
-	while
-		not testCoins
-		and os.clock() < Opening.machineAt(joined, reported[player], Balance.opening)
-	do
+	while os.clock() < Opening.machineAt(joined, reported[player], Balance.opening) do
 		task.wait()
 		if not player.Parent then
 			return
 		end
 	end
-	local floor = FloorOne.new(Balance, math.random)
-	floor.cash = testCoins or floor.cash
-	local trip = Travel.new(#Balance.floors)
-	trips[player] = trip
+	local floor, trip, generator = state.floor, state.trip, state.generator
 	floors[player] = floor
-	local generator = FloorTwo.new(Balance.floorTwo, math.random)
+	trips[player] = trip
 	generators[player] = generator
 	publishGenerator(player, generator)
 	local room = FloorThree.new(Balance.floorThree, math.random)
@@ -146,12 +239,22 @@ Players.PlayerAdded:Connect(join)
 for _, player in Players:GetPlayers() do
 	task.spawn(join, player)
 end
-Players.PlayerRemoving:Connect(function(player)
+local function leave(player: Player)
+	checkpoint(player, true)
+	sessions[player] = nil
 	floors[player] = nil
 	generators[player] = nil
 	luggage[player] = nil
 	trips[player] = nil
 	reported[player] = nil
+end
+Players.PlayerRemoving:Connect(leave)
+game:BindToClose(function()
+	shuttingDown = true
+	for player in sessions do
+		leave(player)
+	end
+	PlayerStore.drain()
 end)
 
 local buy = remote("BuyUpgrade")
@@ -194,12 +297,10 @@ repair.Triggered:Connect(function(player)
 		and root
 		and trip
 		and not trip.target
+		and sessions[player].finished
 		and floor:finishHold(os.clock(), Balance.repair)
 	then
-		root.Anchored = true
-		root.CFrame = CFrame.new(0, 3, 26.6)
-		player:SetAttribute("RepairStarted", workspace:GetServerTimeNow())
-		publish(player, floor)
+		beginRide(player, root)
 	end
 end)
 
@@ -277,7 +378,15 @@ end)
 -- The end of the first ride: into floor two's car, held still until the player's device has shown
 -- the doors opening and stepped back into the body.
 local function reachFloorTwo(player: Player, trip: Trip)
+	local session = sessions[player]
 	trip:ride(2)
+	local arrival = Balance.arrival
+	task.delay(arrival.stepBack + arrival.stepBackSeconds, function()
+		if sessions[player] == session then
+			session.state.pending = false
+			checkpoint(player, false)
+		end
+	end)
 	publishTrip(player, trip)
 	local root = rootOf(player)
 	if not root then
@@ -285,7 +394,6 @@ local function reachFloorTwo(player: Player, trip: Trip)
 	end
 	root.Anchored = true
 	root.CFrame = CFrame.new(0, Balance.floors[2].arrive.y, 26.6)
-	local arrival = Balance.arrival
 	task.delay(arrival.stepBack + arrival.stepBackSeconds, function()
 		root.Anchored = false
 	end)
@@ -311,6 +419,7 @@ local function crank(player: Player, trip: Trip, dt: number)
 		found:FireClient(player, keys, extras)
 		if trip.highest < 2 then
 			trip:open(2)
+			checkpoint(player, false)
 			publishTrip(player, trip)
 		end
 	end
@@ -349,7 +458,7 @@ RunService.Heartbeat:Connect(function(dt)
 			if #grown > 0 then
 				drop:FireClient(player, grown, true)
 			end
-		elseif trip.at == 2 and not trip.target then
+		elseif trip.at == 2 and not trip.target and not sessions[player].state.pending then
 			crank(player, trip, dt)
 		elseif trip.at == 3 and not trip.target then
 			sortLuggage(player, luggage[player], dt)
