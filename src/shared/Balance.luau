@@ -143,7 +143,7 @@ return table.freeze({
 		-- Where cranking counts: the marked line around the generator, at the player's middle.
 		zone = { x = 0, y = -37, z = -3, halfX = 10.5, halfZ = 8, corner = 5 },
 		-- Inside the walls, from the floor to the ceiling. The board sells anywhere in here.
-		room = { halfX = 18, back = -26, front = 20, bottom = -40, top = -26 },
+		room = { halfX = 18, back = -26, front = 20, bottom = -40, top = -20 },
 		firstFindSeconds = 3,
 		-- The board, paid with floor one's coins.
 		upgradeBoard = "Generator",

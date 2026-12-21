@@ -144,7 +144,7 @@ local function fly(rank: number, amount: number, side: number, lift: number)
 	end
 	over(0.35, function(k)
 		local rise = 1 - (1 - k) ^ 2
-		part.Position = TOP + Vector3.new(side * rise, (2.6 + lift) * rise, 0)
+		part.Position = TOP + Vector3.new(side * rise, (1.8 + lift) * rise, 0)
 	end)
 	if new then
 		task.wait(0.7)
@@ -186,7 +186,7 @@ found.OnClientEvent:Connect(function(keys: { string })
 			local side = if kinds == 1
 				then (math.random() - 0.5) * 2.5
 				else (place - (kinds - 1) / 2) * 4.2
-			task.spawn(fly, rank, amount, side, if place % 2 == 1 then 2 else 0)
+			task.spawn(fly, rank, amount, side, if place % 2 == 1 then 1.1 else 0)
 			place += 1
 		end
 	end

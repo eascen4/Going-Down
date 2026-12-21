@@ -226,5 +226,24 @@ test("The first trip back up pays for two upgrades, or one without golden coins"
 	assert(full < costs[1] + costs[2] + costs[3], "affords the whole board at once")
 end)
 
+test("The list shows short odds that follow luck, and the same boosts the server uses", function()
+	local plain, lucky = FloorTwo.chances(rules, 1), FloorTwo.chances(rules, 2)
+	local shown = {}
+	for index, chance in plain do
+		shown[index] = FloorTwo.oneIn(chance)
+	end
+	assert(table.concat(shown, " ", 2) == "4 8 20 50 200", table.concat(shown, " "))
+	assert(FloorTwo.oneIn(lucky[6]) < 200, "luck does not show in the odds")
+	local room = fixed(0.999999)
+	room:crank(rules.firstFindSeconds + 2 * pace)
+	for _, kind in { "value", "luck" } do
+		local total = FloorTwo.boost(rules, function(key)
+			return room:count(key)
+		end, kind)
+		local real = if kind == "value" then room:coinBoost() else room:luck()
+		assert(near(total, real), `the listed {kind} is not the real one`)
+	end
+end)
+
 assert(failures == 0, `{failures} floor two tests failed`)
 print("floor two ok")

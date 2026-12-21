@@ -58,6 +58,22 @@ function FloorTwo.chances(rules: Rules, luck: number): { number }
 	return chances
 end
 
+-- A chance as the number in "1/20", kept to two digits so it is easy to read.
+function FloorTwo.oneIn(chance: number): number
+	local exact = 1 / chance
+	local step = 10 ^ math.max(math.floor(math.log10(exact)) - 1, 0)
+	return math.round(exact / step) * step
+end
+
+-- What all the bulbs add up to, as a multiplier: 1 before the first bulb.
+function FloorTwo.boost(rules: Rules, countOf: (string) -> number, kind: "value" | "luck"): number
+	local sum = 1
+	for _, bulb in rules.bulbs do
+		sum += countOf(bulb.key) * (if kind == "value" then bulb.value else bulb.luck)
+	end
+	return sum
+end
+
 function FloorTwo.new(rules: Rules, random: typeof(math.random))
 	local room = {}
 	local counts: { [string]: number } = {}
@@ -110,23 +126,14 @@ function FloorTwo.new(rules: Rules, random: typeof(math.random))
 		return counts[key] or 0
 	end
 
-	local function boost(of: (Bulb) -> number): number
-		local sum = 1
-		for _, bulb in rules.bulbs do
-			sum += room:count(bulb.key) * of(bulb)
-		end
-		return sum
+	local function countOf(key: string): number
+		return room:count(key)
 	end
-	-- Both are multipliers: 1 before the first bulb.
 	function room:coinBoost(): number
-		return boost(function(bulb)
-			return bulb.value
-		end)
+		return FloorTwo.boost(rules, countOf, "value")
 	end
 	function room:luck(): number
-		return boost(function(bulb)
-			return bulb.luck
-		end)
+		return FloorTwo.boost(rules, countOf, "luck")
 	end
 
 	function room:roll(luck: number): Bulb
