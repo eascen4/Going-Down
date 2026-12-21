@@ -132,7 +132,7 @@ One step per session. Each ends with the user's yes.
 2. **Floor one's job.** Coins, pickup, sound, and clickable upgrades, until sweeping feels good. *With room-wide buying, the typical simulation averages 30 seconds to the first upgrade and 4:03 to afford repair. The user still needs to judge readability and feel in Play.*
 3. **Opening and elevator.** The lobby view, the jam, the repair, and the ride. *The opening is built and approved. The repair and ride are built through the closed-door arrival and await the user's Play feedback.*
 4. **Floor two.** The crank, the bulbs, and the coin value and luck they add. *The layout, crank and bulbs are approved. The upgrade board, the bulb list and the bulb limits are approved too. The user put off the detailed bulbs and props to a later pass, so the plain shapes stay for the playtest.*
-5. **The ten-minute playtest** against the three questions.
+5. **The ten-minute playtest** against the three questions. *Passed: the user said yes to all three (21 December 2026). The first build is done; agree with the user on what comes next before building from `LATER.md`.*
 
 The room is ordinary parts in the place on Roblox (`Workspace.FloorOne`), which is not in git, including the repair sign. Floor one's rules are `src/shared/FloorOne.luau`, its numbers `src/shared/Balance.luau`, and `tests/pacing.test.luau` simulates a player walking the real floor. The old lobby builder is gone. The server checks the hold, distance and payment. The agent chose a one-second hold on the call button. `Opening.client.luau` reuses the car for the repair and simulates descent in place. `RepairPose.luau` poses the player's avatar.
 
