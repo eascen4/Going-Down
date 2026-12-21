@@ -114,7 +114,10 @@ local gateUntil: { [Player]: number } = {}
 local function checkpoint(player: Player, release: boolean)
 	local session = sessions[player]
 	if session then
-		session.store.save(if session.finished then Saves.snapshot(session.state) else nil, release)
+		session.store.save(
+			if session.finished then Saves.snapshot(session.state, os.time()) else nil,
+			release
+		)
 	end
 end
 
@@ -197,6 +200,7 @@ local function join(player: Player)
 		return
 	end
 	local state = Saves.new(store.data)
+	local away = if store.data then Saves.payAway(state, store.data, os.time()) else 0
 	local session = { store = store, state = state, ready = false, finished = false }
 	sessions[player] = session
 	local returning = store.data ~= nil or testCoins ~= nil
@@ -249,6 +253,7 @@ local function join(player: Player)
 			Saves.reach(state, testFloor)
 		end
 		state.floor.cash = testCoins or state.floor.cash
+		player:SetAttribute("Away", if testCoins then 0 else away)
 		seat(player.Character :: Model)
 		publishGenerator(player, state.generator)
 		publish(player, state.floor)

@@ -21,6 +21,8 @@ export type Data = {
 	-- left during the ride: it plays again, free.
 	-- Its `sweeper` is missing in saves from before the gate opened.
 	three: { keys: number, opened: boolean, paid: boolean, sweeper: boolean? }?,
+	-- When it was saved, in seconds. Missing in saves from before the sweeper earned while away.
+	savedAt: number?,
 }
 
 local function whole(n: any, min: number, max: number): boolean
@@ -37,6 +39,7 @@ function Saves.valid(d: any): boolean
 		or (d.size == 0) ~= (d.pile == 0)
 		or type(d.repaired) ~= "boolean"
 		or type(d.pending) ~= "boolean"
+		or (d.savedAt ~= nil and not whole(d.savedAt, 0, 2 ^ 53 - 1))
 		or not whole(d.at, 1, 3)
 		or not whole(d.highest, 1, 3)
 		or type(d.bulbs) ~= "table"
@@ -141,7 +144,19 @@ function Saves.reach(state: typeof(Saves.new()), number: number)
 	state.trip:ride(number)
 end
 
-function Saves.snapshot(state: typeof(Saves.new())): Data
+-- Pays what the sweeper earned since this save was made, and returns it.
+function Saves.payAway(state: typeof(Saves.new()), data: Data, now: number): number
+	local rules = Balance.sweeper.away
+	local away = if data.savedAt then now - data.savedAt else 0
+	if not state.luggage.sweeper or away < rules.least then
+		return 0
+	end
+	local earned = state.floor:swept(math.min(away, rules.most))
+	state.floor.cash += earned
+	return earned
+end
+
+function Saves.snapshot(state: typeof(Saves.new()), now: number?): Data
 	local floor, generator, luggage = state.floor, state.generator, state.luggage
 	local levels, bulbs = {}, {}
 	for _, u in Balance.upgrades do
@@ -180,6 +195,7 @@ function Saves.snapshot(state: typeof(Saves.new())): Data
 			paid = generator.riding or generator.repaired,
 			sweeper = luggage.sweeper,
 		},
+		savedAt = now,
 	}
 end
 

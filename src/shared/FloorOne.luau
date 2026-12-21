@@ -86,6 +86,18 @@ function FloorOne.new(rules: Rules, random: typeof(math.random))
 		return total, count, drops
 	end
 
+	-- What the sweeper takes in this time, without playing it out: what the machine drops, up to
+	-- what it can carry, at the average worth of a coin.
+	function state:swept(seconds: number): number
+		local coins =
+			math.min(state:value("coins") / state:value("speed"), Balance.sweeper.away.coinsASecond)
+		local golden = math.min(state:value("golden") * state.luck, 1)
+		local average = state:value("value")
+			* state.coinBoost
+			* (1 + golden * (rules.goldenTimes - 1))
+		return math.floor(coins * average * seconds)
+	end
+
 	function state:put(coin: Coin)
 		onFloor[coin.id] = coin
 		count += 1

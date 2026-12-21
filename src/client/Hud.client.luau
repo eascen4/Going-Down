@@ -80,6 +80,11 @@ local function counter(attribute: string, draw: (Frame) -> ()): Frame
 	local shown, swell = 0, 0
 	RunService.PreRender:Connect(function(dt)
 		local target = tonumber(player:GetAttribute(attribute)) or 0
+		if attribute == "Cash" then
+			-- What the sweeper earned meanwhile is counted in later, by Away.
+			local later = player:GetAttribute("AwayLeft") or player:GetAttribute("Away")
+			target -= tonumber(later) or 0
+		end
 		if target > shown then
 			shown = math.min(target, shown + math.max((target - shown) * dt * 14, dt * 20))
 			swell = math.min(1, swell + dt * 12)

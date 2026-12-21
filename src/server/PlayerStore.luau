@@ -21,9 +21,15 @@ function PlayerStore.open(player: Player): Handle?
 	local memory: Session.Record? = nil
 	-- Rehearse an interrupted descent without touching either data store.
 	-- True is the ride to floor two, 2 the ride to floor three. 3 is a save with the sweeper.
+	-- TestAway is that save too, made this many minutes ago.
 	local paid = workspace:GetAttribute("TestPaidRepair")
+	local away = workspace:GetAttribute("TestAway")
+	if typeof(away) == "number" then
+		paid = 3
+	end
 	if sandbox and (paid == true or paid == 2 or paid == 3) then
 		local sample = Saves.new()
+		local savedAt = os.time() - (if typeof(away) == "number" then math.round(away * 60) else 0)
 		if paid == true then
 			sample.pending = true
 		elseif paid == 3 then
@@ -33,7 +39,7 @@ function PlayerStore.open(player: Player): Handle?
 			Saves.reach(sample, 2)
 			sample.generator.riding = true
 		end
-		memory = { version = 1, expires = 0, data = Saves.snapshot(sample) }
+		memory = { version = 1, expires = 0, data = Saves.snapshot(sample, savedAt) }
 	end
 	local function update(transform: (any) -> Session.Record?, loading: boolean): Session.Record?
 		for attempt = 1, rules.attempts do

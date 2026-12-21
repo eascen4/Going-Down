@@ -326,6 +326,9 @@ return table.freeze({
 		-- How close a player must walk to take the pile by hand, and the server's allowance for lag.
 		grab = 3,
 		grabSlack = 5,
+		-- While the player is away it earns for this many seconds at most, once they have been gone
+		-- a minute. It sweeps up to this many coins a second, measured in tests/away.test.luau.
+		away = { most = 7200, least = 60, coinsASecond = 3.9 },
 	},
 
 	-- The gate opening, in seconds from the payment.
