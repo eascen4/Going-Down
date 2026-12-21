@@ -1,6 +1,8 @@
 -- All sounds. They come from the Creator Store, free to use on Roblox: Pro Sound Effects (PSE)
 -- and Daily Sounds (DS).
+local Players = game:GetService("Players")
 local SoundService = game:GetService("SoundService")
+local player = Players.LocalPlayer
 
 type Clip = { asset: number, volume: number, voices: number, seconds: number? }
 local clips: { [string]: Clip } = {
@@ -44,6 +46,9 @@ end
 local Sounds = {}
 
 function Sounds.play(name: string, pitch: number?, loudness: number?)
+	if player:GetAttribute("Loading") then
+		return -- nothing sounds behind the loading screen
+	end
 	local clip = clips[name]
 	nextVoice[name] = nextVoice[name] % clip.voices + 1
 	local voice = voices[name][nextVoice[name]]
@@ -113,7 +118,13 @@ function Sounds.hum(source: BasePart)
 	speaker.Parent = source
 	wire(voice, soften)
 	wire(soften, speaker)
-	voice:Play()
+	if player:GetAttribute("Loading") then
+		player:GetAttributeChangedSignal("Loading"):Once(function()
+			voice:Play()
+		end)
+	else
+		voice:Play()
+	end
 end
 
 return Sounds

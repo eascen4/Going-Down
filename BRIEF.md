@@ -9,6 +9,7 @@ An incremental game on Roblox with a story. You ride an old hotel's elevator dow
 - **Mix:** an incremental first, where each upgrade is satisfying, with a setting and story that make you want to continue. Semi-serious and slightly scary, lighter than *Potato Please*.
 - **Place:** an old hotel. The elevator is faded 1930s luxury, the one beautiful thing left. Its doors open onto plain, worn staff rooms with warm lamps against cool walls. *DOORS* is the famous creepy hotel on Roblox, so this one must look different.
 - **Rooms:** ordinary rooms of about the same size, detailed, with the right lighting and mood.
+- **Loading screen** (settled 21 December 2026): a brass floor dial like the elevator's, whose needle drops from 5 to L as the game loads, a progress bar along the bottom, and the logo in a corner, blinking slowly. "GOING DOWN" stands in for the logo. It hides the opening until its lamps are fully lit, because Roblox fades them in over about a second. Left to the agent: the bottom right corner, the bell when the needle reaches L, and a fade through black. Built in `src/first`; waits for the user's yes on look and feel.
 - **Opening:** you start inside the elevator. The doors open for a few seconds on the dark lobby, with an empty front desk. They close, it drops one floor, and jams at the vending machine.
 - **Floor one:** the vending machine shakes by itself and drops coins. You sweep them up by walking near them, like *Depth Incremental*'s worms. Upgrades are on the wall and cost coins.
 - **Floor one's room** (settled 20 December 2026):

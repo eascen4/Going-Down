@@ -17,6 +17,8 @@ local function tilt(character: Model)
 	end
 	local _, yaw = root.CFrame:ToOrientation()
 	camera.CFrame = CFrame.new(camera.CFrame.Position) * CFrame.fromOrientation(-PITCH, yaw, 0)
+	-- The loading screen waits for this before it lets the lamps settle.
+	player:SetAttribute("FirstViewReady", true)
 end
 
 player.CharacterAdded:Connect(tilt)
