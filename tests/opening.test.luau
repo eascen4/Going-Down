@@ -39,4 +39,11 @@ local latest = joined + T.reportLimit + T.machine
 assert(Opening.machineAt(joined, nil, T) == latest, "Stuck without a report")
 assert(Opening.machineAt(joined, joined + 500, T) == latest, "Held up by a late report")
 assert(T.reportLimit > Progress.timings.limitSeconds, "Gives up before the loading screen does")
+
+-- A test start skips the opening, but never in the real game.
+assert(Opening.testCoins(true, 2000) == 2000, "Studio ignored the test start")
+assert(Opening.testCoins(true, 0) == 0, "Can't skip the opening without coins")
+assert(Opening.testCoins(true, nil) == nil, "Skipped the opening unasked")
+assert(Opening.testCoins(true, "2000") == nil, "Accepted text as coins")
+assert(Opening.testCoins(false, 2000) == nil, "Players could start with test coins")
 print("opening ok")

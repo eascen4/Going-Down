@@ -591,12 +591,24 @@ local function play()
 	motor:Destroy()
 end
 
+-- A test start begins in floor one's car with its doors open.
+local Opening = require(Storage.Shared.Opening)
+local skipped = Opening.testCoins(RunService:IsStudio(), workspace:GetAttribute("TestCoins")) ~= nil
+if skipped then
+	eye = EYE
+	setDoors(lower, 0)
+end
+
 -- The view is in place: the loading screen may let the lamps settle. It lifts from black.
 player:SetAttribute("FirstViewReady", true)
 while player:GetAttribute("Loading") ~= false do
 	player:GetAttributeChangedSignal("Loading"):Wait()
 end
-play()
+if skipped then
+	handOver(0.3)
+else
+	play()
+end
 
 -- Step 3 ends in the closed car. The next room will take over this view on arrival.
 local function repairRide(started: number)

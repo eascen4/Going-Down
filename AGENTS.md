@@ -19,6 +19,18 @@ Solo Roblox incremental for players who like a mystery. Follow BRIEF.md's test a
 - Show work early and stop for feedback: layout first, then light and look, then feel.
 - Inspect the Studio scene before editing it. The world lives in a private place on Roblox (Going Down, place ID 122839479902519), never in this repo: open it from Roblox, save it there after each finished piece, and don't create .rbxl files here. Its Version History is the backup. Rojo only maps scripts.
 
+## Threads and Studio windows
+
+Several threads can work at once. Each has its own worktree and its own Studio window, so the user can test one while the others work.
+
+1. **Worktree:** T3 starts new threads in one. If yours is in the main folder and another thread is active, move with `t3_worktree_handoff` before editing.
+2. **Window:** when you first need Studio, run `pwsh -File scripts/studio-window.ps1 open`. Find the new `studio_id` with `list_roblox_studios`, then use the script's `name` action with a title the user will recognize, such as "Elevator repair". Use only that window; `list` finds it again. Never play, edit, save or close another thread's window.
+3. **Scripts:** copy them from your worktree into your window in Edit, and check that they match.
+4. **Room:** only one thread at a time changes the room; name its window with `-Room` as soon as it opens. A window opened for scripts has an aging copy of the room, so never turn it into the room window; open a fresh one. If the script refuses, tell the user which window has the room. Only that window saves the place.
+5. **Handing over a test:** stop Play and leave the window in Edit, ready for the user to press Play. If the feature comes later than the opening, set the number attribute `TestCoins` on Workspace: Play then skips the opening and starts with that many coins. When coins aren't enough to reach a new milestone, extend this start as part of building it. End your message with the window's name and what to try. Leave the window alone until the user replies.
+6. **Finishing, once the user approves:** commit, merge the latest `floor-one-opus` into your branch, run the full check, and push the result to `floor-one-opus`; new threads start from there. Then get it into the place:
+   - Room window: copy in the merged scripts, remove `TestCoins`, play once from the real beginning, and save.
+   - Any other window: its room may be out of date, so never save it. If no room window is open, open a fresh one with `-Room` and do the same there. Otherwise leave it to that thread and tell the user.
 ## Rules for new code
 
 - Keep costs and timings in one table. Keep economy logic testable without Studio.

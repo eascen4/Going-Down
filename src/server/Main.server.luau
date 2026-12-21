@@ -19,6 +19,7 @@ local collect = remote("Collect")
 local openingStarted = remote("OpeningStarted")
 
 local floors: { [Player]: Floor } = {}
+local testCoins = Opening.testCoins(RunService:IsStudio(), workspace:GetAttribute("TestCoins"))
 
 local function rootOf(player: Player): BasePart?
 	local character = player.Character
@@ -59,13 +60,17 @@ local function join(player: Player)
 	end
 	-- The machine stands still until the opening has shown it.
 	local joined = os.clock()
-	while os.clock() < Opening.machineAt(joined, reported[player], Balance.opening) do
+	while
+		not testCoins
+		and os.clock() < Opening.machineAt(joined, reported[player], Balance.opening)
+	do
 		task.wait()
 		if not player.Parent then
 			return
 		end
 	end
 	local floor = FloorOne.new(Balance, math.random)
+	floor.cash = testCoins or floor.cash
 	floors[player] = floor
 	publish(player, floor)
 end
