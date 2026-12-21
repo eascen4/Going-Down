@@ -100,7 +100,9 @@ local shuttingDown = false
 local function checkpoint(player: Player, release: boolean)
 	local session = sessions[player]
 	if session then
-		session.store.save(if session.finished then Saves.snapshot(session.state) else nil, release)
+		-- Saves don't know floor three yet. Only a test start can be there, and it keeps nothing.
+		local keep = session.finished and not testLuggage
+		session.store.save(if keep then Saves.snapshot(session.state) else nil, release)
 	end
 end
 
@@ -191,7 +193,18 @@ local function join(player: Player)
 			return
 		end
 	end
+	local room = FloorThree.new(Balance.floorThree, math.random)
+	luggage[player] = room
+	publishLuggage(player, room)
+	local resting = {}
+	for _, case in room.cases do
+		table.insert(resting, case)
+	end
+	arrived:FireClient(player, resting)
 	if returning then
+		if testLuggage then
+			state.trip:ride(3)
+		end
 		state.floor.cash = testCoins or state.floor.cash
 		seat(player.Character :: Model)
 		publishGenerator(player, state.generator)
@@ -217,22 +230,7 @@ local function join(player: Player)
 	trips[player] = trip
 	generators[player] = generator
 	publishGenerator(player, generator)
-	local room = FloorThree.new(Balance.floorThree, math.random)
-	luggage[player] = room
-	publishLuggage(player, room)
-	local resting = {}
-	for _, case in room.cases do
-		table.insert(resting, case)
-	end
-	arrived:FireClient(player, resting)
 	publish(player, floor)
-	if testLuggage then
-		trip:ride(3)
-		local root = rootOf(player)
-		if root then
-			placeAt(root, 3)
-		end
-	end
 	publishTrip(player, trip)
 end
 Players.PlayerAdded:Connect(join)
