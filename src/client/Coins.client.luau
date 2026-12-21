@@ -3,9 +3,9 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Storage = game:GetService("ReplicatedStorage")
-local TweenService = game:GetService("TweenService")
 local Balance = require(Storage:WaitForChild("Shared"):WaitForChild("Balance"))
 local Machine = require(script.Parent:WaitForChild("Machine"))
+local Popups = require(script.Parent:WaitForChild("Popups"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
 local drop = Storage:WaitForChild("Drop") :: RemoteEvent
 local collect = Storage:WaitForChild("Collect") :: RemoteEvent
@@ -64,16 +64,6 @@ local function marker(): Part
 	return part
 end
 
-local sparkle = Instance.new("ParticleEmitter")
-sparkle.Color = ColorSequence.new(GOLD_FACE)
-sparkle.LightEmission = 1
-sparkle.LightInfluence = 0
-sparkle.Size = NumberSequence.new(0.35, 0)
-sparkle.Lifetime = NumberRange.new(0.5, 0.9)
-sparkle.Speed = NumberRange.new(1, 3)
-sparkle.SpreadAngle = Vector2.new(180, 180)
-sparkle.Rate = 9
-
 -- Coin value shows as a taller stack, one disc for each level. A golden coin is one big disc.
 -- A heap that other coins joined grows taller and wider, up to a limit.
 local function build(stack: number, golden: boolean, drops: number): ({ BasePart }, { CFrame })
@@ -98,7 +88,7 @@ local function build(stack: number, golden: boolean, drops: number): ({ BasePart
 		end
 	end
 	if golden then
-		sparkle:Clone().Parent = parts[1]
+		Popups.sparkle:Clone().Parent = parts[1]
 		local light = Instance.new("PointLight")
 		light.Color = GOLD_FACE
 		light.Range = 7
@@ -116,81 +106,9 @@ local function move(coin: Coin, to: CFrame)
 	end
 end
 
--- Numbers and bursts. A fixed set, reused, so a big sweep can't flood a phone.
-type Popup = {
-	part: Part,
-	gui: BillboardGui,
-	label: TextLabel,
-	stroke: UIStroke,
-	scale: UIScale,
-	spray: ParticleEmitter,
-}
-local popups: { Popup } = {}
-for _ = 1, 18 do
-	local part = marker()
-	local spray = sparkle:Clone()
-	spray.Enabled = false
-	spray.Drag = 5
-	spray.Lifetime = NumberRange.new(0.25, 0.5)
-	spray.Parent = part
-	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromOffset(260, 60)
-	gui.AlwaysOnTop = true
-	gui.LightInfluence = 0
-	gui.Enabled = false
-	gui.Parent = part
-	local label = Instance.new("TextLabel")
-	label.AnchorPoint = Vector2.new(0.5, 0.5)
-	label.Position = UDim2.fromScale(0.5, 0.5)
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.GothamBlack
-	label.Parent = gui
-	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 2.5
-	stroke.Color = rgb(60, 28, 8)
-	stroke.Parent = label
-	local scale = Instance.new("UIScale")
-	scale.Parent = label
-	table.insert(popups, {
-		part = part,
-		gui = gui,
-		label = label,
-		stroke = stroke,
-		scale = scale,
-		spray = spray,
-	})
-end
-local nextPopup = 0
-
 local function celebrate(coin: Coin)
-	nextPopup = nextPopup % #popups + 1
-	local popup, golden = popups[nextPopup], coin.golden
-	popup.part.Position = coin.rest.Position + Vector3.new(0, 0.6, 0)
-	popup.label.Text = if golden then `GOLDEN! +{coin.value}` else `+{coin.value}`
-	popup.label.TextSize = if golden then 36 else 26
-	popup.label.TextColor3 = if golden then rgb(255, 214, 64) else rgb(255, 244, 205)
-	popup.label.TextTransparency = 0
-	popup.stroke.Transparency = 0
-	popup.gui.StudsOffsetWorldSpace = Vector3.new(math.random() - 0.5, 0, 0)
-	popup.gui.Enabled = true
-	popup.scale.Scale = 0.3
-
-	local seconds = if golden then 1.3 else 0.7
-	local out = Enum.EasingDirection.Out
-	local grow = TweenInfo.new(0.22, Enum.EasingStyle.Back, out)
-	local rise = TweenInfo.new(seconds, Enum.EasingStyle.Quad, out)
-	local fade =
-		TweenInfo.new(seconds * 0.45, Enum.EasingStyle.Linear, out, 0, false, seconds * 0.55)
-	local height = Vector3.new(0, if golden then 4 else 2.6, 0)
-	TweenService:Create(popup.scale, grow, { Scale = 1 }):Play()
-	TweenService:Create(popup.gui, rise, { StudsOffsetWorldSpace = height }):Play()
-	TweenService:Create(popup.label, fade, { TextTransparency = 1 }):Play()
-	TweenService:Create(popup.stroke, fade, { Transparency = 1 }):Play()
-
-	popup.spray.Size = NumberSequence.new(if golden then 0.7 else 0.32, 0)
-	popup.spray.Speed = if golden then NumberRange.new(10, 24) else NumberRange.new(6, 13)
-	popup.spray:Emit(if golden then 45 else 8)
+	local text = if coin.golden then `GOLDEN! +{coin.value}` else `+{coin.value}`
+	Popups.show(coin.rest.Position + Vector3.new(0, 0.6, 0), text, coin.golden)
 end
 
 -- The circle on the floor that shows how far you reach.

@@ -6,6 +6,7 @@ local Format = require(script.Parent:WaitForChild("Format"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
 local player = Players.LocalPlayer
 local FloorTwo = require(Storage.Shared:WaitForChild("FloorTwo"))
+local FloorThree = require(Storage.Shared:WaitForChild("FloorThree"))
 local floor = workspace:WaitForChild("FloorOne")
 
 local rgb = Color3.fromRGB
@@ -140,6 +141,26 @@ local function icon(parent: Frame, key: string)
 			stroke.Parent = bulb
 			line(d, -14, 10, 8)
 		end
+	elseif key == "swing" then
+		-- A wrench.
+		line(-6, 6, 44, 9, -45)
+		line(12, -12, 27, 9, 45)
+		line(25, -13, 17, 8, -45)
+		line(13, -25, 17, 8, -45)
+	elseif key == "worth" then
+		-- A key, with a plus.
+		ring(-13, 24, 24)
+		line(0, 13, 7, 30)
+		line(7, 17, 12, 5)
+		line(7, 26, 12, 5)
+		line(28, -13, 14, 4)
+		line(28, -13, 4, 14)
+	elseif key == "luggage" then
+		for _, spot in { { -17, 12 }, { 17, 12 }, { 0, -12 } } do
+			line(spot[1], spot[2], 30, 20)
+			box(parent, 128 + spot[1] - 12, 246 + spot[2] - 7, 24, 14, dark)
+			line(spot[1], spot[2] - 12, 10, 4)
+		end
 	else
 		for _, d in { -1, 1 } do
 			line(d * 10, -14, 35, 3, d * 55)
@@ -151,7 +172,20 @@ local function icon(parent: Frame, key: string)
 end
 
 type Inside = (x: number, y: number, z: number) -> boolean
-local function column(back: Frame, index: number, upgrade: Balance.Upgrade, inside: Inside)
+-- What a board is paid with: the player's attribute, and the word on its prices.
+type Money = { attribute: string, word: string }
+local COINS: Money = { attribute = "Cash", word = "coins" }
+local KEYS: Money = { attribute = "Keys", word = "keys" }
+local function column(
+	back: Frame,
+	index: number,
+	upgrade: Balance.Upgrade,
+	inside: Inside,
+	money: Money
+)
+	local function wallet(): number
+		return tonumber(player:GetAttribute(money.attribute)) or 0
+	end
 	local key = upgrade.key
 	local col = box(back, 14 + (index - 1) * 256, 0, 256, 412, dark)
 	col.Name = key
@@ -184,12 +218,12 @@ local function column(back: Frame, index: number, upgrade: Balance.Upgrade, insi
 	local function refresh()
 		local level = tonumber(player:GetAttribute(key)) or 1
 		local cost: number? = upgrade.costs[level]
-		local ready = cost ~= nil and cash() >= cost
+		local ready = cost ~= nil and wallet() >= cost
 		levelText.Text = `LEVEL  {level - 1} / {#upgrade.costs}`
 		local function value(n: number): string
 			if key == "golden" then
 				return `{math.round(n * 100)}%`
-			elseif key == "rare" then
+			elseif key == "rare" or key == "worth" then
 				return `×{n}`
 			end
 			return tostring(n)
@@ -198,7 +232,7 @@ local function column(back: Frame, index: number, upgrade: Balance.Upgrade, insi
 		effect.Text = value(upgrade.values[level])
 			.. (if nextValue then " → " .. value(nextValue) else "")
 			.. (if key == "speed" or key == "crank" then " s" else "")
-		button.Text = if cost then Format.number(cost) .. " coins" else "MAX"
+		button.Text = if cost then `{Format.number(cost)} {money.word}` else "MAX"
 		button.BackgroundColor3 = if ready then amber else rgb(54, 48, 41)
 		button.TextColor3 = if ready then dark else muted
 		button.AutoButtonColor = ready
@@ -215,7 +249,7 @@ local function column(back: Frame, index: number, upgrade: Balance.Upgrade, insi
 			return
 		end
 		local pos = root.Position
-		if cash() < cost or not inside(pos.X, pos.Y, pos.Z) then
+		if wallet() < cost or not inside(pos.X, pos.Y, pos.Z) then
 			Sounds.play("deny")
 			return
 		end
@@ -228,7 +262,8 @@ end
 local function hang(
 	part: BasePart,
 	board: { name: string, items: { Balance.Upgrade } },
-	inside: Inside
+	inside: Inside,
+	money: Money
 )
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = board.name
@@ -241,7 +276,7 @@ local function hang(
 	gui.CanvasSize = Vector2.new(width, 420)
 	local back = box(gui, 0, 0, width, 420, dark)
 	for i, upgrade in board.items do
-		column(back, i, upgrade, inside)
+		column(back, i, upgrade, inside, money)
 	end
 	local border = box(back, 9, 9, width - 18, 402, dark)
 	border.BackgroundTransparency = 1
@@ -261,7 +296,7 @@ local function hang(
 	return gui
 end
 for _, board in Balance.boards do
-	hang(wall:WaitForChild(board.name) :: BasePart, board, Balance.inBoardRange)
+	hang(wall:WaitForChild(board.name) :: BasePart, board, Balance.inBoardRange, COINS)
 end
 
 -- Floor two's board stays dark until the first bulb, so nothing glows in the arrival.
@@ -272,11 +307,23 @@ local lower = hang(
 	{ name = two.upgradeBoard, items = two.upgrades },
 	function(x, y, z)
 		return FloorTwo.inRoom(two, x, y, z)
-	end
+	end,
+	COINS
 )
 table.insert(refreshers, function()
 	lower.Enabled = player:GetAttribute("CanTravel") == true
 end)
+
+local three = Balance.floorThree
+local deepest = workspace:WaitForChild("FloorThree"):WaitForChild("UpgradeBoard")
+hang(
+	deepest:WaitForChild("Panel") :: BasePart,
+	{ name = three.upgradeBoard, items = three.upgrades },
+	function(x, y, z)
+		return FloorThree.inRoom(three, x, y, z)
+	end,
+	KEYS
+)
 
 local plate = floor:WaitForChild("RepairSign"):WaitForChild("Plate") :: BasePart
 local sign = surface(plate, Enum.NormalId.Front)

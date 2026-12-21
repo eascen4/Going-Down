@@ -6,11 +6,13 @@ local Storage = game:GetService("ReplicatedStorage")
 local Balance = require(Storage.Shared.Balance)
 local FloorOne = require(Storage.Shared.FloorOne)
 local FloorTwo = require(Storage.Shared.FloorTwo)
+local FloorThree = require(Storage.Shared.FloorThree)
 local Opening = require(Storage.Shared.Opening)
 local Travel = require(Storage.Shared.Travel)
 
 type Floor = typeof(FloorOne.new(Balance, math.random))
 type Generator = typeof(FloorTwo.new(Balance.floorTwo, math.random))
+type Luggage = typeof(FloorThree.new(Balance.floorThree, math.random))
 type Trip = typeof(Travel.new(2))
 
 local function remote(name: string): RemoteEvent
@@ -22,12 +24,17 @@ end
 local drop = remote("Drop")
 local collect = remote("Collect")
 local found = remote("BulbFound")
+local arrived = remote("LuggageArrived")
+local swung = remote("LuggageSwing")
 local openingStarted = remote("OpeningStarted")
 
 local floors: { [Player]: Floor } = {}
 local generators: { [Player]: Generator } = {}
+local luggage: { [Player]: Luggage } = {}
 local trips: { [Player]: Trip } = {}
 local testCoins = Opening.testCoins(RunService:IsStudio(), workspace:GetAttribute("TestCoins"))
+-- For testing: with TestCoins set, the attribute TestFloor = 3 starts Play in the lost luggage.
+local testLuggage = testCoins ~= nil and workspace:GetAttribute("TestFloor") == 3
 
 local function rootOf(player: Player): BasePart?
 	local character = player.Character
@@ -52,6 +59,13 @@ local function publishGenerator(player: Player, generator: Generator)
 	end
 end
 
+local function publishLuggage(player: Player, room: Luggage)
+	player:SetAttribute("Keys", room.keys)
+	for _, upgrade in Balance.floorThree.upgrades do
+		player:SetAttribute(upgrade.key, room:level(upgrade.key))
+	end
+end
+
 -- Which floor the player is on, and whether the Teleport button may appear.
 local function publishTrip(player: Player, trip: Trip)
 	player:SetAttribute("Floor", trip.at)
@@ -59,7 +73,7 @@ local function publishTrip(player: Player, trip: Trip)
 end
 
 local function placeAt(root: BasePart, number: number)
-	local spot = Balance.floors[number].arrive
+	local spot = if number == 3 then Balance.floorThree.arrive else Balance.floors[number].arrive
 	root.AssemblyLinearVelocity = Vector3.zero
 	root.CFrame = CFrame.new(spot.x, spot.y, spot.z)
 end
@@ -110,7 +124,22 @@ local function join(player: Player)
 	local generator = FloorTwo.new(Balance.floorTwo, math.random)
 	generators[player] = generator
 	publishGenerator(player, generator)
+	local room = FloorThree.new(Balance.floorThree, math.random)
+	luggage[player] = room
+	publishLuggage(player, room)
+	local resting = {}
+	for _, case in room.cases do
+		table.insert(resting, case)
+	end
+	arrived:FireClient(player, resting)
 	publish(player, floor)
+	if testLuggage then
+		trip:ride(3)
+		local root = rootOf(player)
+		if root then
+			placeAt(root, 3)
+		end
+	end
 	publishTrip(player, trip)
 end
 Players.PlayerAdded:Connect(join)
@@ -120,6 +149,7 @@ end
 Players.PlayerRemoving:Connect(function(player)
 	floors[player] = nil
 	generators[player] = nil
+	luggage[player] = nil
 	trips[player] = nil
 	reported[player] = nil
 end)
@@ -203,14 +233,16 @@ buy.OnServerEvent:Connect(function(player, key, shownLevel)
 		return
 	end
 	local floor, root = floors[player], rootOf(player)
-	local generator = generators[player]
-	if floor and generator and root then
+	local generator, room = generators[player], luggage[player]
+	if floor and generator and room and root then
 		local pos = root.Position
 		if floor:buyAt(key, shownLevel, pos.X, pos.Y, pos.Z) then
 			publish(player, floor)
 		elseif generator:buyAt(floor, key, shownLevel, pos.X, pos.Y, pos.Z) then
 			publish(player, floor)
 			publishGenerator(player, generator)
+		elseif room:buyAt(key, shownLevel, pos.X, pos.Y, pos.Z) then
+			publishLuggage(player, room)
 		end
 	end
 end)
@@ -284,6 +316,20 @@ local function crank(player: Player, trip: Trip, dt: number)
 	end
 end
 
+local function sortLuggage(player: Player, room: Luggage, dt: number)
+	local root = rootOf(player)
+	local pos = if root and not root.Anchored then root.Position else nil
+	local spot = if pos then { x = pos.X, y = pos.Y, z = pos.Z } else nil
+	local news = room:advance(dt, spot)
+	if #news.arrived > 0 then
+		arrived:FireClient(player, news.arrived)
+	end
+	if news.swing then
+		swung:FireClient(player, news.swing.hits)
+		player:SetAttribute("Keys", room.keys)
+	end
+end
+
 RunService.Heartbeat:Connect(function(dt)
 	for player, floor in floors do
 		local trip = trips[player]
@@ -305,6 +351,8 @@ RunService.Heartbeat:Connect(function(dt)
 			end
 		elseif trip.at == 2 and not trip.target then
 			crank(player, trip, dt)
+		elseif trip.at == 3 and not trip.target then
+			sortLuggage(player, luggage[player], dt)
 		end
 	end
 end)

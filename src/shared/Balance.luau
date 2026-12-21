@@ -218,6 +218,86 @@ return table.freeze({
 		},
 	},
 
+	-- The lost luggage, straight below floor two. Positions are the player's middle.
+	floorThree = {
+		arrive = { x = 0, y = -77, z = 15 },
+		room = { halfX = 19, back = -24, front = 20, bottom = -80, top = -66 },
+		-- Where cases come to rest, clear of the walls, the gate and the elevator.
+		floor = { left = -16, right = 16, back = -20, front = 14 },
+		-- The bottom of the chute, kept clear, and where cases come out of the wall.
+		chute = { left = 10.5, back = -13.5, front = -3.5 },
+		chuteTop = { x = 21, y = -75, z = -8.5 },
+		chuteEnd = { x = 13.5, y = -79.3, z = -8.5 },
+		trunk = { x = -11, z = -15, turn = 0.35 },
+		-- How far apart cases try to land.
+		spacing = 4.5,
+		-- Half a case, so touching one with the circle is enough.
+		caseSize = 0.8,
+		-- The circle's radius, in studs. No upgrade changes it.
+		circle = 6,
+		swingSeconds = 0.6,
+		-- From the start of a swing until the wrench lands.
+		windUp = 0.2,
+		slideSeconds = 1.3,
+		-- Cases come down together: seconds between drops, between the cases of one drop, and how
+		-- far apart those land.
+		caseSeconds = 2.5,
+		dropGap = 0.18,
+		bunch = 3.2,
+		startCases = 14,
+		-- How much each kind takes, and pays in keys.
+		kinds = {
+			case = { tough = 5, keys = 2 },
+			big = { tough = 20, keys = 10 },
+			golden = { tough = 5, keys = 20 },
+			trunk = { tough = 100, keys = 70 },
+		} :: { [string]: { tough: number, keys: number } },
+		-- One new case in five is a big suitcase, from the start.
+		bigShare = 0.2,
+		bigSize = 1.5,
+		-- Both start once the first trunk has burst.
+		goldenShare = 0.05,
+		trunkSeconds = 25,
+		-- Models in ReplicatedStorage.Luggage. About two in three are ordinary suitcases.
+		suitcases = {
+			"SuitcaseTan",
+			"SuitcaseGreen",
+			"SuitcaseRed",
+			"SuitcaseHoney",
+			"SuitcaseBrown",
+		},
+		bags = { "HatBox", "DoctorsBag", "ViolinCase", "CarpetBag" },
+		bagShare = 1 / 3,
+		-- The most cases on the floor, not counting trunks, for each level of More luggage.
+		limits = { 16, 20, 27, 36 },
+		-- What the gate, and the sweeper behind it, will cost.
+		gateCost = 4000,
+		upgradeBoard = "Lost Luggage",
+		upgrades = {
+			{
+				-- Damage to everything in the circle.
+				key = "swing",
+				name = "Harder swing",
+				values = { 1, 2, 3, 5 },
+				costs = { 25, 150, 700 },
+			},
+			{
+				-- Multiplies what every case pays, rounded to whole keys.
+				key = "worth",
+				name = "More keys",
+				values = { 1, 1.5, 2.5, 4 },
+				costs = { 45, 220, 900 },
+			},
+			{
+				-- Cases in one drop.
+				key = "luggage",
+				name = "More luggage",
+				values = { 1, 2, 3, 4 },
+				costs = { 35, 120, 500 },
+			},
+		} :: { Upgrade },
+	},
+
 	-- Reaching floor two for the first time, in seconds after the ride: the bell, the doors sliding
 	-- open on the dark, a look at it, and the step back into the body.
 	arrival = {

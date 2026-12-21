@@ -12,6 +12,12 @@ local clips: { [string]: Clip } = {
 	press = { asset = 9120103801, volume = 0.6, voices = 1 }, -- PSE Toggle Switch Metal Industrial 32
 	deny = { asset = 91501650514390, volume = 0.12, voices = 1 }, -- DS Error Buzz
 	bell = { asset = 9114132512, volume = 0.7, voices = 1 }, -- PSE Door Chime 10
+	-- The lost luggage.
+	thump = { asset = 9113562288, volume = 0.9, voices = 4 }, -- PSE Box Grab Department Store Type 1
+	land = { asset = 9113481803, volume = 0.35, voices = 3, seconds = 0.5 }, -- PSE Body Fall Wood 1
+	rip = { asset = 9113834475, volume = 0.45, voices = 3 }, -- PSE Cloth Rips Tears Fast 17
+	crack = { asset = 9120801590, volume = 0.8, voices = 1 }, -- PSE Wood Break 1
+	keys = { asset = 9116173869, volume = 0.5, voices = 4 }, -- PSE Keys Grab Set Down 12
 	-- The elevator.
 	phone = { asset = 9117304268, volume = 0.3, voices = 1 }, -- PSE Phone Ring 1920s Hand Crank Rattly Buzz 1
 	jam = { asset = 9116684884, volume = 0.9, voices = 3 }, -- PSE Metal Impacts 5
