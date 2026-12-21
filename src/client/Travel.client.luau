@@ -463,6 +463,22 @@ local function rootNow(): BasePart?
 	return character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 end
 
+-- Walking into the elevator opens the menu, and walking out closes it. Closed by hand, it stays
+-- closed until the player walks in again.
+local inCar = false
+RunService.PreRender:Connect(function()
+	local root = rootNow()
+	local at = if root then root.Position else Vector3.zero
+	local inside = root ~= nil
+		and side.Visible
+		and not busy
+		and Rules.inElevator(floorNow(), at.X, at.Y, at.Z)
+	if inside ~= inCar then
+		inCar = inside
+		setMenu(inside)
+	end
+end)
+
 -- The player's own zoom. Walls squeeze the camera in, so remember the farthest it has been since
 -- they last zoomed.
 local zoom, zoomedAt = 0, 0

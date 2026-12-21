@@ -24,7 +24,7 @@ end
 test("Cranking counts all the way around the generator, and only there", function()
 	local zone = rules.zone
 	local x, z, y = zone.x, zone.z, zone.y
-	for _, spot in { { x, z + 4 }, { x, z - 4 }, { x + 6, z }, { x - 6, z } } do
+	for _, spot in { { x, z + 7 }, { x, z - 7 }, { x + 10, z }, { x - 10, z } } do
 		assert(FloorTwo.inZone(rules, spot[1], y, spot[2]), `refused at {spot[1]}, {spot[2]}`)
 	end
 	local long, short = zone.halfX, zone.halfZ
@@ -34,6 +34,8 @@ test("Cranking counts all the way around the generator, and only there", functio
 	assert(not FloorTwo.inZone(rules, x + long - 0.1, y, z + short - 0.1), "corner not rounded")
 	assert(not FloorTwo.inZone(rules, x, 3, z + 4), "cranked from floor one")
 	assert(FloorTwo.inZone(rules, x, y + 5, z + 4), "a jump interrupts the crank")
+	local spot = Balance.floors[2].arrive
+	assert(not FloorTwo.inZone(rules, spot.x, spot.y, spot.z - 5), "cranks right at the elevator")
 end)
 
 test("The first bulb comes sooner, then they come at a steady pace", function()

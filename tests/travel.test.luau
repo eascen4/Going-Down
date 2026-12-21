@@ -100,6 +100,18 @@ test("You land just outside floor one's elevator, facing the machine", function(
 	assert(math.abs(two.y - zone.y) < 0.01, "floor two's landing is at the wrong height")
 end)
 
+test("Walking into either elevator counts, and standing where you land does not", function()
+	for floor, info in Balance.floors do
+		local spot = info.arrive
+		assert(Travel.inElevator(floor, 0, spot.y, 25), `not inside floor {floor}'s car`)
+		assert(Travel.inElevator(floor, 3, spot.y, 23), `not inside floor {floor}'s car door`)
+		assert(not Travel.inElevator(floor, spot.x, spot.y, spot.z), "the landing spot counts")
+		assert(not Travel.inElevator(floor, 0, spot.y, 19), "outside the doors counts")
+		assert(not Travel.inElevator(floor, 7, spot.y, 25), "beside the car counts")
+	end
+	assert(not Travel.inElevator(1, 0, -37, 25), "floor two's car counts as floor one's")
+end)
+
 test("The doors take about a second, with time for the ding", function()
 	local T = Balance.travel
 	local total = T.close + T.shut + T.open

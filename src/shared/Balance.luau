@@ -134,12 +134,14 @@ return table.freeze({
 		-- walk into the room, or gives up waiting after some seconds.
 		landingZoom = 5.8,
 		landingSeconds = 8,
+		-- The inside of an elevator car, the same on every floor. Walking in opens the menu.
+		car = { halfX = 4, front = 21.5, back = 30 },
 	},
 
 	-- The generator room, straight below floor one. The odds and boosts are a first try.
 	floorTwo = {
 		-- Where cranking counts: the marked line around the generator, at the player's middle.
-		zone = { x = 0, y = -37, z = -3, halfX = 7.2, halfZ = 5, corner = 2.9 },
+		zone = { x = 0, y = -37, z = -3, halfX = 10.5, halfZ = 8, corner = 5 },
 		firstFindSeconds = 3,
 		findSeconds = 4,
 		-- From common to rarest. Weights are shares of the finds before luck; value and luck are
