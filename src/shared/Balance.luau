@@ -171,20 +171,50 @@ return table.freeze({
 			},
 		} :: { Upgrade },
 		-- From common to rarest. Weights are shares of the finds before luck; value and luck are
-		-- what each one adds, so 0.03 is 3%.
+		-- what each one adds, so 0.03 is 3%. After `limit` of a kind, more add nothing, so
+		-- the room is finished after a visit instead of paying forever.
 		bulbs = {
-			{ key = "service", name = "Service bulb", weight = 55, value = 0.03, luck = 0.01 },
-			{ key = "frosted", name = "Frosted bulb", weight = 25, value = 0.05, luck = 0.02 },
+			{
+				key = "service",
+				name = "Service bulb",
+				limit = 25,
+				weight = 55,
+				value = 0.03,
+				luck = 0.01,
+			},
+			{
+				key = "frosted",
+				name = "Frosted bulb",
+				limit = 20,
+				weight = 25,
+				value = 0.05,
+				luck = 0.02,
+			},
 			{
 				key = "switchboard",
 				name = "Switchboard bulb",
+				limit = 15,
 				weight = 12,
 				value = 0.1,
 				luck = 0.04,
 			},
-			{ key = "moth", name = "Moth bulb", weight = 5, value = 0.25, luck = 0.1 },
-			{ key = "guard", name = "Guard's bulb", weight = 2, value = 0.6, luck = 0.25 },
-			{ key = "window", name = "Window bulb", weight = 0.5, value = 2, luck = 0.75 },
+			{ key = "moth", name = "Moth bulb", limit = 10, weight = 5, value = 0.25, luck = 0.1 },
+			{
+				key = "guard",
+				name = "Guard's bulb",
+				limit = 5,
+				weight = 2,
+				value = 0.6,
+				luck = 0.25,
+			},
+			{
+				key = "window",
+				name = "Window bulb",
+				limit = 3,
+				weight = 0.5,
+				value = 2,
+				luck = 0.75,
+			},
 		},
 	},
 

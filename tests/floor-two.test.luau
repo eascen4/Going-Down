@@ -245,5 +245,54 @@ test("The list shows short odds that follow luck, and the same boosts the server
 	end
 end)
 
+test("Each kind has a limit, smaller for rarer bulbs, and stops adding there", function()
+	for index = 2, #rules.bulbs do
+		assert(rules.bulbs[index].limit < rules.bulbs[index - 1].limit, "a rarer bulb allows more")
+	end
+	local room = fixed(0)
+	local service = rules.bulbs[1]
+	room:crank(rules.firstFindSeconds + (service.limit - 2) * pace)
+	assert(room:count("service") == service.limit - 1, "wrong setup")
+	local last = room:crank(pace)[1]
+	assert(last.counted and room:count("service") == service.limit, "the last one did not count")
+	local boost, luck = room:coinBoost(), room:luck()
+	assert(near(boost, 1 + service.limit * service.value), "wrong boost at the limit")
+	local extra = room:crank(pace)[1]
+	assert(not extra.counted and not extra.new, "one too many counted")
+	assert(room:count("service") == service.limit, "went over the limit")
+	assert(room:coinBoost() == boost and room:luck() == luck, "an extra bulb still added something")
+end)
+
+test("Two at once cannot slip past the limit", function()
+	local room = fixed(0)
+	local service = rules.bulbs[1]
+	room:crank(rules.firstFindSeconds + (service.limit - 2) * pace)
+	assert(room:buyAt(rich(), "more", 1, spot.x, spot.y, spot.z), "purchase refused")
+	local pair = room:crank(0.01)
+	assert(pair[1].counted and not pair[2].counted, "the second one counted")
+	assert(room:count("service") == service.limit, "went over the limit")
+end)
+
+test("Finishing the room takes a visit, not an evening", function()
+	-- Every upgrade bought, so this is the shortest it can take; prices make it longer.
+	math.randomseed(11)
+	local room = FloorTwo.new(rules, math.random)
+	for _, upgrade in rules.upgrades do
+		for level = 1, #upgrade.costs do
+			assert(room:buyAt(rich(), upgrade.key, level, spot.x, spot.y, spot.z), "setup")
+		end
+	end
+	local seconds = 0
+	repeat
+		room:crank(1)
+		seconds += 1
+		local full = true
+		for _, bulb in rules.bulbs do
+			full = full and room:count(bulb.key) == bulb.limit
+		end
+	until full or seconds > 1200
+	assert(seconds > 30 and seconds < 300, `the last bulb came after {seconds} seconds`)
+end)
+
 assert(failures == 0, `{failures} floor two tests failed`)
 print("floor two ok")

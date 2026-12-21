@@ -272,11 +272,11 @@ local function crank(player: Player, trip: Trip, dt: number)
 	if #finds > 0 then
 		floor.coinBoost, floor.luck = generator:coinBoost(), generator:luck()
 		publishGenerator(player, generator)
-		local keys = {}
+		local keys, extras = {}, {}
 		for _, find in finds do
-			table.insert(keys, find.bulb.key)
+			table.insert(if find.counted then keys else extras, find.bulb.key)
 		end
-		found:FireClient(player, keys)
+		found:FireClient(player, keys, extras)
 		if trip.highest < 2 then
 			trip:open(2)
 			publishTrip(player, trip)

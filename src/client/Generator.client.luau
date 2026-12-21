@@ -42,6 +42,7 @@ for _, bulb in rules.bulbs do
 	}
 end
 local DARK_GLASS = rgb(28, 40, 38)
+local SPENT = rgb(150, 138, 118)
 
 local function setSocket(socket: Socket, power: number)
 	socket.light.Enabled = power > 0
@@ -68,13 +69,14 @@ folder.Parent = workspace
 local TOP = Vector3.new(rules.zone.x, rules.zone.y + 3, rules.zone.z)
 
 -- A rarer bulb is bigger and flashes brighter. Several at once share one label per kind.
+-- An amount of 0 is one more than you can have: dim, with no bonus.
 local function show(rank: number, amount: number, new: boolean): (BasePart, BillboardGui)
 	local bulb = rules.bulbs[rank]
 	local part = Instance.new("Part")
 	part.Shape = Enum.PartType.Ball
 	part.Size = Vector3.one * ((if new then 1 else 0.6) + 0.08 * rank)
-	part.Material = Enum.Material.Neon
-	part.Color = sockets[bulb.key].color
+	part.Color = if amount > 0 then sockets[bulb.key].color else SPENT
+	part.Material = if amount > 0 then Enum.Material.Neon else Enum.Material.Glass
 	part.Anchored = true
 	part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = false, false, false, false
 	part.Position = TOP
@@ -82,7 +84,7 @@ local function show(rank: number, amount: number, new: boolean): (BasePart, Bill
 	local flash = Instance.new("PointLight")
 	flash.Color = part.Color
 	flash.Range = 8 + 4 * rank
-	flash.Brightness = 0.6 + 0.7 * rank
+	flash.Brightness = if amount > 0 then 0.6 + 0.7 * rank else 0
 	flash.Parent = part
 	TweenService:Create(flash, TweenInfo.new(0.3 + 0.12 * rank), { Brightness = 0 }):Play()
 	local gui = Instance.new("BillboardGui")
@@ -113,7 +115,12 @@ local function show(rank: number, amount: number, new: boolean): (BasePart, Bill
 		if new then 30 else 22,
 		sockets[bulb.key].color
 	)
-	line(`+{coins}% coins   +{luck}% luck`, if new then 40 else 32, 18, rgb(255, 244, 205))
+	line(
+		if amount > 0 then `+{coins}% coins   +{luck}% luck` else "MAX",
+		if new then 40 else 32,
+		18,
+		rgb(255, 244, 205)
+	)
 	return part, gui
 end
 
@@ -138,8 +145,12 @@ local function fly(rank: number, amount: number, side: number, lift: number)
 	sockets[key].lit = true
 	local part, gui = show(rank, amount, new)
 	-- Deeper for rarer bulbs, with a bell under the rarest.
-	Sounds.play("clink", (if new then 1.1 else 1.6) - 0.13 * rank, if new then 1.4 else 0.8)
-	if rank >= 4 then
+	Sounds.play(
+		"clink",
+		(if new then 1.1 else 1.6) - 0.13 * rank,
+		if new then 1.4 elseif amount > 0 then 0.8 else 0.35
+	)
+	if rank >= 4 and amount > 0 then
 		Sounds.play("bell", 0.95 - 0.08 * rank, 0.5)
 	end
 	over(0.35, function(k)
@@ -167,16 +178,17 @@ local function fly(rank: number, amount: number, side: number, lift: number)
 	part:Destroy()
 end
 
-found.OnClientEvent:Connect(function(keys: { string })
+found.OnClientEvent:Connect(function(keys: { string }, extras: { string })
 	sinceFind, wait = 0, findSeconds()
 	local amounts, kinds = {} :: { [number]: number }, 0
 	for rank, bulb in rules.bulbs do
 		for _, key in keys do
-			if key == bulb.key then
-				kinds += if amounts[rank] then 0 else 1
-				amounts[rank] = (amounts[rank] or 0) + 1
-			end
+			amounts[rank] = if key == bulb.key then (amounts[rank] or 0) + 1 else amounts[rank]
 		end
+		if table.find(extras, bulb.key) then
+			amounts[rank] = amounts[rank] or 0
+		end
+		kinds += if amounts[rank] then 1 else 0
 	end
 	-- They burst out side by side, every other one higher, so the labels stay apart.
 	local place = 0

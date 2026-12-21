@@ -2,7 +2,14 @@
 -- Knows nothing about Studio.
 local Balance = require("./Balance")
 
-export type Bulb = { key: string, name: string, weight: number, value: number, luck: number }
+export type Bulb = {
+	key: string,
+	name: string,
+	limit: number,
+	weight: number,
+	value: number,
+	luck: number,
+}
 type Zone = {
 	read x: number,
 	read y: number,
@@ -24,7 +31,8 @@ type Rules = {
 	read upgrades: { Balance.Upgrade },
 	read bulbs: { Bulb },
 }
-export type Find = { bulb: Bulb, new: boolean }
+-- `counted` is false when you already have as many of this kind as you can.
+export type Find = { bulb: Bulb, new: boolean, counted: boolean }
 
 local FloorTwo = {}
 
@@ -155,8 +163,12 @@ function FloorTwo.new(rules: Rules, random: typeof(math.random))
 			untilFind += room:value("crank")
 			for _ = 1, room:value("more") do
 				local bulb = room:roll(room:luck() * room:value("rare"))
-				counts[bulb.key] = room:count(bulb.key) + 1
-				table.insert(finds, { bulb = bulb, new = counts[bulb.key] == 1 })
+				local before = room:count(bulb.key)
+				local counted = before < bulb.limit
+				if counted then
+					counts[bulb.key] = before + 1
+				end
+				table.insert(finds, { bulb = bulb, new = before == 0, counted = counted })
 			end
 		end
 		return finds

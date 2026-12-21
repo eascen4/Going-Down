@@ -4,7 +4,6 @@ local Players = game:GetService("Players")
 local Storage = game:GetService("ReplicatedStorage")
 local Balance = require(Storage:WaitForChild("Shared"):WaitForChild("Balance"))
 local FloorTwo = require(Storage.Shared:WaitForChild("FloorTwo"))
-local Format = require(script.Parent:WaitForChild("Format"))
 local player = Players.LocalPlayer
 local rules = Balance.floorTwo
 local room = workspace:WaitForChild("FloorTwo")
@@ -65,8 +64,8 @@ title.TextColor3 = CREAM
 title.Text = "Light bulbs"
 
 for index, bulb in rules.bulbs do
-	local name = write(index + 1, 0, 0.55, Enum.TextXAlignment.Left)
-	local odds = write(index + 1, 0.55, 0.3, Enum.TextXAlignment.Center)
+	local name = write(index + 1, 0, 0.53, Enum.TextXAlignment.Left)
+	local odds = write(index + 1, 0.53, 0.28, Enum.TextXAlignment.Center)
 	local amount = write(index + 1, 0.85, 0.15, Enum.TextXAlignment.Right)
 	local socket = string.upper(string.sub(bulb.key, 1, 1)) .. string.sub(bulb.key, 2)
 	local color =
@@ -75,8 +74,8 @@ for index, bulb in rules.bulbs do
 		local have = count(bulb.key)
 		name.Text = if have > 0 then bulb.name else "? ? ?"
 		name.TextColor3 = if have > 0 then color else MUTED
-		amount.Text = if have > 0 then "x" .. Format.number(have) else "–"
-		amount.TextColor3 = if have > 0 then CREAM else MUTED
+		amount.Text = if have >= bulb.limit then "MAX" else `{have}/{bulb.limit}`
+		amount.TextColor3 = if have >= bulb.limit then AMBER elseif have > 0 then CREAM else MUTED
 		if index == 1 then
 			odds.Text = "Common"
 			return
