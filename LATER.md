@@ -1,18 +1,28 @@
 # Later: after the first build
 
-Nothing here is needed for the first build in `BRIEF.md`. Don't build from it until the user says so.
+Nothing here is needed for the first build in `BRIEF.md`. Don't build from it until the user says so. Floor three is being designed with the user now (21 December 2026).
 
 ## Decided by the user
 
 - **Repairs after a rebirth:** shorten the elevator cutscene on floors the player has already repaired. Keep the full scene for a floor they repair for the first time. The shorter timing is still open.
 
 - **Detailed assets for floor two:** the finished look of the six bulbs (the moth's shadow, the Guard's beam, the tiny lit room) at real bulb size, and its props and wear, get their own pass (user, 21 December 2026). Left to the agent: check the room's brightness on low graphics settings then, because it looks flat and too bright once about four bulbs are lit.
-- **Automatic sweeper:** a later upgrade that sweeps floor one's coins for you and sends them down a pipe to the generator room. It costs another currency; which one is still open.
+- **Automatic sweeper:** a later upgrade that sweeps floor one's coins for you and sends them down a pipe to the generator room. It costs floor three's keys (settled 21 December 2026). It is a transparent ghost with a broom: a pale copy of the player's own avatar, never explained at this point. It sweeps the coins toward a grate with slow, tired strokes. Slow enough that coins still pile up, so sweeping by hand stays worth it (settled 21 December 2026).
 - **Variants of the generator room** come back later, so the game needs a good supply of bulb designs. Not all should be tied to a place.
 - **Layers:** going down is going back in time. Each layer is a different part of the hotel and an earlier decade. Boss rooms are bigger than normal floors, still enclosed, and feel very different.
 - **Layer one:** vending machine, generator, lost luggage, badge machine, then the Night Guard.
 - **The collecting pattern**, the game's most repeated floor: stand in a zone and collect random finds of different rarities. Few upgrades: more finds, rarer finds, more per find. You get the common ones first, and luck from deeper floors brings you back to finish the set.
 - **Floor three, lost luggage:** suitcases slide down a chute. You hit them until they burst and the contents fly to you. Bigger trunks and rare golden ones come later.
+  - Cases give old room keys, the game's second currency. Keys buy this floor's upgrades and special ones upstairs. The floor's big goal is the automatic sweeper (settled 21 December 2026).
+  - The room is a baggage floor: cases slide in from the chute and spread out over the floor. The player walks among them, and a circle around them hits every case inside it automatically. Upgrades hit harder and wider, so cases that took five hits burst in one and several burst at once (settled 21 December 2026, from a moving sketch).
+  - The character swings a big repair wrench by themselves whenever a case is in the circle. Each hit lands with a thunk: cases jump, dent and bulge, then the locks snap and the contents fly out (settled 21 December 2026).
+  - One board with three upgrades, paid in keys: Harder swing, Wider swing and More luggage. A heavy trunk stands there from the start and the wrench barely dents it. Once the player is strong enough it bursts with a big shower of keys; after that trunks come down the chute regularly, then golden cases now and then. The sweeper is bought separately (settled 21 December 2026).
+  - The room is "the cage": the back wall is wire mesh with a locked gate. Behind it, rows of luggage go back into the dark, much farther than the hotel should reach, with one small lamp far away. The chute is on the right wall, the board on the left, the trunk in plain sight and the middle clear. Keep the mesh simple enough for phones (settled 21 December 2026, from a rough picture).
+  - The gate is how the player gets the sweeper. It shows a big price in keys. On payment the keys fly into the lock and it clunks open. Far back the small lamp goes out, slow footsteps come closer, and the pale copy of the player walks out with a broom. It passes without looking at them and fades through the wall by the elevator, and the gate swings shut. When they go back up, it is sweeping floor one. About 8 seconds, eerie rather than scary, with no sudden appearance (settled 21 December 2026).
+  - Layout built as `Workspace.FloorThree`, approved in Play (21 December 2026). Left to the agent: 38 by 44 studs inside, ceiling 14, 40 studs straight below floor two, with floor two's elevator copied; the cage's rows go back another 84 studs. The cases on the floor are stand-ins.
+- **Two rooms to keep for later** (the user liked them as concepts, 21 December 2026; no floor chosen):
+  - *The mountain:* the elevator opens on things heaped to the ceiling. The player walks along the heap and digs in while a chute keeps adding more, so progress shows as a way cleared through the room, toward something hidden behind it. Compare *(the) Gnorp Apologue*'s one huge rock.
+  - *The carousel:* things ride past on a belt from one flap to another, and the player bursts them before they leave. Its risk is that a miss feels like a punishment.
 - **Floor four, badge machine:** stand on a mat and an old machine stamps a random staff title, shown over your head.
 - **First boss, the Night Guard:** a tall, faceless guard with a flashlight. You never attack, and it never hits you, because that would be too violent with a human-like figure. Survive until time runs out: a sweeping beam, freezing while it looks, lights out with a few safe lit spots, and flashing floor sections. Upgrades give more hearts.
 - **Restart:** a boss win rescues someone and always sends you back to the top. Permanent upgrades must be strong enough to skip the early floors or make them much faster. Bulbs found stay lit, but their boosts reset.
@@ -33,7 +43,7 @@ The first win over each boss restarts the run. Beating that boss again pays toke
 - **Layer themes:** 1 staff basement, today. 2 laundry and waterworks, 1970s. 3 kitchen and restaurant, 1950s. 4 guest floors on opening night, 1930s. The elevator looks newer the deeper it goes, and at the bottom the doors open on the same lobby, bright and full of people.
 - **Rooms:** layer 2 laundry in steps, pipes, a traveling salesman, the first tree. Layer 3 kitchen in steps, and a wine cellar that ages bottles while you're away. Layer 4 room service, a telephone switchboard, the second tree. One collection per layer. Background is in `C:/Users/easce/Projects/Improvement&Research/notes/incremental-rooms.md`.
 - **Bulbs for later generator rooms**, shown to the user but not chosen yet: Kitchen (greenish humming tube), Candle (ballroom, gold, sways as if people danced above), Heartbeat (beats faster as you approach), Cut wire (glows although its wire is cut), Descent (elevator; its filament is an arrow pointing down, brighter on deeper floors), Dark (black glass that dims the lamps around it).
-- **Luggage** gives old room keys as a currency. Some cases carry the last repairman's name tag.
+- **Luggage:** some cases carry the last repairman's name tag.
 - **Badges** give the luck for rare bulbs and cost only earned currency. The rarest is "The Last Repairman".
 - **Night Guard:** an empty ballroom with pillars. A wall clock runs to 6:00 AM, then the guard walks away and the office unlocks. A later upgrade makes the clock faster.
 - **Restart:** resets coins, wall upgrades, keys, and bulb boosts. Keeps lit bulbs, badges, tokens, and rescued people. The first win also pays a few tokens, so there is something to buy at once.
