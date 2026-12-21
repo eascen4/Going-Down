@@ -1,0 +1,101 @@
+-- Fast travel: which trips the server allows, where they end, and how long the doors take.
+local Balance = require("../src/shared/Balance")
+local Travel = require("../src/shared/Travel")
+
+local failures = 0
+local function test(name: string, check: () -> ())
+	local ok, message = pcall(check)
+	if not ok then
+		failures += 1
+		print(`FAIL {name}: {message}`)
+	end
+end
+
+local function openTrip()
+	local trip = Travel.new(#Balance.floors)
+	trip:open(2)
+	return trip
+end
+
+test("Nobody can travel before floor two is open", function()
+	local trip = Travel.new(#Balance.floors)
+	assert(trip.at == 1 and trip.highest == 1, "wrong start")
+	assert(not trip:leave(2), "reached a closed floor")
+	assert(trip.at == 1 and not trip.target, "a refused trip had an effect")
+end)
+
+test("Once open, both ways work", function()
+	local trip = openTrip()
+	assert(trip:leave(2) and trip.at == 1, "refused, or moved before the doors shut")
+	trip:arrive()
+	assert(trip.at == 2 and not trip.target, "did not arrive on floor two")
+	assert(trip:leave(1), "cannot go back up")
+	trip:arrive()
+	assert(trip.at == 1, "did not arrive on floor one")
+end)
+
+test("The floor you are on, and a second trip during the first, are refused", function()
+	local trip = openTrip()
+	assert(not trip:leave(1), "travelled to the same floor")
+	assert(trip:leave(2), "first trip refused")
+	assert(not trip:leave(2) and not trip:leave(1), "second trip accepted behind the doors")
+	trip:arrive()
+	assert(trip.at == 2, "the second request changed the trip")
+	trip:arrive()
+	assert(trip.at == 2, "arriving twice moved the player")
+end)
+
+test("Nonsense from a cheating client is refused", function()
+	local trip = openTrip()
+	for _, junk in { 0, -1, 3, 1.5, 0 / 0, math.huge, "2", {}, true } :: { unknown } do
+		assert(not trip:leave(junk), `accepted {junk}`)
+	end
+	assert(not trip:leave(nil), "accepted nothing")
+end)
+
+test("Only floors that exist can open, and none close again", function()
+	local trip = Travel.new(#Balance.floors)
+	trip:open(9)
+	assert(trip.highest == #Balance.floors, "opened a floor that does not exist")
+	trip:open(1)
+	assert(trip.highest == #Balance.floors, "closed an open floor")
+end)
+
+test("Percent complete counts upgrade levels, and says 100 only at the end", function()
+	local levels: { [string]: number } = {}
+	for _, upgrade in Balance.upgrades do
+		levels[upgrade.key] = 1
+	end
+	local function percent()
+		return Travel.percent(Balance.upgrades, function(key)
+			return levels[key]
+		end)
+	end
+	assert(percent() == 0, "a new player is not at 0%")
+	levels.coins = 5
+	assert(percent() == 25, "4 of 16 levels is not 25%")
+	for _, upgrade in Balance.upgrades do
+		levels[upgrade.key] = #upgrade.costs + 1
+	end
+	assert(percent() == 100, "everything bought is not 100%")
+	levels.golden -= 1
+	assert(percent() == 93, "rounded up before the end")
+end)
+
+test("You land just outside floor one's elevator, facing the machine", function()
+	local spot, room = Balance.floors[1].arrive, Balance.floor
+	assert(spot.x == 0 and spot.z < 20 and spot.z >= room.front - 2, "not at the elevator")
+	assert(Balance.inBoardRange(spot.x, spot.y, spot.z), "outside the room")
+	assert(#Balance.floors == 2, "the first build has two floors")
+end)
+
+test("The doors take about a second, with time for the ding", function()
+	local T = Balance.travel
+	local total = T.close + T.shut + T.open
+	assert(total >= 0.8 and total <= 1.2, `the trip takes {total} seconds`)
+	assert(T.close > 0 and T.open > 0 and T.ding > T.close, "dings before the doors shut")
+	assert(T.ding <= T.close + T.shut, "dings after the doors open")
+end)
+
+assert(failures == 0, `{failures} travel tests failed`)
+print("travel ok")
