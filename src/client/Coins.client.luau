@@ -9,6 +9,7 @@ local Popups = require(script.Parent:WaitForChild("Popups"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
 local drop = Storage:WaitForChild("Drop") :: RemoteEvent
 local collect = Storage:WaitForChild("Collect") :: RemoteEvent
+local sweep = Storage:WaitForChild("Sweep") :: RemoteEvent
 local player = Players.LocalPlayer
 
 local rgb = Color3.fromRGB
@@ -16,7 +17,7 @@ local RIM, FACE = rgb(196, 132, 30), rgb(255, 205, 70)
 local GOLD_RIM, GOLD_FACE = rgb(255, 150, 20), rgb(255, 236, 130)
 local FLAT = CFrame.Angles(0, 0, math.pi / 2)
 local MOUTH = Vector3.new(Balance.mouth.x, 1.8, Balance.mouth.z - 0.3)
-local BOUNCE, POP, FLY = 0.2, 0.13, 0.27
+local BOUNCE, POP, FLY, SLIDE = 0.2, 0.13, 0.27, 0.35
 
 type Info = {
 	id: number,
@@ -32,7 +33,7 @@ type Coin = {
 	parts: { BasePart },
 	offsets: { CFrame },
 	rest: CFrame,
-	phase: "wait" | "out" | "floor" | "taken",
+	phase: "wait" | "out" | "floor" | "taken" | "swept",
 	since: number,
 	from: Vector3,
 	side: Vector3,
@@ -198,6 +199,17 @@ drop.OnClientEvent:Connect(function(list: { Info }, returned: boolean)
 	end
 end)
 
+-- What the sweeper's broom gathers slides into its pile.
+sweep.OnClientEvent:Connect(function(news: { gathered: { number }, x: number, z: number })
+	for _, id in news.gathered do
+		local coin = coins[id]
+		if coin and coin.phase ~= "taken" then
+			coin.phase, coin.since = "swept", os.clock()
+			coin.side = Vector3.new(news.x, 0.1, news.z)
+		end
+	end
+end)
+
 player:GetAttributeChangedSignal("RepairStarted"):Connect(function()
 	for _, coin in coins do
 		for _, part in coin.parts do
@@ -276,6 +288,18 @@ RunService.PreRender:Connect(function(dt)
 				coin.side = Vector3.new(math.random() - 0.5, 0, math.random() - 0.5) * 6
 				addTrail(coin)
 				celebrate(coin)
+			end
+		end
+
+		if coin.phase == "swept" then
+			local k = t / SLIDE
+			if k < 1 then
+				move(coin, CFrame.new(coin.rest.Position:Lerp(coin.side, k)) * coin.rest.Rotation)
+			else
+				for _, part in coin.parts do
+					part:Destroy()
+				end
+				coins[id] = nil
 			end
 		end
 

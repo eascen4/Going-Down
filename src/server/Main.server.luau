@@ -9,6 +9,7 @@ local FloorTwo = require(Storage.Shared.FloorTwo)
 local FloorThree = require(Storage.Shared.FloorThree)
 local Opening = require(Storage.Shared.Opening)
 local Saves = require(Storage.Shared.Saves)
+local Sweeper = require(Storage.Shared.Sweeper)
 local PlayerStore = require(script.Parent.PlayerStore)
 local Travel = require(Storage.Shared.Travel)
 
@@ -28,6 +29,7 @@ local collect = remote("Collect")
 local found = remote("BulbFound")
 local arrived = remote("LuggageArrived")
 local swung = remote("LuggageSwing")
+local sweep = remote("Sweep")
 local openingStarted = remote("OpeningStarted")
 
 local floors: { [Player]: Floor } = {}
@@ -37,6 +39,8 @@ local trips: { [Player]: Trip } = {}
 local testCoins = Opening.testCoins(RunService:IsStudio(), workspace:GetAttribute("TestCoins"))
 -- For testing: with TestCoins set, the attribute TestFloor (2 or 3) starts Play on that floor.
 local testFloor: any = workspace:GetAttribute("TestFloor")
+-- And TestKeys starts with that many keys.
+local testKeys: any = workspace:GetAttribute("TestKeys")
 
 local function rootOf(player: Player): BasePart?
 	local character = player.Character
@@ -63,6 +67,7 @@ end
 
 local function publishLuggage(player: Player, room: Luggage)
 	player:SetAttribute("Keys", room.keys)
+	player:SetAttribute("Sweeper", room.sweeper)
 	for _, upgrade in Balance.floorThree.upgrades do
 		player:SetAttribute(upgrade.key, room:level(upgrade.key))
 	end
@@ -103,6 +108,8 @@ local sessions: {
 } =
 	{}
 local shuttingDown = false
+-- Until when each player is watching the gate open.
+local gateUntil: { [Player]: number } = {}
 
 local function checkpoint(player: Player, release: boolean)
 	local session = sessions[player]
@@ -128,6 +135,21 @@ local function beginLaterRide(player: Player, root: BasePart)
 	checkpoint(player, false)
 end
 
+-- What the sweeper just did, for the player's device to draw.
+local function showSweeper(player: Player, news: Sweeper.News, taken: number)
+	local sweeper = sessions[player].state.sweeper
+	local x, z = sweeper:pileAt()
+	sweep:FireClient(player, {
+		leg = news.leg,
+		gathered = news.gathered,
+		poured = news.poured,
+		taken = taken,
+		drops = sweeper.drops,
+		x = x,
+		z = z,
+	})
+end
+
 local function ready(player: Player)
 	local session = sessions[player]
 	if not session or not session.ready or not session.finished or floors[player] then
@@ -148,6 +170,9 @@ local function ready(player: Player)
 		beginLaterRide(player, root)
 	else
 		root.Anchored = false
+	end
+	if state.luggage.sweeper then
+		showSweeper(player, { leg = state.sweeper:leg(), gathered = {}, poured = 0 }, 0)
 	end
 end
 
@@ -210,6 +235,9 @@ local function join(player: Player)
 	end
 	local room = state.luggage
 	luggage[player] = room
+	if testCoins and typeof(testKeys) == "number" then
+		room.keys = testKeys
+	end
 	publishLuggage(player, room)
 	local resting = {}
 	for _, case in room.cases do
@@ -260,6 +288,7 @@ local function leave(player: Player)
 	luggage[player] = nil
 	trips[player] = nil
 	reported[player] = nil
+	gateUntil[player] = nil
 end
 Players.PlayerRemoving:Connect(leave)
 game:BindToClose(function()
@@ -345,13 +374,78 @@ later.Triggered:Connect(function(player)
 	end
 end)
 
+-- The lock on floor three's gate. Behind it waits the sweeper.
+local lock = workspace
+	:WaitForChild("FloorThree")
+	:WaitForChild("Cage")
+	:WaitForChild("Gate")
+	:WaitForChild("LockPlate") :: BasePart
+local unlock = Instance.new("ProximityPrompt")
+unlock.Name = "Unlock"
+unlock.ActionText = "Unlock the gate"
+unlock.HoldDuration = Balance.repair.hold
+unlock.MaxActivationDistance = Balance.floorThree.gateDistance
+unlock.RequiresLineOfSight = false
+unlock.Parent = lock
+local function atGate(player: Player): BasePart?
+	local trip, root = trips[player], rootOf(player)
+	local near = root and (root.Position - lock.Position).Magnitude <= unlock.MaxActivationDistance
+	return if near and trip and trip.at == 3 then root else nil
+end
+unlock.PromptButtonHoldBegan:Connect(function(player)
+	local room = luggage[player]
+	if room and atGate(player) then
+		room:beginHold(os.clock())
+	end
+end)
+unlock.PromptButtonHoldEnded:Connect(function(player)
+	local room = luggage[player]
+	if room then
+		room:endHold(os.clock())
+	end
+end)
+unlock.Triggered:Connect(function(player)
+	local room, root = luggage[player], atGate(player)
+	if not (room and root and free(player) and room:finishHold(os.clock(), Balance.repair)) then
+		return
+	end
+	local scene = Balance.gate
+	-- Held still, beside the way out, while the device shows the gate opening.
+	root.Anchored = true
+	root.CFrame = CFrame.new(scene.stand.x, scene.stand.y, scene.stand.z)
+	gateUntil[player] = os.clock() + scene.seconds
+	player:SetAttribute("GatePaid", workspace:GetServerTimeNow())
+	publishLuggage(player, room)
+	checkpoint(player, false)
+	task.delay(scene.seconds, function()
+		root.Anchored = false
+	end)
+end)
+local function watching(player: Player): boolean
+	return os.clock() < (gateUntil[player] or 0)
+end
+
+remote("TakePile").OnServerEvent:Connect(function(player)
+	local floor, trip, root = floors[player], trips[player], rootOf(player)
+	if not floor or not trip or not root or trip.at ~= 1 or trip.target then
+		return
+	end
+	local pos = root.Position
+	local sweeper = sessions[player].state.sweeper
+	local value = sweeper:take(pos.X, pos.Y, pos.Z)
+	if value > 0 then
+		player:SetAttribute("Cash", floor.cash)
+		showSweeper(player, { leg = sweeper:leg(), gathered = {}, poured = 0 }, value)
+	end
+end)
+
 -- The device shuts the doors while this waits, then opens them once it has moved the player.
 local travel = Instance.new("RemoteFunction")
 travel.Name = "Travel"
 travel.Parent = Storage
 travel.OnServerInvoke = function(player: Player, number: unknown): boolean
 	local floor, trip, root = floors[player], trips[player], rootOf(player)
-	if not floor or floor.riding or generators[player].riding then
+	if not floor or floor.riding or generators[player].riding or watching(player) then
 		return false
 	end
 	if not root or not trip or not trip:leave(number) then
@@ -478,6 +572,16 @@ local function crank(player: Player, trip: Trip, dt: number)
 	end
 end
 
+local function runSweeper(player: Player, floor: Floor, dt: number)
+	local news = sessions[player].state.sweeper:advance(dt)
+	if news.leg or #news.gathered > 0 then
+		showSweeper(player, news, 0)
+	end
+	if news.poured > 0 then
+		player:SetAttribute("Cash", floor.cash)
+	end
+end
+
 local function sortLuggage(player: Player, room: Luggage, dt: number)
 	local root = rootOf(player)
 	local pos = if root and not root.Anchored then root.Position else nil
@@ -508,6 +612,10 @@ RunService.Heartbeat:Connect(function(dt)
 		end
 		if generators[player]:ride(dt) then
 			reachFloorThree(player, trip)
+		end
+		-- It sweeps wherever the player is.
+		if luggage[player].sweeper and not watching(player) then
+			runSweeper(player, floor, dt)
 		end
 		if trip.at == 1 and not trip.target then
 			local grown = floor:takeGrown()

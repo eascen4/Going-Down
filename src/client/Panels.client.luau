@@ -41,10 +41,6 @@ local function write(parent: Instance, y: number, height: number, font: Enum.Fon
 	return label
 end
 
-local function cash(): number
-	return tonumber(player:GetAttribute("Cash")) or 0
-end
-
 local refreshers: { () -> () } = {}
 
 local wall = floor:WaitForChild("UpgradeWall")
@@ -325,22 +321,22 @@ hang(
 	KEYS
 )
 
--- The sign beside a broken elevator: its price, how close you are, and a bell once you can pay.
-local function repairSign(
-	hall: Instance,
+-- A sign with one big price: how close you are, and a bell once you can pay. The prompt beside it,
+-- made by the server, takes the payment.
+local function priceSign(
+	plate: BasePart,
+	prompt: ProximityPrompt,
+	money: Money,
 	price: number,
-	problem: string,
+	words: { offer: string, problem: string, enough: string },
 	forSale: () -> boolean,
 	isPaid: () -> boolean
 )
-	local plate = hall:WaitForChild("RepairSign"):WaitForChild("Plate") :: BasePart
-	local prompt =
-		hall:WaitForChild("Elevator"):WaitForChild("CallButton"):WaitForChild("Repair") :: ProximityPrompt
-	prompt.ObjectText = `{Format.number(price)} coins`
+	prompt.ObjectText = `{Format.number(price)} {money.word}`
 	local sign = surface(plate, Enum.NormalId.Front)
 	local title = write(sign, 0.07, 0.2, Enum.Font.GothamBold)
 	local repair = write(sign, 0.28, 0.42, Enum.Font.GothamBlack)
-	repair.Text = `REPAIR {Format.number(price)}`
+	repair.Text = words.offer
 	local track = Instance.new("Frame")
 	track.Position = UDim2.fromScale(0.06, 0.76)
 	track.Size = UDim2.fromScale(0.88, 0.14)
@@ -353,7 +349,7 @@ local function repairSign(
 	bar.Parent = track
 	local rang = false
 	table.insert(refreshers, function()
-		local share = math.min(cash() / price, 1)
+		local share = math.min((tonumber(player:GetAttribute(money.attribute)) or 0) / price, 1)
 		local shown = forSale() and not isPaid()
 		prompt.Enabled = shown and share == 1 and not player:GetAttribute("InScene")
 		sign.Visible = shown
@@ -362,12 +358,35 @@ local function repairSign(
 		end
 		bar.Size = UDim2.fromScale(share, 1)
 		sign.BackgroundColor3 = if share == 1 then LIT else CREAM
-		title.Text = if share == 1 then "YOU CAN AFFORD THE" else problem
+		title.Text = if share == 1 then words.enough else words.problem
 		if share == 1 and not rang then
 			rang = true
 			Sounds.play("bell")
 		end
 	end)
+end
+
+local function repairSign(
+	hall: Instance,
+	price: number,
+	problem: string,
+	forSale: () -> boolean,
+	isPaid: () -> boolean
+)
+	local call = hall:WaitForChild("Elevator"):WaitForChild("CallButton")
+	priceSign(
+		hall:WaitForChild("RepairSign"):WaitForChild("Plate") :: BasePart,
+		call:WaitForChild("Repair") :: ProximityPrompt,
+		COINS,
+		price,
+		{
+			offer = `REPAIR {Format.number(price)}`,
+			problem = problem,
+			enough = "YOU CAN AFFORD THE",
+		},
+		forSale,
+		isPaid
+	)
 end
 repairSign(floor, Balance.repairCost, "ELEVATOR OUT OF ORDER", function()
 	return true
@@ -380,6 +399,26 @@ repairSign(workspace:WaitForChild("FloorTwo"), two.repairCost, "IT WON'T GO ANY 
 end, function()
 	return player:GetAttribute("LaterRepairStarted") ~= nil or player:GetAttribute("Highest") == 3
 end)
+
+local cellar = workspace:WaitForChild("FloorThree")
+local lock = cellar:WaitForChild("Cage"):WaitForChild("Gate"):WaitForChild("LockPlate")
+priceSign(
+	cellar:WaitForChild("GateSign"):WaitForChild("Plate") :: BasePart,
+	lock:WaitForChild("Unlock") :: ProximityPrompt,
+	KEYS,
+	three.gateCost,
+	{
+		offer = `{Format.number(three.gateCost)} KEYS`,
+		problem = "THE GATE IS LOCKED",
+		enough = "YOU HAVE ENOUGH",
+	},
+	function()
+		return true
+	end,
+	function()
+		return player:GetAttribute("Sweeper") == true
+	end
+)
 
 local function refreshAll()
 	for _, refresh in refreshers do

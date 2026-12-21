@@ -1,6 +1,7 @@
 -- Floor three's rules: the luggage on the floor, what the wrench hits, and what bursts and pays.
 -- Knows nothing about Studio.
 local Balance = require("./Balance")
+local Hold = require("./Hold")
 
 export type Kind = "case" | "big" | "golden" | "trunk"
 export type Case = {
@@ -35,7 +36,8 @@ end
 
 function FloorThree.new(rules: Rules, random: typeof(math.random))
 	local cases: { [number]: Case } = {}
-	local room = { keys = 0, opened = false, cases = cases }
+	-- `sweeper` once the gate is paid for.
+	local room = { keys = 0, opened = false, sweeper = false, cases = cases }
 	local lastId = 0
 	local untilCase, untilTrunk, untilSwing = 0, rules.trunkSeconds, 0
 	local levels: { [string]: number } = {}
@@ -46,11 +48,16 @@ function FloorThree.new(rules: Rules, random: typeof(math.random))
 	end
 
 	-- The luggage itself isn't saved: every visit starts with a fresh floor and a whole trunk.
-	function room:restore(saved: { [string]: number }, keys: number, opened: boolean)
+	function room:restore(
+		saved: { [string]: number },
+		keys: number,
+		opened: boolean,
+		sweeper: boolean
+	)
 		for key in levels do
 			levels[key] = saved[key]
 		end
-		room.keys, room.opened = keys, opened
+		room.keys, room.opened, room.sweeper = keys, opened, sweeper
 	end
 
 	function room:value(key: string): number
@@ -80,6 +87,26 @@ function FloorThree.new(rules: Rules, random: typeof(math.random))
 		if key == "luggage" then
 			untilCase = 0 -- the chute answers at once
 		end
+		return true
+	end
+
+	-- The gate, held open like the elevator repairs.
+	local hold = Hold.new()
+	function room:beginHold(now: number)
+		hold:begin(now)
+	end
+	function room:endHold(now: number)
+		hold:stop(now)
+	end
+	function room:finishHold(
+		now: number,
+		timing: { read hold: number, read holdTolerance: number }
+	): boolean
+		if not hold:complete(now, timing) or room.sweeper or room.keys < rules.gateCost then
+			return false
+		end
+		room.keys -= rules.gateCost
+		room.sweeper = true
 		return true
 	end
 

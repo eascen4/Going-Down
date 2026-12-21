@@ -32,6 +32,7 @@ end
 -- One appears over a case at its first hit, and fades when you leave the case alone.
 type Bar = {
 	spot: Attachment,
+	board: BillboardGui,
 	gui: CanvasGroup,
 	fill: Frame,
 	lost: Frame,
@@ -74,10 +75,11 @@ local function newBar(model: Model, wide: number): Bar
 	-- What the last hit took stays pale for a moment before it drains.
 	local lost = strip(gui, rgb(255, 240, 208))
 	local fill = strip(gui, rgb(232, 158, 58))
-	return { spot = spot, gui = gui, fill = fill, lost = lost, share = 1, quiet = 0 }
+	return { spot = spot, board = board, gui = gui, fill = fill, lost = lost, share = 1, quiet = 0 }
 end
 local function drain(bar: Bar, left: number, dt: number)
 	bar.quiet += dt
+	bar.board.Enabled = not player:GetAttribute("InScene")
 	bar.fill.Size = UDim2.fromScale(left, 1)
 	if bar.quiet > 0.15 then
 		bar.share += (left - bar.share) * math.min(1, dt * 12)

@@ -27,6 +27,8 @@ export type Coin = {
 	value: number,
 	golden: boolean,
 	drops: number,
+	-- When it is down, on the floor's own clock. Nil for coins that were already lying there.
+	lands: number?,
 }
 
 local FloorOne = {}
@@ -43,6 +45,7 @@ function FloorOne.new(rules: Rules, random: typeof(math.random))
 	end
 	local untilShake, lastId, count = rules.firstShakeSeconds, 0, 0
 	local goldenOwed = false
+	local clock = 0
 	local onFloor: { [number]: Coin } = {}
 	local grown: { [number]: Coin } = {}
 
@@ -83,6 +86,11 @@ function FloorOne.new(rules: Rules, random: typeof(math.random))
 		return total, count, drops
 	end
 
+	function state:put(coin: Coin)
+		onFloor[coin.id] = coin
+		count += 1
+	end
+
 	-- Restore the total and size of the pile without rerolling its payout.
 	function state:restore(saved: { [string]: number }, total: number, size: number, drops: number)
 		for key in levels do
@@ -90,11 +98,11 @@ function FloorOne.new(rules: Rules, random: typeof(math.random))
 		end
 		for left = size, 1, -1 do
 			lastId += 1
-			count += 1
 			local x, z = landing()
 			local value, depth = math.floor(total / left), math.floor(drops / left)
-			local coin = { id = lastId, x = x, z = z, value = value, golden = false, drops = depth }
-			onFloor[lastId] = coin
+			local coin: Coin =
+				{ id = lastId, x = x, z = z, value = value, golden = false, drops = depth }
+			state:put(coin)
 			grown[lastId] = coin
 			total -= value
 			drops -= depth
@@ -129,6 +137,7 @@ function FloorOne.new(rules: Rules, random: typeof(math.random))
 	-- Returns one list of new coins per shake that happened in this time.
 	function state:advance(seconds: number): { { Coin } }
 		local shakes = {}
+		clock += seconds
 		if state.riding then
 			state.rideElapsed += seconds
 			if state.rideElapsed >= rules.rideSeconds then
@@ -148,7 +157,6 @@ function FloorOne.new(rules: Rules, random: typeof(math.random))
 						continue
 					end
 					lastId += 1
-					count += 1
 					local x, z = landing()
 					local coin: Coin = {
 						id = lastId,
@@ -157,8 +165,9 @@ function FloorOne.new(rules: Rules, random: typeof(math.random))
 						value = worth(golden),
 						golden = golden,
 						drops = 1,
+						lands = clock + Balance.rattleSeconds + Balance.coinFlightSeconds,
 					}
-					onFloor[lastId] = coin
+					state:put(coin)
 					table.insert(coins, coin)
 				end
 				table.insert(shakes, coins)
@@ -179,6 +188,35 @@ function FloorOne.new(rules: Rules, random: typeof(math.random))
 
 	function state:coin(id: number): Coin?
 		return onFloor[id]
+	end
+
+	-- Everything lying on the floor, without what is still in the air.
+	function state:landed(): { [number]: Coin }
+		local down = {}
+		for id, coin in onFloor do
+			if not coin.lands or coin.lands <= clock then
+				down[id] = coin
+			end
+		end
+		return down
+	end
+
+	-- Takes up to this many coins off a heap, with their share of its value. `gone` when none are left.
+	function state:bite(id: number, most: number): (number, number, boolean)
+		local coin = onFloor[id]
+		if not coin then
+			return 0, 0, false
+		end
+		if coin.drops <= most then
+			onFloor[id], grown[id] = nil, nil
+			count -= 1
+			return coin.value, coin.drops, true
+		end
+		local value = math.floor(coin.value * most / coin.drops)
+		coin.value -= value
+		coin.drops -= most
+		grown[id] = coin
+		return value, most, false
 	end
 
 	function state:collect(id: number): boolean

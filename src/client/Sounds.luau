@@ -4,7 +4,14 @@ local Players = game:GetService("Players")
 local SoundService = game:GetService("SoundService")
 local player = Players.LocalPlayer
 
-type Clip = { asset: number, volume: number, voices: number, seconds: number? }
+type Clip = {
+	asset: number,
+	volume: number,
+	voices: number,
+	seconds: number?,
+	-- Rings on, as in a long hall.
+	echo: boolean?,
+}
 local clips: { [string]: Clip } = {
 	coin = { asset = 130378474223829, volume = 0.17, voices = 6 }, -- DS Coin Pickup
 	clink = { asset = 9125445715, volume = 0.16, voices = 2 }, -- PSE Coins Drop 3 Inch Medallions 11
@@ -18,7 +25,18 @@ local clips: { [string]: Clip } = {
 	rip = { asset = 9113834475, volume = 0.45, voices = 3 }, -- PSE Cloth Rips Tears Fast 17
 	crack = { asset = 9120801590, volume = 0.8, voices = 1 }, -- PSE Wood Break 1
 	keys = { asset = 9116173869, volume = 0.5, voices = 4 }, -- PSE Keys Grab Set Down 12
+	-- The gate and the sweeper.
+	step = { asset = 9120880564, volume = 0.5, voices = 3, echo = true }, -- PSE Wood Grab Muted Thuds 19
+	gate = { asset = 9119633805, volume = 0.5, voices = 1 }, -- PSE Steel Lockers Open Close Full Length 2
+	broom = { asset = 9118768773, volume = 0.22, voices = 2 }, -- PSE Sand Paper Rubbing Course Sheet On Wood 3
+	lock = { asset = 9114143916, volume = 0.6, voices = 1, seconds = 1.1 }, -- PSE Door Lock Turn Deadbolt 4
+	unlock = { asset = 9116836003, volume = 0.7, voices = 1, seconds = 1.2 }, -- PSE Metal Screen Security Door 10
+	out = { asset = 9120103801, volume = 0.9, voices = 3, echo = true }, -- PSE Toggle Switch Metal Industrial 32
+	breath = { asset = 9113586280, volume = 0.9, voices = 1 }, -- PSE Breath Exhale 20
+	chill = { asset = 9113802218, volume = 0.5, voices = 1 }, -- PSE Choral Wind Exhale Breath Eerie 1
+	drone = { asset = 9112795463, volume = 0.5, voices = 1 }, -- PSE Hollow Rumble 1
 	-- The elevator.
+	doors = { asset = 9114305290, volume = 0.5, voices = 1 }, -- PSE Elevator Doors Open Close 9
 	phone = { asset = 9117304268, volume = 0.3, voices = 1 }, -- PSE Phone Ring 1920s Hand Crank Rattly Buzz 1
 	jam = { asset = 9116684884, volume = 0.9, voices = 3 }, -- PSE Metal Impacts 5
 	creak = { asset = 9116644054, volume = 0.3, voices = 1 }, -- PSE Metal Hatch Squeak Open Quickly Close 2
@@ -40,6 +58,12 @@ local function wire(from: Instance, to: Instance)
 	link.Parent = from
 end
 
+local hall = Instance.new("AudioReverb")
+hall.DecayTime = 3.2
+hall.WetLevel = -4
+hall.Parent = folder
+wire(hall, output)
+
 local voices: { [string]: { AudioPlayer } } = {}
 local nextVoice: { [string]: number } = {}
 for name, clip in clips do
@@ -50,7 +74,7 @@ for name, clip in clips do
 		voice.Name = name
 		voice.Asset = `rbxassetid://{clip.asset}`
 		voice.Parent = folder
-		wire(voice, output)
+		wire(voice, if clip.echo then hall else output)
 		table.insert(voices[name], voice)
 	end
 end

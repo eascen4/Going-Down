@@ -2,6 +2,7 @@ local Balance = require("./Balance")
 local FloorOne = require("./FloorOne")
 local FloorTwo = require("./FloorTwo")
 local FloorThree = require("./FloorThree")
+local Sweeper = require("./Sweeper")
 local Travel = require("./Travel")
 local Saves = {}
 
@@ -18,7 +19,8 @@ export type Data = {
 	pending: boolean,
 	-- Missing in saves from before floor three. `paid` with floor three still shut means the player
 	-- left during the ride: it plays again, free.
-	three: { keys: number, opened: boolean, paid: boolean }?,
+	-- Its `sweeper` is missing in saves from before the gate opened.
+	three: { keys: number, opened: boolean, paid: boolean, sweeper: boolean? }?,
 }
 
 local function whole(n: any, min: number, max: number): boolean
@@ -60,6 +62,8 @@ function Saves.valid(d: any): boolean
 			or not whole(three.keys, 0, 2 ^ 53 - 1)
 			or type(three.opened) ~= "boolean"
 			or type(three.paid) ~= "boolean"
+			or (three.sweeper ~= nil and type(three.sweeper) ~= "boolean")
+			or (three.sweeper and d.highest ~= 3)
 			or (d.highest == 3 and not three.paid)
 			or (three.paid and d.highest < 3 and (d.highest ~= 2 or d.at ~= 2))
 		then
@@ -99,7 +103,7 @@ function Saves.new(data: Data?)
 		trip:open(data.highest)
 		local three = data.three
 		if three then
-			luggage:restore(data.levels, three.keys, three.opened)
+			luggage:restore(data.levels, three.keys, three.opened, three.sweeper == true)
 			generator.repaired = data.highest == 3
 			generator.riding = three.paid and not generator.repaired
 		end
@@ -108,6 +112,7 @@ function Saves.new(data: Data?)
 		floor = floor,
 		generator = generator,
 		luggage = luggage,
+		sweeper = Sweeper.new(Balance.sweeper, floor),
 		trip = trip,
 		pending = if data then data.pending else false,
 	}
@@ -119,6 +124,14 @@ function Saves.reach(state: typeof(Saves.new()), number: number)
 	local levels = {}
 	for _, u in Balance.floorTwo.upgrades do
 		levels[u.key] = generator:level(u.key)
+	end
+	if number == 3 then
+		-- Nobody gets here without buying out floor one.
+		local bought = {}
+		for _, u in Balance.upgrades do
+			bought[u.key] = #u.values
+		end
+		floor:restore(bought, 0, 0, 0)
 	end
 	generator:restore(levels, { [Balance.floorTwo.bulbs[1].key] = 1 })
 	generator.repaired = number == 3
@@ -144,6 +157,11 @@ function Saves.snapshot(state: typeof(Saves.new())): Data
 		bulbs[b.key] = generator:count(b.key)
 	end
 	local pile, size, drops = floor:pile()
+	local pushed = state.sweeper
+	if pushed.value > 0 then
+		-- What the sweeper is pushing goes back on the floor.
+		pile, size, drops = pile + pushed.value, math.max(size, 1), drops + pushed.drops
+	end
 	local pending = state.pending or floor.riding
 	return {
 		cash = floor.cash,
@@ -160,6 +178,7 @@ function Saves.snapshot(state: typeof(Saves.new())): Data
 			keys = luggage.keys,
 			opened = luggage.opened,
 			paid = generator.riding or generator.repaired,
+			sweeper = luggage.sweeper,
 		},
 	}
 end

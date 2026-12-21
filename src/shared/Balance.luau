@@ -277,8 +277,9 @@ return table.freeze({
 		bagShare = 1 / 3,
 		-- The most cases on the floor, not counting trunks, for each level of More luggage.
 		limits = { 16, 20, 27, 36 },
-		-- What the gate, and the sweeper behind it, will cost.
+		-- What the gate, and the sweeper behind it, cost.
 		gateCost = 4000,
+		gateDistance = 7,
 		upgradeBoard = "Lost Luggage",
 		upgrades = {
 			{
@@ -303,6 +304,70 @@ return table.freeze({
 				costs = { 35, 120, 500 },
 			},
 		} :: { Upgrade },
+	},
+
+	-- The sweeper on floor one. `load` and the speeds set its income: about a third of sweeping by hand.
+	sweeper = {
+		grate = { x = -9, z = 12 },
+		-- Where its feet may go.
+		room = { left = -13, right = 13, back = -14, front = 17.5 },
+		walkSpeed = 4.5,
+		pushSpeed = 3,
+		-- How far in front of its feet the pile is, and how wide the broom gathers.
+		ahead = 2.8,
+		width = 2.6,
+		-- The size of the patch of coins it aims for.
+		patch = 5,
+		-- The most coins in one trip, and from one heap.
+		load = 40,
+		bite = 12,
+		pourSeconds = 1.6,
+		restSeconds = 1.5,
+		-- How close a player must walk to take the pile by hand, and the server's allowance for lag.
+		grab = 3,
+		grabSlack = 5,
+	},
+
+	-- The gate opening, in seconds from the payment.
+	gate = {
+		-- Each view of the scene and the second it starts, from the payment.
+		-- The key goes in and turns.
+		keyIn = 0.7,
+		keyTurns = 1.7,
+		-- The gate opens and the player walks through.
+		door = 2.8,
+		opens = 2.9,
+		opensSeconds = 1.5,
+		walks = 3.9,
+		-- From the side, between two rows: into the hall, and a look around.
+		side = 5,
+		arrives = 7.1,
+		-- Looking back at the player, small in front of the way out.
+		facing = 8.8,
+		-- Into the dark. The lamp goes, then the hall, one stretch after another.
+		dark = 11.4,
+		steps = 12.4,
+		lampDies = 13.2,
+		stretches = { 14.4, 15.3, 16.1, 16.8 },
+		-- Silence, then one light, and it is there.
+		silence = 16.8,
+		there = 18.1,
+		flinch = 18.55,
+		-- It walks past.
+		passes = 19.9,
+		-- Through the shut gate, to the elevator.
+		leaves = 22.6,
+		shuts = 23.2,
+		shutsSeconds = 0.5,
+		ding = 27.6,
+		doors = 28.1,
+		doorsSeconds = 1.6,
+		black = 30.1,
+		seconds = 31.2,
+		-- Studs a second: slow, but not creeping.
+		pace = 7,
+		-- Where the player stands afterwards, in front of the gate.
+		stand = { x = 0, y = -77, z = -18.5 },
 	},
 
 	-- Reaching floor two for the first time, in seconds after the ride: the bell, the doors sliding
