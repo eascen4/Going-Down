@@ -5,6 +5,7 @@ local Balance = require(Storage:WaitForChild("Shared"):WaitForChild("Balance"))
 local Format = require(script.Parent:WaitForChild("Format"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
 local player = Players.LocalPlayer
+local FloorTwo = require(Storage.Shared:WaitForChild("FloorTwo"))
 local floor = workspace:WaitForChild("FloorOne")
 
 local rgb = Color3.fromRGB
@@ -123,6 +124,22 @@ local function icon(parent: Frame, key: string)
 		line(0, 0, 3, 22)
 		line(-4, -8, 10, 3, -35)
 		line(0, 10, 14, 3)
+	elseif key == "crank" then
+		ring(4, 34, 34)
+		line(0, 4, 8, 8)
+		line(12, -8, 30, 4, -45)
+		line(29, -19, 20, 5)
+	elseif key == "more" then
+		-- Bulbs with their caps, side by side.
+		for _, d in { -30, 0, 30 } do
+			local bulb = box(parent, 128 + d - 11, 240, 22, 22, dark)
+			Instance.new("UICorner", bulb).CornerRadius = UDim.new(1, 0)
+			local stroke = Instance.new("UIStroke")
+			stroke.Thickness = 3
+			stroke.Color = brass
+			stroke.Parent = bulb
+			line(d, -14, 10, 8)
+		end
 	else
 		for _, d in { -1, 1 } do
 			line(d * 10, -14, 35, 3, d * 55)
@@ -133,7 +150,8 @@ local function icon(parent: Frame, key: string)
 	end
 end
 
-local function column(back: Frame, index: number, upgrade: Balance.Upgrade)
+type Inside = (x: number, y: number, z: number) -> boolean
+local function column(back: Frame, index: number, upgrade: Balance.Upgrade, inside: Inside)
 	local key = upgrade.key
 	local col = box(back, 14 + (index - 1) * 256, 0, 256, 412, dark)
 	col.Name = key
@@ -171,13 +189,15 @@ local function column(back: Frame, index: number, upgrade: Balance.Upgrade)
 		local function value(n: number): string
 			if key == "golden" then
 				return `{math.round(n * 100)}%`
+			elseif key == "rare" then
+				return `×{n}`
 			end
 			return tostring(n)
 		end
 		local nextValue = upgrade.values[level + 1]
 		effect.Text = value(upgrade.values[level])
 			.. (if nextValue then " → " .. value(nextValue) else "")
-			.. (if key == "speed" then " s" else "")
+			.. (if key == "speed" or key == "crank" then " s" else "")
 		button.Text = if cost then Format.number(cost) .. " coins" else "MAX"
 		button.BackgroundColor3 = if ready then amber else rgb(54, 48, 41)
 		button.TextColor3 = if ready then dark else muted
@@ -195,7 +215,7 @@ local function column(back: Frame, index: number, upgrade: Balance.Upgrade)
 			return
 		end
 		local pos = root.Position
-		if cash() < cost or not Balance.inBoardRange(pos.X, pos.Y, pos.Z) then
+		if cash() < cost or not inside(pos.X, pos.Y, pos.Z) then
 			Sounds.play("deny")
 			return
 		end
@@ -205,8 +225,11 @@ local function column(back: Frame, index: number, upgrade: Balance.Upgrade)
 	target.Activated:Connect(purchase)
 end
 
-for _, board in Balance.boards do
-	local part = wall:WaitForChild(board.name) :: BasePart
+local function hang(
+	part: BasePart,
+	board: { name: string, items: { Balance.Upgrade } },
+	inside: Inside
+)
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = board.name
 	gui.ResetOnSpawn = false
@@ -218,7 +241,7 @@ for _, board in Balance.boards do
 	gui.CanvasSize = Vector2.new(width, 420)
 	local back = box(gui, 0, 0, width, 420, dark)
 	for i, upgrade in board.items do
-		column(back, i, upgrade)
+		column(back, i, upgrade, inside)
 	end
 	local border = box(back, 9, 9, width - 18, 402, dark)
 	border.BackgroundTransparency = 1
@@ -235,7 +258,25 @@ for _, board in Balance.boards do
 	caption(back, 20, 60, 50, Enum.Font.Antique, string.upper(board.name), paper)
 	box(back, 36, 87, width - 72, 2, rgb(158, 122, 75))
 	gui.Parent = guiParent
+	return gui
 end
+for _, board in Balance.boards do
+	hang(wall:WaitForChild(board.name) :: BasePart, board, Balance.inBoardRange)
+end
+
+-- Floor two's board stays dark until the first bulb, so nothing glows in the arrival.
+local two = Balance.floorTwo
+local below = workspace:WaitForChild("FloorTwo"):WaitForChild("UpgradeBoard")
+local lower = hang(
+	below:WaitForChild("Panel") :: BasePart,
+	{ name = two.upgradeBoard, items = two.upgrades },
+	function(x, y, z)
+		return FloorTwo.inRoom(two, x, y, z)
+	end
+)
+table.insert(refreshers, function()
+	lower.Enabled = player:GetAttribute("CanTravel") == true
+end)
 
 local plate = floor:WaitForChild("RepairSign"):WaitForChild("Plate") :: BasePart
 local sign = surface(plate, Enum.NormalId.Front)

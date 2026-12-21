@@ -1,5 +1,7 @@
 -- Floor two's rules: where cranking counts, which bulbs it finds, and what they do.
 -- Knows nothing about Studio.
+local Balance = require("./Balance")
+
 export type Bulb = { key: string, name: string, weight: number, value: number, luck: number }
 type Zone = {
 	read x: number,
@@ -12,7 +14,14 @@ type Zone = {
 type Rules = {
 	read zone: Zone,
 	read firstFindSeconds: number,
-	read findSeconds: number,
+	read room: {
+		read halfX: number,
+		read back: number,
+		read front: number,
+		read bottom: number,
+		read top: number,
+	},
+	read upgrades: { Balance.Upgrade },
 	read bulbs: { Bulb },
 }
 export type Find = { bulb: Bulb, new: boolean }
@@ -25,6 +34,15 @@ function FloorTwo.inZone(rules: Rules, x: number, y: number, z: number): boolean
 	local overX = math.max(math.abs(x - zone.x) - (zone.halfX - zone.corner), 0)
 	local overZ = math.max(math.abs(z - zone.z) - (zone.halfZ - zone.corner), 0)
 	return math.abs(y - zone.y) <= 8 and overX ^ 2 + overZ ^ 2 <= zone.corner ^ 2
+end
+
+function FloorTwo.inRoom(rules: Rules, x: number, y: number, z: number): boolean
+	local room = rules.room
+	return math.abs(x) <= room.halfX
+		and z >= room.back
+		and z <= room.front
+		and y >= room.bottom
+		and y <= room.top
 end
 
 -- Each bulb's share of the finds. Luck multiplies the odds of all but the plainest.
@@ -44,6 +62,49 @@ function FloorTwo.new(rules: Rules, random: typeof(math.random))
 	local room = {}
 	local counts: { [string]: number } = {}
 	local untilFind = rules.firstFindSeconds
+	local levels: { [string]: number } = {}
+	local upgrades: { [string]: Balance.Upgrade } = {}
+	for _, upgrade in rules.upgrades do
+		upgrades[upgrade.key] = upgrade
+		levels[upgrade.key] = 1
+	end
+
+	function room:value(key: string): number
+		return upgrades[key].values[levels[key]]
+	end
+
+	function room:level(key: string): number
+		return levels[key]
+	end
+
+	-- Nil when the upgrade is unknown or fully bought.
+	function room:cost(key: string): number?
+		local upgrade = upgrades[key]
+		return upgrade and upgrade.costs[levels[key]]
+	end
+
+	-- The coins belong to floor one, so they come in as a wallet.
+	function room:buyAt(
+		wallet: { cash: number },
+		key: string,
+		shownLevel: number,
+		x: number,
+		y: number,
+		z: number
+	): boolean
+		local cost = room:cost(key)
+		if not cost or levels[key] ~= shownLevel or wallet.cash < cost then
+			return false
+		end
+		if not FloorTwo.inRoom(rules, x, y, z) then
+			return false
+		end
+		wallet.cash -= cost
+		levels[key] += 1
+		-- The generator answers with the next bulbs at once.
+		untilFind = 0
+		return true
+	end
 
 	function room:count(key: string): number
 		return counts[key] or 0
@@ -84,10 +145,12 @@ function FloorTwo.new(rules: Rules, random: typeof(math.random))
 		local finds = {}
 		untilFind -= seconds
 		while untilFind <= 0 do
-			untilFind += rules.findSeconds
-			local bulb = room:roll(room:luck())
-			counts[bulb.key] = room:count(bulb.key) + 1
-			table.insert(finds, { bulb = bulb, new = counts[bulb.key] == 1 })
+			untilFind += room:value("crank")
+			for _ = 1, room:value("more") do
+				local bulb = room:roll(room:luck() * room:value("rare"))
+				counts[bulb.key] = room:count(bulb.key) + 1
+				table.insert(finds, { bulb = bulb, new = counts[bulb.key] == 1 })
+			end
 		end
 		return finds
 	end

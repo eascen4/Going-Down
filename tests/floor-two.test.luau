@@ -1,7 +1,10 @@
 -- The generator: where cranking counts, what it finds, and what the bulbs do.
 local Balance = require("../src/shared/Balance")
 local FloorTwo = require("../src/shared/FloorTwo")
+local FloorOne = require("../src/shared/FloorOne")
 local rules = Balance.floorTwo
+-- Seconds between bulbs before any upgrade.
+local pace = rules.upgrades[1].values[1]
 
 local failures = 0
 local function test(name: string, check: () -> ())
@@ -40,12 +43,12 @@ end)
 
 test("The first bulb comes sooner, then they come at a steady pace", function()
 	local room = fixed(0)
-	assert(rules.firstFindSeconds < rules.findSeconds, "the first bulb is not sooner")
+	assert(rules.firstFindSeconds < pace, "the first bulb is not sooner")
 	assert(#room:crank(rules.firstFindSeconds - 0.1) == 0, "found early")
 	assert(#room:crank(0.2) == 1, "the first bulb is late")
-	assert(#room:crank(rules.findSeconds - 0.2) == 0, "the second bulb came early")
+	assert(#room:crank(pace - 0.2) == 0, "the second bulb came early")
 	assert(#room:crank(0.2) == 1, "the second bulb is late")
-	assert(#room:crank(rules.findSeconds * 3) == 3, "a long wait lost bulbs")
+	assert(#room:crank(pace * 3) == 3, "a long wait lost bulbs")
 end)
 
 test("The first of each kind is new once, and counts toward the percent", function()
@@ -54,7 +57,7 @@ test("The first of each kind is new once, and counts toward the percent", functi
 	local first = room:crank(rules.firstFindSeconds)[1]
 	assert(first.bulb.key == "service" and first.new, "the first find is wrong")
 	assert(room:percent() == 16, "one of six is not 16%")
-	local again = room:crank(rules.findSeconds)[1]
+	local again = room:crank(pace)[1]
 	assert(not again.new and room:count("service") == 2, "a repeat counted as new")
 	assert(room:percent() == 16, "a repeat raised the percent")
 	assert(#rules.bulbs == 6, "expected six bulbs")
@@ -63,7 +66,7 @@ end)
 test("Every bulb raises coin value and luck, and rarer ones raise them more", function()
 	local room = fixed(0)
 	assert(room:coinBoost() == 1 and room:luck() == 1, "a boost before any bulb")
-	room:crank(rules.firstFindSeconds + rules.findSeconds)
+	room:crank(rules.firstFindSeconds + pace)
 	local service = rules.bulbs[1]
 	assert(near(room:coinBoost(), 1 + 2 * service.value), "wrong coin boost")
 	assert(near(room:luck(), 1 + 2 * service.luck), "wrong luck")
@@ -116,6 +119,111 @@ test("Something odd shows early", function()
 		end
 	end
 	assert(within / runs > 0.8, `only {100 * within / runs}% see it in 75 seconds`)
+end)
+
+local function rich()
+	return { cash = 1e6 }
+end
+local spot = { x = 0, y = rules.zone.y, z = 5 }
+
+test("Each upgrade changes what cranking gives", function()
+	local room = fixed(0)
+	room:crank(rules.firstFindSeconds)
+	local wallet = rich()
+	assert(room:buyAt(wallet, "more", 1, spot.x, spot.y, spot.z), "purchase refused")
+	assert(wallet.cash == 1e6 - rules.upgrades[3].costs[1], "wrong price")
+	assert(#room:crank(0.01) == 2, "a purchase does not answer with two bulbs at once")
+	assert(room:buyAt(wallet, "crank", 1, spot.x, spot.y, spot.z), "purchase refused")
+	room:crank(0.01)
+	local faster = rules.upgrades[1].values[2]
+	assert(#room:crank(faster - 0.05) == 0 and #room:crank(0.1) == 2, "the crank is not faster")
+end)
+
+test("Rarer bulbs changes the bulbs' odds, not the coins' luck", function()
+	local seen = {}
+	for level = 1, 2 do
+		math.randomseed(5)
+		local room, plain = FloorTwo.new(rules, math.random), 0
+		if level == 2 then
+			assert(room:buyAt(rich(), "rare", 1, spot.x, spot.y, spot.z), "purchase refused")
+		end
+		assert(room:luck() == 1, "the upgrade leaked into the coins' luck")
+		for _, find in room:crank(200) do
+			plain += if find.bulb.key == "service" then 1 else 0
+		end
+		seen[level] = plain
+	end
+	assert(seen[2] < seen[1], "plain bulbs are as common as before")
+end)
+
+test("The board sells only fairly, and only inside the room", function()
+	local room = fixed(0)
+	local cost = rules.upgrades[1].costs[1]
+	local function try(cash: number, level: number, x: number, y: number, z: number)
+		local wallet = { cash = cash }
+		local ok = room:buyAt(wallet, "crank", level, x, y, z)
+		assert(ok or wallet.cash == cash, "a refused purchase cost coins")
+		return ok
+	end
+	assert(not try(cost - 1, 1, 0, -37, 5), "sold too cheaply")
+	assert(not try(cost, 2, 0, -37, 5), "sold a level that was not shown")
+	assert(not try(cost, 1, 0, 3, 5), "sold on floor one")
+	assert(not try(cost, 1, 0, -37, 25), "sold inside the elevator")
+	assert(not try(cost, 1, 25, -37, 5), "sold through the wall")
+	assert(not room:buyAt(rich(), "coins", 1, 0, -37, 5), "sold floor one's upgrade")
+	assert(try(cost, 1, 17, -37, -25), "refused in the far corner")
+	assert(not try(cost, 1, 0, -37, 5), "a stale click charged twice")
+	for level = 2, #rules.upgrades[1].costs do
+		assert(room:buyAt(rich(), "crank", level, 0, -37, 5), "refused a later level")
+	end
+	assert(room:cost("crank") == nil, "still for sale at the top level")
+end)
+
+test("The first trip back up pays for two upgrades, or one without golden coins", function()
+	local function trip(golden: boolean): number
+		local cash = {}
+		for seed = 1, 20 do
+			math.randomseed(seed)
+			local floor, room = FloorOne.new(Balance, math.random), FloorTwo.new(rules, math.random)
+			floor.cash = 1e6
+			for _, upgrade in Balance.upgrades do
+				for _ in if golden or upgrade.key ~= "golden" then upgrade.costs else {} do
+					assert(floor:buy(upgrade.key), "setup")
+				end
+			end
+			floor.cash = 0
+			local last = 0
+			-- A minute of cranking, then the way up and a sweep.
+			for tick = 1, 850 do
+				if tick <= 600 then
+					room:crank(0.1)
+					floor.coinBoost, floor.luck = room:coinBoost(), room:luck()
+				end
+				for _, shake in floor:advance(0.1) do
+					for _, coin in shake do
+						last = coin.id
+					end
+				end
+			end
+			for id = 1, last do
+				floor:collect(id)
+			end
+			table.insert(cash, floor.cash)
+		end
+		-- The middle one: a rare bulb this early would skew an average.
+		table.sort(cash)
+		return cash[10]
+	end
+	local costs = {}
+	for _, upgrade in rules.upgrades do
+		table.insert(costs, upgrade.costs[1])
+	end
+	table.sort(costs)
+	local full, plain = trip(true), trip(false)
+	print(string.format("first trip up: %d coins, %d without golden", full, plain))
+	assert(full >= costs[1] + costs[2], "cannot afford two")
+	assert(plain >= costs[1], "cannot afford one")
+	assert(full < costs[1] + costs[2] + costs[3], "affords the whole board at once")
 end)
 
 assert(failures == 0, `{failures} floor two tests failed`)

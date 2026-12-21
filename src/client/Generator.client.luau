@@ -52,7 +52,6 @@ end
 
 local function lightUp(key: string)
 	local socket = sockets[key]
-	socket.lit = true
 	Sounds.play("press", 0.8, 0.8)
 	for _, power in { 1.6, 0, 0.7, 0, 1.4 } do
 		setSocket(socket, power)
@@ -68,16 +67,24 @@ folder.Name = "FoundBulbs"
 folder.Parent = workspace
 local TOP = Vector3.new(rules.zone.x, rules.zone.y + 3, rules.zone.z)
 
-local function show(bulb: FloorTwo.Bulb, new: boolean): (BasePart, BillboardGui)
+-- A rarer bulb is bigger and flashes brighter. Several at once share one label per kind.
+local function show(rank: number, amount: number, new: boolean): (BasePart, BillboardGui)
+	local bulb = rules.bulbs[rank]
 	local part = Instance.new("Part")
 	part.Shape = Enum.PartType.Ball
-	part.Size = Vector3.one * (if new then 1.1 else 0.7)
+	part.Size = Vector3.one * ((if new then 1 else 0.6) + 0.08 * rank)
 	part.Material = Enum.Material.Neon
 	part.Color = sockets[bulb.key].color
 	part.Anchored = true
 	part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = false, false, false, false
 	part.Position = TOP
 	part.Parent = folder
+	local flash = Instance.new("PointLight")
+	flash.Color = part.Color
+	flash.Range = 8 + 4 * rank
+	flash.Brightness = 0.6 + 0.7 * rank
+	flash.Parent = part
+	TweenService:Create(flash, TweenInfo.new(0.3 + 0.12 * rank), { Brightness = 0 }):Play()
 	local gui = Instance.new("BillboardGui")
 	gui.Size = UDim2.fromOffset(320, 84)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, 1.9, 0)
@@ -98,9 +105,10 @@ local function show(bulb: FloorTwo.Bulb, new: boolean): (BasePart, BillboardGui)
 		stroke.Color = rgb(30, 20, 12)
 		stroke.Parent = label
 	end
-	local coins, luck = math.round(bulb.value * 100), math.round(bulb.luck * 100)
+	local coins, luck = math.round(amount * bulb.value * 100), math.round(amount * bulb.luck * 100)
 	line(
-		if new then `NEW! {bulb.name}` else bulb.name,
+		(if new then `NEW! {bulb.name}` else bulb.name)
+			.. (if amount > 1 then `  x{amount}` else ""),
 		0,
 		if new then 30 else 22,
 		sockets[bulb.key].color
@@ -118,24 +126,25 @@ local function over(seconds: number, change: (number) -> ())
 	until k >= 1
 end
 
+local pace = rules.upgrades[1]
+local function findSeconds(): number
+	return pace.values[tonumber(player:GetAttribute(pace.key)) or 1]
+end
+
 local sinceFind, wait = 0, rules.firstFindSeconds
-found.OnClientEvent:Connect(function(key: string, new: boolean)
-	sinceFind, wait = 0, rules.findSeconds
-	local bulb: FloorTwo.Bulb? = nil
-	for _, item in rules.bulbs do
-		if item.key == key then
-			bulb = item
-		end
+local function fly(rank: number, amount: number, side: number, lift: number)
+	local key = rules.bulbs[rank].key
+	local new = not sockets[key].lit
+	sockets[key].lit = true
+	local part, gui = show(rank, amount, new)
+	-- Deeper for rarer bulbs, with a bell under the rarest.
+	Sounds.play("clink", (if new then 1.1 else 1.6) - 0.13 * rank, if new then 1.4 else 0.8)
+	if rank >= 4 then
+		Sounds.play("bell", 0.95 - 0.08 * rank, 0.5)
 	end
-	if not bulb then
-		return
-	end
-	local part, gui = show(bulb, new)
-	Sounds.play("clink", if new then 0.9 else 1.5, if new then 1.4 else 0.8)
-	local side = (math.random() - 0.5) * 2.5
 	over(0.35, function(k)
 		local rise = 1 - (1 - k) ^ 2
-		part.Position = TOP + Vector3.new(side * rise, 2.6 * rise, 0)
+		part.Position = TOP + Vector3.new(side * rise, (2.6 + lift) * rise, 0)
 	end)
 	if new then
 		task.wait(0.7)
@@ -149,12 +158,38 @@ found.OnClientEvent:Connect(function(key: string, new: boolean)
 		task.wait(0.8)
 	else
 		task.wait(0.45)
+		local size = part.Size
 		over(0.25, function(k)
-			part.Size = Vector3.one * 0.7 * (1 - k)
+			part.Size = size * (1 - k)
 		end)
 	end
 	gui:Destroy()
 	part:Destroy()
+end
+
+found.OnClientEvent:Connect(function(keys: { string })
+	sinceFind, wait = 0, findSeconds()
+	local amounts, kinds = {} :: { [number]: number }, 0
+	for rank, bulb in rules.bulbs do
+		for _, key in keys do
+			if key == bulb.key then
+				kinds += if amounts[rank] then 0 else 1
+				amounts[rank] = (amounts[rank] or 0) + 1
+			end
+		end
+	end
+	-- They burst out side by side, every other one higher, so the labels stay apart.
+	local place = 0
+	for rank = 1, #rules.bulbs do
+		local amount = amounts[rank]
+		if amount then
+			local side = if kinds == 1
+				then (math.random() - 0.5) * 2.5
+				else (place - (kinds - 1) / 2) * 4.2
+			task.spawn(fly, rank, amount, side, if place % 2 == 1 then 2 else 0)
+			place += 1
+		end
+	end
 end)
 
 -- The handles -----------------------------------------------------------------------------------
@@ -296,7 +331,8 @@ local depth, glow = 0, 0
 RunService.PreRender:Connect(function(dt)
 	speed += ((if inZone then 1 else 0) - speed) * math.min(1, dt * (if inZone then 3 else 1.6))
 	if speed > 0.01 then
-		turned += speed * dt * 6.2
+		-- A faster crank turns faster.
+		turned += speed * dt * 6.2 * math.sqrt(pace.values[1] / findSeconds())
 		for _, handle in handles do
 			handle.model:PivotTo(handle.rest * CFrame.Angles(0, 0, -turned))
 		end
@@ -320,7 +356,7 @@ RunService.PreRender:Connect(function(dt)
 	end
 	if voice then
 		voice.Volume = 0.3 * speed
-		voice.PlaybackSpeed = 0.3 + 0.16 * speed
+		voice.PlaybackSpeed = 0.3 + 0.16 * speed * math.sqrt(pace.values[1] / findSeconds())
 	end
 
 	local lit = math.clamp(glow + (if inZone then dt else -dt) * 4, 0, 1)

@@ -43,7 +43,10 @@ local function publish(player: Player, floor: Floor)
 	end
 end
 
-local function publishBulbs(player: Player, generator: Generator)
+local function publishGenerator(player: Player, generator: Generator)
+	for _, upgrade in Balance.floorTwo.upgrades do
+		player:SetAttribute(upgrade.key, generator:level(upgrade.key))
+	end
 	for _, bulb in Balance.floorTwo.bulbs do
 		player:SetAttribute("bulb_" .. bulb.key, generator:count(bulb.key))
 	end
@@ -106,7 +109,7 @@ local function join(player: Player)
 	floors[player] = floor
 	local generator = FloorTwo.new(Balance.floorTwo, math.random)
 	generators[player] = generator
-	publishBulbs(player, generator)
+	publishGenerator(player, generator)
 	publish(player, floor)
 	publishTrip(player, trip)
 end
@@ -200,10 +203,14 @@ buy.OnServerEvent:Connect(function(player, key, shownLevel)
 		return
 	end
 	local floor, root = floors[player], rootOf(player)
-	if floor and root then
+	local generator = generators[player]
+	if floor and generator and root then
 		local pos = root.Position
 		if floor:buyAt(key, shownLevel, pos.X, pos.Y, pos.Z) then
 			publish(player, floor)
+		elseif generator:buyAt(floor, key, shownLevel, pos.X, pos.Y, pos.Z) then
+			publish(player, floor)
+			publishGenerator(player, generator)
 		end
 	end
 end)
@@ -261,10 +268,15 @@ local function crank(player: Player, trip: Trip, dt: number)
 	if not FloorTwo.inZone(Balance.floorTwo, pos.X, pos.Y, pos.Z) then
 		return
 	end
-	for _, find in generator:crank(dt) do
+	local finds = generator:crank(dt)
+	if #finds > 0 then
 		floor.coinBoost, floor.luck = generator:coinBoost(), generator:luck()
-		publishBulbs(player, generator)
-		found:FireClient(player, find.bulb.key, find.new)
+		publishGenerator(player, generator)
+		local keys = {}
+		for _, find in finds do
+			table.insert(keys, find.bulb.key)
+		end
+		found:FireClient(player, keys)
 		if trip.highest < 2 then
 			trip:open(2)
 			publishTrip(player, trip)

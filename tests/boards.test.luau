@@ -33,3 +33,13 @@ for i, board in rules.boards do
 	end
 end
 assert(not floor:buyAt("invalid", 1, -7, 3, -5), "invalid key accepted")
+
+-- Floor two has one board of its own. Its keys share the player's attributes with floor one's.
+local two = rules.floorTwo.upgrades
+assert(#two == 3, "floor two's board should have three upgrades")
+for _, upgrade in two do
+	assert(#upgrade.values == #upgrade.costs + 1, `{upgrade.key} has a price without a value`)
+	for _, other in rules.upgrades do
+		assert(upgrade.key ~= other.key, `{upgrade.key} is used on both floors`)
+	end
+end

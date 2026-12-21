@@ -142,8 +142,34 @@ return table.freeze({
 	floorTwo = {
 		-- Where cranking counts: the marked line around the generator, at the player's middle.
 		zone = { x = 0, y = -37, z = -3, halfX = 10.5, halfZ = 8, corner = 5 },
+		-- Inside the walls, from the floor to the ceiling. The board sells anywhere in here.
+		room = { halfX = 18, back = -26, front = 20, bottom = -40, top = -26 },
 		firstFindSeconds = 3,
-		findSeconds = 4,
+		-- The board, paid with floor one's coins.
+		upgradeBoard = "Generator",
+		upgrades = {
+			{
+				-- Seconds between bulbs.
+				key = "crank",
+				name = "Faster crank",
+				values = { 4, 3, 2.2, 1.6 },
+				costs = { 3000, 16000, 70000 },
+			},
+			{
+				-- Multiplies luck, for bulbs only.
+				key = "rare",
+				name = "Rarer bulbs",
+				values = { 1, 1.5, 2.25, 3.5 },
+				costs = { 5000, 25000, 110000 },
+			},
+			{
+				-- How many come out at once.
+				key = "more",
+				name = "More bulbs",
+				values = { 1, 2, 3, 4 },
+				costs = { 9000, 45000, 180000 },
+			},
+		} :: { Upgrade },
 		-- From common to rarest. Weights are shares of the finds before luck; value and luck are
 		-- what each one adds, so 0.03 is 3%.
 		bulbs = {
