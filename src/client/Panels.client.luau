@@ -239,6 +239,8 @@ end
 
 local plate = floor:WaitForChild("RepairSign"):WaitForChild("Plate") :: BasePart
 local sign = surface(plate, Enum.NormalId.Front)
+local prompt =
+	floor:WaitForChild("Elevator"):WaitForChild("CallButton"):WaitForChild("Repair") :: ProximityPrompt
 local title = write(sign, 0.07, 0.2, Enum.Font.GothamBold)
 local repair = write(sign, 0.28, 0.42, Enum.Font.GothamBlack)
 repair.Text = `REPAIR {Format.number(Balance.repairCost)}`
@@ -255,6 +257,12 @@ bar.Parent = track
 local rang = false
 table.insert(refreshers, function()
 	local share = math.min(cash() / Balance.repairCost, 1)
+	local paid = player:GetAttribute("RepairStarted") ~= nil
+	prompt.Enabled = share == 1 and not paid and not player:GetAttribute("InScene")
+	sign.Visible = not paid
+	if paid then
+		return
+	end
 	bar.Size = UDim2.fromScale(share, 1)
 	sign.BackgroundColor3 = if share == 1 then LIT else CREAM
 	title.Text = if share == 1 then "YOU CAN AFFORD THE" else "ELEVATOR OUT OF ORDER"

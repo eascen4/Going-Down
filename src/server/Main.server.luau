@@ -41,6 +41,15 @@ openingStarted.OnServerEvent:Connect(function(player)
 end)
 
 local function join(player: Player)
+	local function seat(character: Model)
+		local root = character:WaitForChild("HumanoidRootPart") :: BasePart
+		local floor = floors[player]
+		if floor and (floor.riding or floor.floor == 2) then
+			root.Anchored = true
+			root.CFrame = CFrame.new(0, 3, 26.6)
+		end
+	end
+	player.CharacterAdded:Connect(seat)
 	-- Wait until the player's device has loaded, so the first coins are seen.
 	while player.Presence ~= Enum.PlayerPresence.Connected or not player.Character do
 		task.wait(0.1)
@@ -70,6 +79,47 @@ Players.PlayerRemoving:Connect(function(player)
 end)
 
 local buy = remote("BuyUpgrade")
+local call =
+	workspace:WaitForChild("FloorOne"):WaitForChild("Elevator"):WaitForChild("CallButton") :: BasePart
+local repair = Instance.new("ProximityPrompt")
+repair.Name = "Repair"
+repair.ActionText = "Repair elevator"
+repair.ObjectText = `{Balance.repairCost} coins`
+repair.HoldDuration = Balance.repair.hold
+repair.MaxActivationDistance = Balance.repairDistance
+repair.RequiresLineOfSight = false
+repair.Parent = call
+
+local function nearby(player: Player): BasePart?
+	local root = rootOf(player)
+	return if root
+			and (root.Position - call.Position).Magnitude <= repair.MaxActivationDistance
+		then root
+		else nil
+end
+
+repair.PromptButtonHoldBegan:Connect(function(player)
+	local floor = floors[player]
+	if floor and nearby(player) then
+		floor:beginHold(os.clock())
+	end
+end)
+repair.PromptButtonHoldEnded:Connect(function(player)
+	local floor = floors[player]
+	if floor then
+		floor:endHold(os.clock())
+	end
+end)
+repair.Triggered:Connect(function(player)
+	local floor, root = floors[player], nearby(player)
+	if floor and root and floor:finishHold(os.clock(), Balance.repair) then
+		root.Anchored = true
+		root.CFrame = CFrame.new(0, 3, 26.6)
+		player:SetAttribute("RepairStarted", workspace:GetServerTimeNow())
+		publish(player, floor)
+	end
+end)
+
 buy.OnServerEvent:Connect(function(player, key, shownLevel)
 	if typeof(key) ~= "string" or typeof(shownLevel) ~= "number" then
 		return

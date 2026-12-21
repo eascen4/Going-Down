@@ -50,6 +50,15 @@ An incremental game on Roblox with a story. You ride an old hotel's elevator dow
   - Keep the player's coin total visible on screen and easy to read on a phone. Show upgrade prices on the wall and the repair price at the elevator.
   - Pacing: first upgrade around 0:30, the repair affordable around 4:00. Prices and timings were left to the agent and checked by simulation.
   - Built by the agent where the user left it open: coin value shows as a taller stack, a golden coin is one big glowing coin worth 10 times; each purchase makes the machine shake at once; the reach shows as a circle on the floor; a brass-framed sign beside the elevator with the repair price and a bar, and the bell rings once when you can afford it.
+- **First repair cutscene** (21 December 2026):
+  - Hold the interaction button beside the elevator to pay for the repair. Releasing early cancels without spending coins.
+  - Allow about 11 seconds from payment to arrival the first time a floor is repaired. After Play feedback, try 3 seconds on the repair, 2 on the shake and reaction, then 6 in first person for the doors closing and the descent.
+  - On payment, cut straight to the player already kneeling inside the elevator and working on the repair. Skip the walk in. Match the user's reference from the service room, looking straight into the open elevator. Keep the full brass doorway, sunburst, threshold and the sign and call button on the left in frame.
+  - The player is down on one knee, the other foot planted in front, working on something in the panel that the camera can't see. When the elevator shakes, the player flinches slightly, gets to their feet quickly and looks around. Keep the surprise understated.
+  - When the repair takes, a heavy clunk and a short metallic rattle accompany the shake. The motor starts up, followed by a clear elevator ding.
+  - As the player turns their head toward the open doors, cut directly to first person looking out into the service room. The doors close, then the elevator descends to floor two.
+  - The repaired elevator descends smoothly, with a gentle vibration and a steady motor hum. Keep the lights steady and leave out the creaks so the player can feel the repair worked.
+  - For step 3, end at arrival with the doors closed. The reveal waits for floor two in step 4.
 - **Upgrade UI across all rooms:** at most three upgrades per board. Split larger groups across boards. Use the approved dark hotel directory style with cream lettering, fine brass lines, simple line icons and amber accents. Keep purchase feedback restrained. Give each upgrade a column with its name, level, icon, current and next effect, and a price button aligned with its neighbours.
 - **Floor two:** a dark room with a dead generator. Stand in a zone and your character cranks it automatically. Cranking gives light bulbs of different rarities. Each type found lights up on the wall, so the room gets brighter. Power makes the vending machine faster.
 - **Pace of the first five minutes:** see the table. The user approved the sequence; the times are guesses.
@@ -68,7 +77,7 @@ An incremental game on Roblox with a story. You ride an old hotel's elevator dow
 
 Ask the user before building any of these:
 
-- **Sound still to settle:** the elevator's motor and the phone upstairs. The opening uses the test's sounds; the user approved the scene without naming them.
+- **Sound still to settle:** the exact motor and phone sounds in the opening. The opening uses the test's sounds; the user approved the scene without naming them.
 - **Bulbs:** which ones exist and what each boosts. Repeats strengthen that bulb's boost, and the rarest sockets stay visibly dark.
 - All names, prices, sizes, timings, and wording, except floor one's, which the user left to the agent.
 
@@ -98,11 +107,11 @@ One step per session. Each ends with the user's yes.
 
 1. **Floor one's room.** The user approved the revised layout, lighting, machine, snacks and uniform in Roblox version 13. Use this version as the reference for later rooms.
 2. **Floor one's job.** Coins, pickup, sound, and clickable upgrades, until sweeping feels good. *With room-wide buying, the typical simulation averages 30 seconds to the first upgrade and 4:03 to afford repair. The user still needs to judge readability and feel in Play.*
-3. **Opening and elevator.** The lobby view, the jam, the repair, and the ride. *The opening is built and approved. The repair and the ride are not built yet.*
+3. **Opening and elevator.** The lobby view, the jam, the repair, and the ride. *The opening is built and approved. The repair and ride are built through the closed-door arrival and await the user's Play feedback.*
 4. **Floor two.** The crank, the bulbs, and the faster vending machine.
 5. **The ten-minute playtest** against the three questions.
 
-The room is ordinary parts in the place on Roblox (`Workspace.FloorOne`), which is not in git, including the repair sign. Floor one's rules are `src/shared/FloorOne.luau`, its numbers `src/shared/Balance.luau`, and `tests/pacing.test.luau` simulates a player walking the real floor. The old lobby builder is gone. `pressElevator` and the ride timer are kept in the rules, with their tests, for step 3, but nothing in the game calls them yet.
+The room is ordinary parts in the place on Roblox (`Workspace.FloorOne`), which is not in git, including the repair sign. Floor one's rules are `src/shared/FloorOne.luau`, its numbers `src/shared/Balance.luau`, and `tests/pacing.test.luau` simulates a player walking the real floor. The old lobby builder is gone. The server checks the hold, distance and payment. The agent chose a one-second hold on the call button. `Opening.client.luau` reuses the car for the repair and simulates descent in place. `RepairPose.luau` poses the player's avatar. Step 4 will need to hand back camera and movement control on floor two.
 
 ## Risks
 

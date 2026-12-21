@@ -4,6 +4,8 @@ Nothing here is needed for the first build in `BRIEF.md`. Don't build from it un
 
 ## Decided by the user
 
+- **Repairs after a rebirth:** shorten the elevator cutscene on floors the player has already repaired. Keep the full scene for a floor they repair for the first time. The shorter timing is still open.
+
 - **Layers:** going down is going back in time. Each layer is a different part of the hotel and an earlier decade. Boss rooms are bigger than normal floors, still enclosed, and feel very different.
 - **Layer one:** vending machine, generator, lost luggage, badge machine, then the Night Guard.
 - **The collecting pattern**, the game's most repeated floor: stand in a zone and collect random finds of different rarities. Few upgrades: more finds, rarer finds, more per find. You get the common ones first, and luck from deeper floors brings you back to finish the set.

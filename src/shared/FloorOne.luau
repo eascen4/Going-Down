@@ -124,7 +124,6 @@ function FloorOne.new(rules: Rules, random: typeof(math.random))
 		return Balance.inBoardRange(x, y, z) and levels[key] == shownLevel and state:buy(key)
 	end
 
-	-- Not connected to the game yet: paying for the repair is step 3.
 	function state:pressElevator(): boolean
 		if state.riding or state.floor ~= 1 or state.cash < rules.repairCost then
 			return false
@@ -134,6 +133,28 @@ function FloorOne.new(rules: Rules, random: typeof(math.random))
 		table.clear(onFloor)
 		count = 0
 		return true
+	end
+
+	-- A completed prompt can report release just before the trigger. Measure the
+	-- actual hold, never the time spent waiting after an early release.
+	local began: number? = nil
+	local released: number? = nil
+	function state:beginHold(now: number)
+		began, released = now, nil
+	end
+	function state:endHold(now: number)
+		released = released or now
+	end
+	function state:finishHold(
+		now: number,
+		timing: { read hold: number, read holdTolerance: number }
+	): boolean
+		local start, stop = began, released or now
+		began, released = nil, nil
+		return start ~= nil
+			and now - stop <= timing.holdTolerance
+			and stop - start >= timing.hold - timing.holdTolerance
+			and state:pressElevator()
 	end
 
 	return state

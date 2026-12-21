@@ -597,3 +597,106 @@ while player:GetAttribute("Loading") ~= false do
 	player:GetAttributeChangedSignal("Loading"):Wait()
 end
 play()
+
+-- Step 3 ends in the closed car. The next room will take over this view on arrival.
+local function repairRide(started: number)
+	local R = Balance.repair
+	local poseAvatar = require(script.Parent:WaitForChild("RepairPose"))
+	local motor = Sounds.motor()
+	player:SetAttribute("InScene", true)
+	hideScreens()
+	camera.CameraType = Enum.CameraType.Scriptable
+	local function elapsed()
+		return workspace:GetServerTimeNow() - started
+	end
+	local function at(seconds: number)
+		while elapsed() < seconds do
+			RunService.PreRender:Wait()
+		end
+	end
+
+	local actor: Model? = nil
+	local pose: ((number) -> ())? = nil
+	local animation = RunService.PreSimulation:Connect(function()
+		local character = player.Character
+		if character and character ~= actor and character:FindFirstChild("HumanoidRootPart") then
+			actor = character
+			pose = poseAvatar(character)
+		end
+		if pose and actor == character then
+			pose(elapsed())
+		end
+	end)
+
+	-- Only the cabin behind the open doors jolts. Leave the hallway and frame still.
+	local cabin, rest, shifted = {}, {}, {}
+	for _, part in floor:WaitForChild("Elevator"):GetChildren() do
+		if part:IsA("BasePart") and part.Position.Z > 21.7 then
+			table.insert(cabin, part)
+			table.insert(rest, part.CFrame)
+		end
+	end
+	local function jolt(offset: number)
+		for i, cf in rest do
+			shifted[i] = cf + Vector3.new(0, offset, 0)
+		end
+		workspace:BulkMoveTo(cabin, shifted, Enum.BulkMoveMode.FireCFrameChanged)
+	end
+	-- Keep the whole entrance in frame even on a narrow display.
+	local hall = CFrame.lookAt(Vector3.new(0.7, 5.25, 6.5), Vector3.new(0.7, 5.25, 20))
+	local view = RunService.PreRender:Connect(function()
+		local t = elapsed()
+		if t < R.firstPerson then
+			hideCharacter(0)
+			local size = camera.ViewportSize
+			local span = math.max(14, 22 * size.Y / math.max(1, size.X))
+			local distance = math.max(13.5, span / 2)
+			camera.FieldOfView = math.deg(2 * math.atan(span / (2 * distance)))
+			camera.CFrame = hall * CFrame.new(0, 0, distance - 13.5)
+		else
+			hideCharacter(1)
+			camera.FieldOfView = FOV
+			local speed =
+				math.clamp(math.min(t - R.descent, Balance.rideSeconds - t) / R.brakeSeconds, 0, 1)
+			camera.CFrame = EYE * CFrame.new(0, 0.024 * speed * math.noise(t * 12, 1), 0)
+			motor.Volume = 0.16 + 0.26 * speed
+		end
+		camera.Focus = camera.CFrame * CFrame.new(0, 0, -10)
+	end)
+
+	setPower(lower, 0.45)
+	at(R.shake)
+	Sounds.play("jam", 0.8, 0.7)
+	Sounds.play("rattle", 0.85, 0.6)
+	setPower(lower, 1)
+	volumeTo(motor, 0.16, R.joltSeconds)
+	over(R.joltSeconds, function(k)
+		jolt(-0.16 * math.sin(k * math.pi * 5) * (1 - k))
+	end)
+	at(R.ding)
+	Sounds.play("bell")
+	at(R.firstPerson)
+	animation:Disconnect()
+	if actor then
+		local root = actor:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root then
+			root.CFrame = CFrame.new(0, 3, 26.6)
+		end
+	end
+	Sounds.play("rattle", 0.7, 0.35)
+	slideDoors(lower, 1, math.max(0.01, R.descent - elapsed()))
+	at(Balance.rideSeconds)
+	view:Disconnect()
+	camera.CFrame = EYE
+	hideCharacter(1)
+	motor:Destroy()
+	player.CharacterAdded:Connect(function(character)
+		character:WaitForChild("Head")
+		hideCharacter(1)
+	end)
+end
+
+if not player:GetAttribute("RepairStarted") then
+	player:GetAttributeChangedSignal("RepairStarted"):Wait()
+end
+repairRide(player:GetAttribute("RepairStarted") :: number)

@@ -71,6 +71,7 @@ return table.freeze({
 	mouth = { x = 0, z = -15.5 },
 	floor = { left = -12.5, right = 12, back = -14, front = 17 },
 
+	repairDistance = 5,
 	-- How much farther than the reach the server accepts, to allow for lag.
 	pickupSlack = 8,
 
@@ -98,6 +99,19 @@ return table.freeze({
 		reportLimit = 30,
 	},
 
-	-- For step 3, the elevator ride.
-	rideSeconds = 6,
+	-- Seconds from successful payment, including the repair and the ride.
+	rideSeconds = 11,
+	repair = {
+		hold = 1,
+		holdTolerance = 0.12,
+		workPeriod = 0.72,
+		shake = 3,
+		joltSeconds = 0.48,
+		stand = 3.25,
+		upright = 4.32,
+		ding = 4.45,
+		firstPerson = 5,
+		descent = 7,
+		brakeSeconds = 0.75,
+	},
 })

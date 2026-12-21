@@ -215,6 +215,9 @@ player:GetAttributeChangedSignal("reach"):Connect(function()
 end)
 
 drop.OnClientEvent:Connect(function(list: { Info }, returned: boolean)
+	if player:GetAttribute("RepairStarted") then
+		return
+	end
 	local now = os.clock()
 	if not returned then
 		local strength = ((level("coins") - 1) / 4 + (level("speed") - 1) / 3) / 2
@@ -246,6 +249,15 @@ drop.OnClientEvent:Connect(function(list: { Info }, returned: boolean)
 			part.Parent = folder
 		end
 	end
+end)
+
+player:GetAttributeChangedSignal("RepairStarted"):Connect(function()
+	for _, coin in coins do
+		for _, part in coin.parts do
+			part:Destroy()
+		end
+	end
+	table.clear(coins)
 end)
 
 local function addTrail(coin: Coin)
