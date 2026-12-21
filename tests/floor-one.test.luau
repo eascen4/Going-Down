@@ -182,6 +182,62 @@ test("A full floor stops the drops until something is picked up", function()
 	assert(#floor:advance(shakeSeconds)[1] == 1, "drops did not start again")
 end)
 
+test("Coins pile up while the player is downstairs, and merge once the floor is full", function()
+	local floor = fundedFloor(rules.repairCost)
+	assert(floor:pressElevator(), "ride rejected")
+	floor:advance(rules.rideSeconds)
+	local dropped, onFloor = 0, {}
+	for _ = 1, rules.maxOnFloor + 25 do
+		for _, shake in floor:advance(shakeSeconds) do
+			dropped += 1
+			for _, coin in shake do
+				table.insert(onFloor, coin.id)
+			end
+		end
+	end
+	assert(dropped == rules.maxOnFloor + 25, "the machine stopped while the player was away")
+	assert(#onFloor == rules.maxOnFloor, "more coins than the floor holds")
+	local grown = floor:takeGrown()
+	assert(#grown > 0 and grown[1].drops > 1, "no heap grew")
+	assert(#floor:takeGrown() == 0, "reported the same heaps twice")
+	for _, id in onFloor do
+		assert(floor:collect(id), "a heap could not be picked up")
+	end
+	assert(floor.cash == rules.maxOnFloor + 25, `lost or invented coins: {floor.cash}`)
+end)
+
+test("Upgrades can be bought again after coming back up", function()
+	local floor = fundedFloor(rules.repairCost + 4)
+	floor:pressElevator()
+	assert(not floor:buy("coins"), "bought during the ride")
+	floor:advance(rules.rideSeconds)
+	assert(not floor:buyAt("coins", 1, 0, -37, 0), "bought from floor two")
+	assert(floor:buyAt("coins", 1, 0, 3, 0), "the board is dead after the repair")
+end)
+
+test("Bulbs raise what coins pay, exactly on average, and golden luck", function()
+	math.randomseed(5)
+	local floor = newFloor()
+	floor.coinBoost = 1.5
+	local total, drops = 0, 4000
+	for _ = 1, drops do
+		local coin = floor:advance(shakeSeconds)[1][1]
+		assert(coin.value == math.floor(coin.value), "a coin pays a fraction")
+		total += coin.value
+		floor:collect(coin.id)
+	end
+	assert(math.abs(total / drops - 1.5) < 0.05, `pays {total / drops} on average`)
+
+	local lucky = fundedFloor(5, function()
+		return 0.7
+	end)
+	lucky:buy("golden")
+	lucky:advance(0.1)
+	assert(not lucky:advance(shakeSeconds)[1][1].golden, "golden above the odds")
+	lucky.luck = 1.5
+	assert(lucky:advance(shakeSeconds)[1][1].golden, "luck does not reach golden coins")
+end)
+
 test("An unaffordable button press cannot start a ride", function()
 	local floor = fundedFloor(rules.repairCost - 1)
 	assert(not floor:pressElevator(), "ride accepted below price")

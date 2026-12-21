@@ -34,6 +34,14 @@ test("Once open, both ways work", function()
 	assert(trip.at == 1, "did not arrive on floor one")
 end)
 
+test("The first ride arrives on floor two before fast travel is open", function()
+	local trip = Travel.new(#Balance.floors)
+	trip:ride(2)
+	assert(trip.at == 2 and trip.highest == 1, "the ride opened fast travel by itself")
+	trip:open(2)
+	assert(trip:leave(1), "cannot go up after the first bulb")
+end)
+
 test("The floor you are on, and a second trip during the first, are refused", function()
 	local trip = openTrip()
 	assert(not trip:leave(1), "travelled to the same floor")
@@ -87,6 +95,9 @@ test("You land just outside floor one's elevator, facing the machine", function(
 	assert(spot.x == 0 and spot.z < 20 and spot.z >= room.front - 2, "not at the elevator")
 	assert(Balance.inBoardRange(spot.x, spot.y, spot.z), "outside the room")
 	assert(#Balance.floors == 2, "the first build has two floors")
+	local two, zone = Balance.floors[2].arrive, Balance.floorTwo.zone
+	assert(two.x == 0 and two.z == spot.z, "not at floor two's elevator")
+	assert(math.abs(two.y - zone.y) < 0.01, "floor two's landing is at the wrong height")
 end)
 
 test("The doors take about a second, with time for the ding", function()

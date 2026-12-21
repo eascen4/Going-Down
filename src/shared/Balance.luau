@@ -107,7 +107,6 @@ return table.freeze({
 	},
 
 	-- The floors in the Teleport menu, and where you land: just outside the elevator, facing the room.
-	-- Floor two is a stand-in deep below until its room is built.
 	floors = {
 		{
 			name = "Floor One",
@@ -117,7 +116,7 @@ return table.freeze({
 		{
 			name = "Floor Two",
 			picture = "",
-			arrive = { x = 0, y = -197, z = 15 },
+			arrive = { x = 0, y = -37, z = 15 },
 		},
 	},
 
@@ -135,6 +134,40 @@ return table.freeze({
 		-- walk into the room, or gives up waiting after some seconds.
 		landingZoom = 5.8,
 		landingSeconds = 8,
+	},
+
+	-- The generator room, straight below floor one. The odds and boosts are a first try.
+	floorTwo = {
+		-- Where cranking counts: the marked line around the generator, at the player's middle.
+		zone = { x = 0, y = -37, z = -3, halfX = 7.2, halfZ = 5, corner = 2.9 },
+		firstFindSeconds = 3,
+		findSeconds = 4,
+		-- From common to rarest. Weights are shares of the finds before luck; value and luck are
+		-- what each one adds, so 0.03 is 3%.
+		bulbs = {
+			{ key = "service", name = "Service bulb", weight = 55, value = 0.03, luck = 0.01 },
+			{ key = "frosted", name = "Frosted bulb", weight = 25, value = 0.05, luck = 0.02 },
+			{
+				key = "switchboard",
+				name = "Switchboard bulb",
+				weight = 12,
+				value = 0.1,
+				luck = 0.04,
+			},
+			{ key = "moth", name = "Moth bulb", weight = 5, value = 0.25, luck = 0.1 },
+			{ key = "guard", name = "Guard's bulb", weight = 2, value = 0.6, luck = 0.25 },
+			{ key = "window", name = "Window bulb", weight = 0.5, value = 2, luck = 0.75 },
+		},
+	},
+
+	-- Reaching floor two for the first time, in seconds after the ride: the bell, the doors sliding
+	-- open on the dark, a look at it, and the step back into the body.
+	arrival = {
+		bell = 0.3,
+		doors = 0.8,
+		doorsSeconds = 1.8,
+		stepBack = 3.6,
+		stepBackSeconds = 1.4,
 	},
 
 	-- Seconds from successful payment, including the repair and the ride.

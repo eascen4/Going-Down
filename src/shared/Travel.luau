@@ -25,6 +25,11 @@ function Travel.new(floors: number)
 		return true
 	end
 
+	-- The first ride, before fast travel is open.
+	function trip:ride(floor: number)
+		trip.at = floor
+	end
+
 	function trip:arrive()
 		trip.at = trip.target or trip.at
 		trip.target = nil

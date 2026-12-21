@@ -77,6 +77,7 @@ local function newCar(elevator: Instance): Car
 end
 local upper = newCar(lobby:WaitForChild("Elevator"))
 local lower = newCar(floor:WaitForChild("Elevator"))
+local bottom = newCar(workspace:WaitForChild("FloorTwo"):WaitForChild("Elevator"))
 
 -- Runs a change every frame for some seconds, from 0 to 1.
 local function over(seconds: number, change: (number) -> ())
@@ -331,9 +332,7 @@ RunService:BindToRenderStep("Opening", Enum.RenderPriority.Camera.Value + 1, fun
 end)
 
 -- Back to the normal view behind the character, and give back control.
-local function handOver(seconds: number)
-	RunService:UnbindFromRenderStep("Opening")
-	active = false
+local function stepBack(seconds: number)
 	hideCharacter(0)
 	UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 	local character = player.Character
@@ -353,8 +352,14 @@ local function handOver(seconds: number)
 	for _, screen in hidden do
 		screen.Enabled = true
 	end
+	table.clear(hidden)
 	camera.CameraType = Enum.CameraType.Custom
 	player:SetAttribute("InScene", false)
+end
+local function handOver(seconds: number)
+	RunService:UnbindFromRenderStep("Opening")
+	active = false
+	stepBack(seconds)
 	gui:Destroy()
 end
 
@@ -610,7 +615,7 @@ else
 	play()
 end
 
--- Step 3 ends in the closed car. The next room will take over this view on arrival.
+-- The repair, the ride down, and the first look at floor two.
 local function repairRide(started: number)
 	local R = Balance.repair
 	local poseAvatar = require(script.Parent:WaitForChild("RepairPose"))
@@ -699,13 +704,23 @@ local function repairRide(started: number)
 	slideDoors(lower, 1, math.max(0.01, R.descent - elapsed()))
 	at(Balance.rideSeconds)
 	view:Disconnect()
-	camera.CFrame = EYE
-	hideCharacter(1)
 	motor:Destroy()
-	player.CharacterAdded:Connect(function(character)
-		character:WaitForChild("Head")
-		hideCharacter(1)
-	end)
+
+	-- Floor two's car looks the same from inside, so the view moves down behind the shut doors.
+	local A = Balance.arrival
+	local ended = Balance.rideSeconds
+	camera.CFrame = EYE - LIFT
+	camera.Focus = camera.CFrame * CFrame.new(0, 0, -10)
+	hideCharacter(1)
+	at(ended + A.bell)
+	Sounds.play("bell")
+	at(ended + A.doors)
+	Sounds.play("rattle", 0.7, 0.35)
+	slideDoors(bottom, 0, A.doorsSeconds)
+	-- The repaired elevator stands open on both floors from now on.
+	setDoors(lower, 0)
+	at(ended + A.stepBack)
+	stepBack(A.stepBackSeconds)
 end
 
 if not player:GetAttribute("RepairStarted") then

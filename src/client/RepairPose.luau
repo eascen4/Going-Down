@@ -1,6 +1,7 @@
 -- Pose the local avatar after the animator evaluates its tracks, before physics.
 local Storage = game:GetService("ReplicatedStorage")
 local T = require(Storage:WaitForChild("Shared"):WaitForChild("Balance")).repair
+local rig = require(script.Parent:WaitForChild("Rig"))
 
 local function ease(t: number, a: number, b: number)
 	local k = math.clamp((t - a) / (b - a), 0, 1)
@@ -10,24 +11,7 @@ end
 return function(character: Model)
 	local root = character:WaitForChild("HumanoidRootPart") :: BasePart
 	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
-	local joints: { [string]: Motor6D | AnimationConstraint } = {}
-	for _, joint in character:GetDescendants() do
-		if joint:IsA("Motor6D") or joint:IsA("AnimationConstraint") then
-			joints[string.gsub(joint.Name, " ", "")] = joint
-		end
-	end
-	local function bend(name: string, x: number, y: number, z: number)
-		local joint = joints[name]
-		if joint then
-			local turn = CFrame.Angles(math.rad(x), math.rad(y), math.rad(z))
-			-- Classic rigs have rotated joint axes.
-			if joint:IsA("Motor6D") then
-				local basis = joint.C0.Rotation
-				turn = basis:Inverse() * turn * basis
-			end
-			joint.Transform = turn
-		end
-	end
+	local bend = rig(character)
 
 	local classic = humanoid.RigType == Enum.HumanoidRigType.R6
 	local height = root.Size.Y / 2 + (if classic then 2 else humanoid.HipHeight)

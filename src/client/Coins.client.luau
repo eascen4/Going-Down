@@ -18,7 +18,14 @@ local FLAT = CFrame.Angles(0, 0, math.pi / 2)
 local MOUTH = Vector3.new(Balance.mouth.x, 1.8, Balance.mouth.z - 0.3)
 local BOUNCE, POP, FLY = 0.2, 0.13, 0.27
 
-type Info = { id: number, x: number, z: number, value: number, golden: boolean }
+type Info = {
+	id: number,
+	x: number,
+	z: number,
+	value: number,
+	golden: boolean,
+	drops: number,
+}
 type Coin = {
 	value: number,
 	golden: boolean,
@@ -68,10 +75,12 @@ sparkle.SpreadAngle = Vector2.new(180, 180)
 sparkle.Rate = 9
 
 -- Coin value shows as a taller stack, one disc for each level. A golden coin is one big disc.
-local function build(value: number, golden: boolean): ({ BasePart }, { CFrame })
-	local discs = if golden then 1 else value
-	local width = if golden then 1.9 else 1.15
-	local thick = if golden then 0.32 else 0.22
+-- A heap that other coins joined grows taller and wider, up to a limit.
+local function build(stack: number, golden: boolean, drops: number): ({ BasePart }, { CFrame })
+	local heap = math.min(math.log(drops, 2), 5)
+	local discs = (if golden then 1 else stack) + math.floor(heap)
+	local width = (if golden then 1.9 else 1.15) * (1 + 0.16 * heap)
+	local thick = (if golden then 0.32 else 0.22) * (1 + 0.08 * heap)
 	local parts: { BasePart }, offsets: { CFrame } = {}, {}
 	for level = 1, discs do
 		local slip = if level == 1 then 0 else 0.08
@@ -222,8 +231,9 @@ local function below(): boolean
 end
 
 drop.OnClientEvent:Connect(function(list: { Info }, returned: boolean)
-	if player:GetAttribute("RepairStarted") then
-		return
+	local repairing = player:GetAttribute("RepairStarted") :: number?
+	if repairing and workspace:GetServerTimeNow() < repairing + Balance.rideSeconds - 1 then
+		return -- shaken out just before the repair
 	end
 	local now = os.clock()
 	if not returned then
@@ -238,7 +248,17 @@ drop.OnClientEvent:Connect(function(list: { Info }, returned: boolean)
 		end
 	end
 	for index, info in list do
-		local parts, offsets = build(info.value, info.golden)
+		-- A heap that grew, or a coin the server gave back, replaces what is there.
+		local there = coins[info.id]
+		if there and (there.phase == "wait" or there.phase == "out") then
+			there.value = info.value
+			continue
+		elseif there then
+			for _, part in there.parts do
+				part:Destroy()
+			end
+		end
+		local parts, offsets = build(level("value"), info.golden, info.drops)
 		local turn = CFrame.Angles(0, math.random() * math.pi * 2, 0)
 		local coin: Coin = {
 			value = info.value,

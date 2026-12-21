@@ -7,6 +7,7 @@ local Storage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Balance = require(Storage:WaitForChild("Shared"):WaitForChild("Balance"))
+local FloorTwo = require(Storage.Shared:WaitForChild("FloorTwo"))
 local Rules = require(Storage.Shared:WaitForChild("Travel"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
 local ask = Storage:WaitForChild("Travel") :: RemoteFunction
@@ -255,10 +256,11 @@ local function floorNow(): number
 	return tonumber(player:GetAttribute("Floor")) or 1
 end
 
--- Floor two's share of found bulbs comes with its room.
 local function percent(number: number): number
-	if number ~= 1 then
-		return 0
+	if number == 2 then
+		return FloorTwo.percent(Balance.floorTwo, function(key)
+			return tonumber(player:GetAttribute("bulb_" .. key)) or 0
+		end)
 	end
 	return Rules.percent(Balance.upgrades, function(key)
 		return tonumber(player:GetAttribute(key)) or 1

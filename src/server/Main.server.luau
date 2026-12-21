@@ -1,14 +1,16 @@
--- Runs floor one for each player. The server owns coins, cash and levels; clients only draw them.
+-- Runs the floors for each player. The server owns coins, cash, levels and bulbs; clients only
+-- draw them.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Storage = game:GetService("ReplicatedStorage")
 local Balance = require(Storage.Shared.Balance)
 local FloorOne = require(Storage.Shared.FloorOne)
+local FloorTwo = require(Storage.Shared.FloorTwo)
 local Opening = require(Storage.Shared.Opening)
 local Travel = require(Storage.Shared.Travel)
-local buildTestRoom = require(script.Parent.TestRoom)
 
 type Floor = typeof(FloorOne.new(Balance, math.random))
+type Generator = typeof(FloorTwo.new(Balance.floorTwo, math.random))
 type Trip = typeof(Travel.new(2))
 
 local function remote(name: string): RemoteEvent
@@ -19,14 +21,13 @@ local function remote(name: string): RemoteEvent
 end
 local drop = remote("Drop")
 local collect = remote("Collect")
+local found = remote("BulbFound")
 local openingStarted = remote("OpeningStarted")
 
 local floors: { [Player]: Floor } = {}
+local generators: { [Player]: Generator } = {}
 local trips: { [Player]: Trip } = {}
 local testCoins = Opening.testCoins(RunService:IsStudio(), workspace:GetAttribute("TestCoins"))
-if testCoins then
-	buildTestRoom(Balance.floors[2].arrive)
-end
 
 local function rootOf(player: Player): BasePart?
 	local character = player.Character
@@ -39,6 +40,12 @@ local function publish(player: Player, floor: Floor)
 	player:SetAttribute("Cash", floor.cash)
 	for _, upgrade in Balance.upgrades do
 		player:SetAttribute(upgrade.key, floor:level(upgrade.key))
+	end
+end
+
+local function publishBulbs(player: Player, generator: Generator)
+	for _, bulb in Balance.floorTwo.bulbs do
+		player:SetAttribute("bulb_" .. bulb.key, generator:count(bulb.key))
 	end
 end
 
@@ -65,7 +72,7 @@ local function join(player: Player)
 		local root = character:WaitForChild("HumanoidRootPart") :: BasePart
 		local floor = floors[player]
 		local trip = trips[player]
-		if floor and (floor.riding or floor.floor == 2) then
+		if floor and floor.riding then
 			root.Anchored = true
 			root.CFrame = CFrame.new(0, 3, 26.6)
 		elseif trip then
@@ -95,11 +102,11 @@ local function join(player: Player)
 	local floor = FloorOne.new(Balance, math.random)
 	floor.cash = testCoins or floor.cash
 	local trip = Travel.new(#Balance.floors)
-	if testCoins then
-		trip:open(2)
-	end
 	trips[player] = trip
 	floors[player] = floor
+	local generator = FloorTwo.new(Balance.floorTwo, math.random)
+	generators[player] = generator
+	publishBulbs(player, generator)
 	publish(player, floor)
 	publishTrip(player, trip)
 end
@@ -109,6 +116,7 @@ for _, player in Players:GetPlayers() do
 end
 Players.PlayerRemoving:Connect(function(player)
 	floors[player] = nil
+	generators[player] = nil
 	trips[player] = nil
 	reported[player] = nil
 end)
@@ -174,6 +182,10 @@ travel.OnServerInvoke = function(player: Player, number: unknown): boolean
 	root.Anchored = true
 	task.wait(Balance.travel.close)
 	trip:arrive()
+	if trip.at == 1 then
+		-- The whole pile, before the doors open on it.
+		drop:FireClient(player, floor:takeGrown(), true)
+	end
 	publishTrip(player, trip)
 	local now = rootOf(player)
 	if now then
@@ -223,13 +235,64 @@ collect.OnServerEvent:Connect(function(player, ids)
 	end
 end)
 
+-- The end of the first ride: into floor two's car, held still until the player's device has shown
+-- the doors opening and stepped back into the body.
+local function reachFloorTwo(player: Player, trip: Trip)
+	trip:ride(2)
+	publishTrip(player, trip)
+	local root = rootOf(player)
+	if not root then
+		return -- the next character starts outside the elevator
+	end
+	root.Anchored = true
+	root.CFrame = CFrame.new(0, Balance.floors[2].arrive.y, 26.6)
+	local arrival = Balance.arrival
+	task.delay(arrival.stepBack + arrival.stepBackSeconds, function()
+		root.Anchored = false
+	end)
+end
+
+local function crank(player: Player, trip: Trip, dt: number)
+	local floor, generator, root = floors[player], generators[player], rootOf(player)
+	if not root or root.Anchored then
+		return
+	end
+	local pos = root.Position
+	if not FloorTwo.inZone(Balance.floorTwo, pos.X, pos.Y, pos.Z) then
+		return
+	end
+	for _, find in generator:crank(dt) do
+		floor.coinBoost, floor.luck = generator:coinBoost(), generator:luck()
+		publishBulbs(player, generator)
+		found:FireClient(player, find.bulb.key, find.new)
+		if trip.highest < 2 then
+			trip:open(2)
+			publishTrip(player, trip)
+		end
+	end
+end
+
 RunService.Heartbeat:Connect(function(dt)
 	for player, floor in floors do
 		local trip = trips[player]
-		if trip and trip.at == 1 then
-			for _, coins in floor:advance(dt) do
-				drop:FireClient(player, coins, false)
+		if not trip then
+			continue
+		end
+		local riding = floor.riding
+		-- The machine keeps going while the player is on another floor.
+		for _, coins in floor:advance(dt) do
+			drop:FireClient(player, coins, false)
+		end
+		if riding and not floor.riding then
+			reachFloorTwo(player, trip)
+		end
+		if trip.at == 1 and not trip.target then
+			local grown = floor:takeGrown()
+			if #grown > 0 then
+				drop:FireClient(player, grown, true)
 			end
+		elseif trip.at == 2 and not trip.target then
+			crank(player, trip, dt)
 		end
 	end
 end)

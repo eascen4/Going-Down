@@ -69,7 +69,7 @@ An incremental game on Roblox with a story. You ride an old hotel's elevator dow
   - Choosing a floor slides elevator doors (deep red panels, brass trim, blue-green diamonds) shut across the screen from wherever you stand, with a short hum and a ding, then they open on the other floor. About one second. You stand just outside that floor's elevator, facing the room, so on floor one the whole pile of coins is in view.
   - `T` opens the menu on a keyboard (`Y` on a controller), and the button shows a small `T` while a keyboard is in use. You can walk while it is open. The floors sit under "Layer One", with no hint of a third. The floor you are on is dimmed and can't be chosen. Dying brings you back at the elevator of the floor you were on.
   - Built, waiting for the user's yes: the look, the doors and the trip. Rules in `src/shared/Travel.luau`, screen in `src/client/Travel.client.luau`, floors and timings in `Balance.floors` and `Balance.travel`. The camera lands close behind the player, because the car's chandelier would hide the coins, and eases back as they walk.
-  - Floor one's card still needs its picture (`picture` in `Balance.floors`). For floor two's room: set its landing spot, picture and percent, call `trip:open(2)` after the first crank, open floor one's elevator doors again after the ride, and delete `src/server/TestRoom.luau`, the gray stand-in that only appears with `TestCoins`.
+  - Connected to floor two: its landing spot, its percent (bulbs found), the button after the first bulb, and floor one's elevator doors opening again after the ride. Both cards still need their pictures (`picture` in `Balance.floors`); take them once floor two's look is approved.
 - **Upgrade UI across all rooms:** at most three upgrades per board. Split larger groups across boards. Use the approved dark hotel directory style with cream lettering, fine brass lines, simple line icons and amber accents. Keep purchase feedback restrained. Give each upgrade a column with its name, level, icon, current and next effect, and a price button aligned with its neighbours.
 - **Floor two:** a dark room with a dead generator. Stand in a zone and your character cranks it automatically. Cranking gives light bulbs of different rarities. Each type found lights up on the wall, so the room gets brighter. Each bulb makes floor one's coins worth more.
   - While the player is downstairs, floor one's coins pile up. They go back to a floor buried in coins and sweep it. Extra coins merge into bigger, more valuable heaps once the floor is full (settled 21 December 2026).
@@ -79,7 +79,7 @@ An incremental game on Roblox with a story. You ride an old hotel's elevator dow
   - Its upgrades are more finds, rarer finds and more per find, on one board, paid with coins from floor one. After a minute or so of cranking, the first trip back up should pay for at least one upgrade, ideally two (settled 21 December 2026).
   - Layout (approved): a bit bigger than floor one, 36 by 46 studs inside. The generator stands in the center of the room, and all six sockets are in a row on the back wall, across from the elevator. The player can crank from anywhere around the generator; a marked line on the floor shows the area. There is a handle on every side, all turning together, and the character turns the nearest one. The upgrade board is on the left wall (settled 21 December 2026).
   - On arrival it is nearly black. The elevator's warm light falls across the floor and catches the generator, so its doors stay open. The six sockets catch a faint glint. Left to the agent: each new bulb also reaches farther toward the elevator, until the full set lights the whole room (settled 21 December 2026).
-- **Fast travel between floors** (asked for 21 December 2026, being designed in its own thread): buttons on the right side of the screen, one of which opens a menu of floors to teleport to, like *Depth Incremental*'s Teleport menu.
+  - Built, waiting for the user's yes: the crank, the six bulbs, their light, and what they add. Left to the agent: a bulb about every 4 seconds, the first after 3. The player stands still inside the line to crank, and steps up to the nearest handle; the right hand holds it. Dying brings you back beside floor two's elevator. Rules in `src/shared/FloorTwo.luau`, numbers in `Balance.floorTwo`, screen in `src/client/Generator.client.luau`, room in `Workspace.FloorTwo`. The board is still blank, and the bulbs are still plain balls of light.
 - **Pace of the first five minutes:** see the table. The user approved the sequence; the times are guesses.
 
 | Time | What happens |
@@ -97,7 +97,7 @@ An incremental game on Roblox with a story. You ride an old hotel's elevator dow
 Ask the user before building any of these:
 
 - **Sound still to settle:** the exact motor and phone sounds in the opening. The opening uses the test's sounds; the user approved the scene without naming them.
-- **Bulbs:** the odds and how much coin value and luck each adds. The rarest sockets stay visibly dark.
+- **Bulbs:** the odds and how much coin value and luck each adds. First-try numbers are in `Balance.floorTwo` for the user to judge in Play. The rarest sockets stay visibly dark.
 - All names, prices, sizes, timings, and wording, except floor one's, which the user left to the agent.
 
 ## References
@@ -127,10 +127,10 @@ One step per session. Each ends with the user's yes.
 1. **Floor one's room.** The user approved the revised layout, lighting, machine, snacks and uniform in Roblox version 13. Use this version as the reference for later rooms.
 2. **Floor one's job.** Coins, pickup, sound, and clickable upgrades, until sweeping feels good. *With room-wide buying, the typical simulation averages 30 seconds to the first upgrade and 4:03 to afford repair. The user still needs to judge readability and feel in Play.*
 3. **Opening and elevator.** The lobby view, the jam, the repair, and the ride. *The opening is built and approved. The repair and ride are built through the closed-door arrival and await the user's Play feedback.*
-4. **Floor two.** The crank, the bulbs, and the coin value and luck they add.
+4. **Floor two.** The crank, the bulbs, and the coin value and luck they add. *The layout is approved. The crank and bulbs are built and await Play feedback; next are the upgrade board, then the look.*
 5. **The ten-minute playtest** against the three questions.
 
-The room is ordinary parts in the place on Roblox (`Workspace.FloorOne`), which is not in git, including the repair sign. Floor one's rules are `src/shared/FloorOne.luau`, its numbers `src/shared/Balance.luau`, and `tests/pacing.test.luau` simulates a player walking the real floor. The old lobby builder is gone. The server checks the hold, distance and payment. The agent chose a one-second hold on the call button. `Opening.client.luau` reuses the car for the repair and simulates descent in place. `RepairPose.luau` poses the player's avatar. Step 4 will need to hand back camera and movement control on floor two.
+The room is ordinary parts in the place on Roblox (`Workspace.FloorOne`), which is not in git, including the repair sign. Floor one's rules are `src/shared/FloorOne.luau`, its numbers `src/shared/Balance.luau`, and `tests/pacing.test.luau` simulates a player walking the real floor. The old lobby builder is gone. The server checks the hold, distance and payment. The agent chose a one-second hold on the call button. `Opening.client.luau` reuses the car for the repair and simulates descent in place. `RepairPose.luau` poses the player's avatar.
 
 ## Risks
 

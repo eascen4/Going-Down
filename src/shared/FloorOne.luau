@@ -18,12 +18,22 @@ type Rules = {
 	read rideSeconds: number,
 	read pickupSlack: number,
 }
-export type Coin = { id: number, x: number, z: number, value: number, golden: boolean }
+-- `drops` is how many coins are in it: more than one makes it a heap.
+export type Coin = {
+	id: number,
+	x: number,
+	z: number,
+	value: number,
+	golden: boolean,
+	drops: number,
+}
 
 local FloorOne = {}
 
 function FloorOne.new(rules: Rules, random: typeof(math.random))
-	local state = { cash = 0, floor = 1, riding = false, rideElapsed = 0 }
+	-- Once the elevator is repaired `floor` stays 2, wherever the player goes.
+	-- The boost and the luck come from floor two's bulbs.
+	local state = { cash = 0, floor = 1, riding = false, rideElapsed = 0, coinBoost = 1, luck = 1 }
 	local levels: { [string]: number } = {}
 	local upgrades: { [string]: Balance.Upgrade } = {}
 	for _, upgrade in rules.upgrades do
@@ -33,6 +43,7 @@ function FloorOne.new(rules: Rules, random: typeof(math.random))
 	local untilShake, lastId, count = rules.firstShakeSeconds, 0, 0
 	local goldenOwed = false
 	local onFloor: { [number]: Coin } = {}
+	local grown: { [number]: Coin } = {}
 
 	function state:value(key: string): number
 		return upgrades[key].values[levels[key]]
@@ -62,7 +73,32 @@ function FloorOne.new(rules: Rules, random: typeof(math.random))
 		end
 	end
 
-	-- Returns one list of coins per shake that happened in this time.
+	-- What a coin pays. A fraction is settled by chance, so small boosts count from the first bulb
+	-- on and coins still pay whole numbers.
+	local function worth(golden: boolean): number
+		local exact = state:value("value")
+			* (if golden then rules.goldenTimes else 1)
+			* state.coinBoost
+		local whole = math.floor(exact + 1e-9)
+		local rest = exact - whole
+		return if rest > 1e-9 and random() < rest then whole + 1 else whole
+	end
+
+	-- The floor is full: the coin joins one that is already lying there.
+	local function merge(value: number)
+		local skip = math.floor(random() * count)
+		for id, coin in onFloor do
+			if skip <= 0 then
+				coin.value += value
+				coin.drops += 1
+				grown[id] = coin
+				return
+			end
+			skip -= 1
+		end
+	end
+
+	-- Returns one list of new coins per shake that happened in this time.
 	function state:advance(seconds: number): { { Coin } }
 		local shakes = {}
 		if state.riding then
@@ -71,19 +107,29 @@ function FloorOne.new(rules: Rules, random: typeof(math.random))
 				state.floor = 2
 				state.riding = false
 			end
-		elseif state.floor == 1 then
+		else
 			untilShake -= seconds
 			while untilShake <= 0 do
 				untilShake += state:value("speed")
 				local coins = {}
-				for _ = 1, math.min(state:value("coins"), rules.maxOnFloor - count) do
+				for _ = 1, state:value("coins") do
+					local golden = goldenOwed or random() < state:value("golden") * state.luck
+					goldenOwed = false
+					if count >= rules.maxOnFloor then
+						merge(worth(golden))
+						continue
+					end
 					lastId += 1
 					count += 1
-					local golden = goldenOwed or random() < state:value("golden")
-					goldenOwed = false
 					local x, z = landing()
-					local value = state:value("value") * (if golden then rules.goldenTimes else 1)
-					local coin = { id = lastId, x = x, z = z, value = value, golden = golden }
+					local coin: Coin = {
+						id = lastId,
+						x = x,
+						z = z,
+						value = worth(golden),
+						golden = golden,
+						drops = 1,
+					}
 					onFloor[lastId] = coin
 					table.insert(coins, coin)
 				end
@@ -91,6 +137,16 @@ function FloorOne.new(rules: Rules, random: typeof(math.random))
 			end
 		end
 		return shakes
+	end
+
+	-- The heaps that grew since the last call, so the player's device can redraw them.
+	function state:takeGrown(): { Coin }
+		local list = {}
+		for _, coin in grown do
+			table.insert(list, coin)
+		end
+		table.clear(grown)
+		return list
 	end
 
 	function state:coin(id: number): Coin?
@@ -103,6 +159,7 @@ function FloorOne.new(rules: Rules, random: typeof(math.random))
 			return false
 		end
 		onFloor[id] = nil
+		grown[id] = nil
 		count -= 1
 		state.cash += coin.value
 		return true
@@ -119,7 +176,7 @@ function FloorOne.new(rules: Rules, random: typeof(math.random))
 
 	function state:buy(key: string): boolean
 		local cost = state:cost(key)
-		if state.riding or state.floor ~= 1 or not cost or state.cash < cost then
+		if state.riding or not cost or state.cash < cost then
 			return false
 		end
 		state.cash -= cost
@@ -141,6 +198,7 @@ function FloorOne.new(rules: Rules, random: typeof(math.random))
 		state.cash -= rules.repairCost
 		state.riding = true
 		table.clear(onFloor)
+		table.clear(grown)
 		count = 0
 		return true
 	end
