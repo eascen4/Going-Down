@@ -6,6 +6,7 @@ Nothing here is needed for the first build in `BRIEF.md`. Don't build from it un
 
 - **Repairs after a rebirth:** shorten the elevator cutscene on floors the player has already repaired. Keep the full scene for a floor they repair for the first time. The shorter timing is still open.
 
+- **Detailed assets for floor two:** the finished look of the six bulbs (the moth's shadow, the Guard's beam, the tiny lit room) at real bulb size, and its props and wear, get their own pass (user, 21 December 2026). Left to the agent: check the room's brightness on low graphics settings then, because it looks flat and too bright once about four bulbs are lit.
 - **Automatic sweeper:** a later upgrade that sweeps floor one's coins for you and sends them down a pipe to the generator room. It costs another currency; which one is still open.
 - **Variants of the generator room** come back later, so the game needs a good supply of bulb designs. Not all should be tied to a place.
 - **Layers:** going down is going back in time. Each layer is a different part of the hotel and an earlier decade. Boss rooms are bigger than normal floors, still enclosed, and feel very different.
