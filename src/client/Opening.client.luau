@@ -341,7 +341,11 @@ local function stepBack(seconds: number)
 	if root then
 		local target = root.Position + Vector3.new(0, 1.5, 0)
 		local angle = CFrame.fromOrientation(-PITCH, 0, 0)
-		local back = math.clamp((CAR_BACK - target.Z) / math.cos(PITCH), 1, 12)
+		-- A returning player stands outside the car, where a longer view would end up in its lamp.
+		-- Travel.client keeps this zoom until they walk into the room.
+		local travel = Balance.travel
+		local most = if target.Z < travel.car.front then travel.landingZoom else 12
+		local back = math.clamp((CAR_BACK - target.Z) / math.cos(PITCH), 1, most)
 		local from, to = camera.CFrame, CFrame.new(target - angle.LookVector * back) * angle
 		local wide = camera.FieldOfView
 		over(seconds, function(k)

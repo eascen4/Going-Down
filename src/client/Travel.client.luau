@@ -522,6 +522,8 @@ player:GetAttributeChangedSignal("InScene"):Connect(function()
 end)
 
 local PITCH = math.rad(26)
+-- How far back Roblox puts the camera until the player zooms.
+local USUAL_ZOOM = 12.5
 local nearest, farthest = player.CameraMinZoomDistance, player.CameraMaxZoomDistance
 -- Where the last trip ended, while the camera still eases back from it.
 local landed: { at: Vector3, time: number }? = nil
@@ -564,6 +566,20 @@ local function faceRoom(root: BasePart)
 	camera.CFrame = CFrame.new(target - angle.LookVector * math.min(zoom, T.landingZoom)) * angle
 	camera.Focus = CFrame.new(target)
 end
+
+-- A returning player starts in front of the elevator too, so the first view is the same.
+-- This script can start before the opening sets InScene, so wait for the scene to end.
+task.spawn(function()
+	while player:GetAttribute("InScene") ~= false do
+		player:GetAttributeChangedSignal("InScene"):Wait()
+	end
+	local root = rootNow()
+	local resumed = (player:GetAttribute("ResumeFloor") or 0) :: number
+	if resumed > 0 and root and root.Position.Z < T.car.front then
+		zoom = USUAL_ZOOM
+		faceRoom(root)
+	end
+end)
 
 local motor: AudioPlayer? = nil
 local function hum(volume: number, seconds: number)
