@@ -12,6 +12,30 @@ Starting points approved by the user. Take the named part only. These images bel
 | `8-single-bulb.jpg` ([Little Nightmares](https://store.steampowered.com/app/424840)) | Floor two: one bulb showing only part of the room | Giant furniture |
 | `9-guard-beam.jpg` ([INSIDE](https://store.steampowered.com/app/304430)) | Later, the Night Guard: a clear beam edge, a pillar's shadow as the safe place | Gray colors |
 
+## Layers two to five
+
+Found and shown to the user on 24 December 2026, who has not commented on single photos yet. The colors, decades and shapes they belong to are in `LATER.md`.
+
+| Layer | File | Take | Leave |
+|---|---|---|---|
+| 2 | `layers/2a.jpg` ([photo](<https://commons.wikimedia.org/wiki/File:Bar,_Rosebery_Avenue_Hall_of_residence,_1974_(3835964281).jpg>), No known restrictions, 1974) | Slatted ceiling, mustard chairs, brown floor | The bar |
+| 2 | `layers/2b.jpg` ([photo](<https://www.flickr.com/photos/57578461@N00/4733385644>), loudtiger, CC BY-NC-ND 2.0) | Rows of small lights in dark wood | The close-up blur |
+| 2 | `layers/2c.jpg` ([photo](<https://commons.wikimedia.org/wiki/File:Library_pneumatic_tube_system.jpg>), AlphaLemur, CC BY 4.0) | A wall of mail tubes curving to one desk | Green paint; ours are brass |
+| 2 | `layers/2d.jpg` ([photo](<https://www.flickr.com/photos/43675529@N00/51386624122>), wka, CC BY-NC-SA 2.0) | Rounded walls, one strong carpet color | Bright white walls |
+| 3 | `layers/3a.jpg` ([photo](<https://commons.wikimedia.org/wiki/File:PS1_Boiler_Room.jpg>), Allison Meier, CC BY-SA 2.0) | Round boiler, pipes up every wall, one lamp | The clutter underfoot |
+| 3 | `layers/3b.jpg` ([photo](<https://commons.wikimedia.org/wiki/File:The_Boiler_Room_-_geograph.org.uk_-_1228055.jpg>), Gwen and James Anderson, CC BY-SA 2.0) | Firelight as the main light | Black everywhere else |
+| 3 | `layers/3c.jpg` ([photo](<https://commons.wikimedia.org/wiki/File:Virginia_V_(ship,_1922)_engine_room_08_-_engine_gauges.jpg>), Joe Mabel, CC BY-SA 4.0) | Big round dials you read from far off | The lettering |
+| 3 | `layers/3d.jpg` ([photo](<https://commons.wikimedia.org/wiki/File:Lancashire_Boilers_at_British_Engineerium,_Hove.JPG>), The Voice of Hassocks, public domain) | One thick painted pipe, valve wheels | Red; ours are yellow |
+| 4 | `layers/4a.jpg` ([photo](<https://commons.wikimedia.org/wiki/File:Hotels,_SFA022005681.jpg>), Public domain) | A hotel stove island under a huge hood | The crowd; ours is empty |
+| 4 | `layers/4d.jpg` ([photo](<https://commons.wikimedia.org/wiki/File:Kitchen,_cooking_pot_Fortepan_878.jpg>), Fortepan / UVATERV, CC BY-SA 3.0) | Round white lamps, tiled floor, white stoves | Plain white walls |
+| 4 | `layers/4b.jpg` ([photo](<https://commons.wikimedia.org/wiki/File:0_Vaux-le-Vicomte_-_Cuisines_(5).JPG>), Jean-Pol Grandmont, CC BY 4.0) | Copper pans in perfect rows | Castle stone |
+| 4 | `layers/4e.jpg` ([photo](<https://commons.wikimedia.org/wiki/File:Forum_Cafeteria_interior.jpg>), McGhiever, CC BY 4.0) | Sage green dining room, for the food belt | Dark booths |
+| 4 | `layers/4c.jpg` ([photo](<https://commons.wikimedia.org/wiki/File:Cheeses_stored_at_Wookey_Hole_Caves.JPG>), Rodw, public domain) | The cheese cellar: one aisle, shelves each side | Rough cave roof |
+| 5 | `layers/5a.jpg` ([photo](<https://commons.wikimedia.org/wiki/File:Hall_of_Mirrors_in_Carew_Tower.jpg>), Laura Mckenzie Waters, CC BY-SA 4.0) | A real hotel ballroom, one great round light | Gold on every surface |
+| 5 | `layers/5b.jpg` ([photo](<https://commons.wikimedia.org/wiki/File:Paramount_Theater_(4583365798).jpg>), Sandra Cohen-Rose and Colin Rose, CC BY-SA 2.0) | Glowing fountain shape against black and red | The green |
+| 5 | `layers/5c.jpg` ([photo](<https://commons.wikimedia.org/wiki/File:Radio_City_Music_Hall_(30310).jpg>), Rhododendrites, CC BY-SA 4.0) | One very tall lamp in a dark red room | The mural |
+| 5 | `layers/5d.jpg` ([photo](<https://commons.wikimedia.org/wiki/File:Radio_City_Doors_(6222721936).jpg>), Tony Hisgett, CC BY 2.0) | Doors like our elevator, in their own time | Fine figures |
+
 ## Depth Incremental
 
 The clips are in `C:/Users/easce/Projects/Improvement&Research/references/going-down/`.
