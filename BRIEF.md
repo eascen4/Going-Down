@@ -141,4 +141,4 @@ The room is ordinary parts in the place on Roblox (`Workspace.FloorOne`), which 
 - **Two audiences:** story players and incremental players may want different things.
 - **Detail against clarity:** too many props can hide coins and slow phones.
 - **Copied structure:** many games follow *Depth*. Rooms, story, and feel must make the difference.
-- **Scope:** the full idea has about four layers. Nothing after floor two matters if these two floors aren't fun.
+- **Scope:** the full idea has six layers. Nothing after floor two matters if these two floors aren't fun.
