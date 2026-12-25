@@ -380,39 +380,9 @@ for _, upgrade in rules.upgrades do
 end
 
 -- The wrench, held in the right hand ----------------------------------------------------------------
-local STEEL, GRIP = rgb(176, 184, 186), rgb(150, 44, 38)
-local wrench: { BasePart }, wrenchAt: { CFrame } = {}, {}
-local function wrenchPart(size: Vector3, at: CFrame, color: Color3, round: boolean?)
-	local part = Instance.new("Part")
-	part.Size = size
-	part.Color = color
-	part.Material = Enum.Material.SmoothPlastic
-	part.Shape = if round then Enum.PartType.Cylinder else Enum.PartType.Block
-	part.Anchored = true
-	part.CanCollide = false
-	part.CanTouch = false
-	part.CanQuery = false
-	table.insert(wrench, part)
-	table.insert(wrenchAt, at)
-end
--- It points along -Z from the hand, with its flat side up so the jaws show from above.
-wrenchPart(Vector3.new(0.46, 0.4, 1.6), CFrame.new(0, 0, -0.1), GRIP)
-wrenchPart(Vector3.new(0.36, 0.32, 1.7), CFrame.new(0, 0, -1.6), STEEL)
-wrenchPart(Vector3.new(1.3, 0.44, 0.7), CFrame.new(0, 0, -2.7), STEEL)
-wrenchPart(Vector3.new(0.44, 0.44, 0.8), CFrame.new(0.43, 0, -3.4), STEEL)
-wrenchPart(Vector3.new(0.4, 0.44, 0.65), CFrame.new(-0.45, 0, -3.3), STEEL)
-wrenchPart(Vector3.new(0.5, 0.36, 0.36), CFrame.new(-0.3, 0, -2.2), rgb(212, 158, 76), true)
-
-local heldBy: Model? = nil
-local function hold(character: Model?)
-	if character == heldBy then
-		return
-	end
-	heldBy = character
-	for _, part in wrench do
-		part.Parent = if character then folder else nil
-	end
-end
+local RepairWrench = require(script.Parent:WaitForChild("RepairWrench"))
+local wrench = RepairWrench.build()
+local busy = 0
 
 local swingAge, twist, twistGoal = 9, 0, 0
 local actor: Model? = nil
@@ -438,7 +408,7 @@ RunService.PreSimulation:Connect(function(dt)
 	local up = ease(0, rules.windUp * 0.55, swingAge)
 	local down = ease(rules.windUp * 0.6, rules.windUp, swingAge) ^ 2
 	local rest = ease(rules.windUp + 0.12, rules.windUp + 0.34, swingAge)
-	local busy = up * (1 - rest)
+	busy = up * (1 - rest)
 	-- Between swings the wrench is carried low, in front.
 	local arm = 24 + 146 * up - 128 * down - 18 * rest
 	pose("RightShoulder", arm, 0, 0, 0.55 + 0.45 * busy)
@@ -557,15 +527,17 @@ end)
 
 RunService.PreRender:Connect(function(dt)
 	local root = if here() then rootNow() else nil
-	hold(if root then player.Character else nil)
 	local character = player.Character
 	local hand = character
 		and (character:FindFirstChild("RightHand") or character:FindFirstChild("Right Arm"))
 	if root and hand and hand:IsA("BasePart") then
 		local palm = hand.CFrame * CFrame.new(0, -hand.Size.Y * 0.2, 0)
-		for index, part in wrench do
-			part.CFrame = palm * wrenchAt[index]
+		wrench:PivotTo(palm * CFrame.Angles(0, RepairWrench.carryYaw(busy), 0))
+		if not wrench.Parent then
+			wrench.Parent = folder
 		end
+	elseif wrench.Parent then
+		wrench.Parent = nil
 	end
 
 	pulse = math.max(0, pulse - dt * 1.2)
