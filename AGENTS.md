@@ -34,12 +34,13 @@ Several threads can work at once. Each has its own worktree and its own Studio w
    - Any other window: its room may be out of date, so never save it. If no room window is open, open a fresh one with `-Room` and do the same there. Otherwise leave it to that thread and tell the user.
 ## Models
 
-Models that are important or used in many places go to a separate thread with Astra (user, 26 December 2026). Simple one-off props you build yourself.
+Models that are important or used in many places are made in Blender, by a separate thread with Astra, then sent to Studio (user, 26 December 2026). Don't build them from Studio parts. Simple one-off props you build yourself in Studio.
 
-1. Settle the look with the user first. Then write `assets/<name>/brief.md` with the approved picture beside it, and push both so the new thread has them.
+1. Settle the look with the user first. Then write `assets/<name>/brief.md` with the approved picture beside it, and push both so the new thread has them. `assets/punch-clock/brief.md` is an example.
 2. Start the thread with `t3_thread_launch`: the newest Astra model, its own worktree from `origin/floor-one-opus`, and `notifyOnCompletion` so its result comes back to you. Choose the reasoning level by difficulty: medium for a prop, high for anything that moves or that a character holds, higher only for something like a boss.
-3. The Astra thread builds in its own Studio window and hands back a script that builds the model, never a saved place. The thread with the room window puts it in.
-4. Check the result against the brief yourself and send corrections to that thread. Then point the user to its window for the final look.
+3. The Astra thread works only in Blender, without a window, from a script that builds everything. It hands back the script, the `.blend`, a `.glb` and pictures. It never opens Studio.
+4. Check the result against the brief yourself and send corrections to that thread. Then show the user the pictures and the `.blend`, and wait for their yes: an upload to Roblox is permanent.
+5. The thread with the room window uploads the `.glb`, following Studio's `rbx-import-asset` skill, and checks its size, turn and colors there. The user gives the final yes in Play.
 
 ## Rules for new code
 
