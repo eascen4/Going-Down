@@ -93,8 +93,8 @@ test("Percent complete counts upgrade levels, and says 100 only at the end", fun
 end)
 
 test("You land just outside floor one's elevator, facing the machine", function()
-	local spot, room = Balance.floors[1].arrive, Balance.floor
-	assert(spot.x == 0 and spot.z < 20 and spot.z >= room.front - 2, "not at the elevator")
+	local spot = Balance.floors[1].arrive
+	assert(spot.x == 0 and spot.z < 20 and spot.z >= 14, "not at the elevator")
 	assert(Balance.inBoardRange(spot.x, spot.y, spot.z), "outside the room")
 	assert(#Balance.floors == 3, "three floors are built")
 	local two, zone = Balance.floors[2].arrive, Balance.floorTwo.zone

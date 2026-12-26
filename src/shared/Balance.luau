@@ -45,17 +45,18 @@ local upgrades: { Upgrade } = {
 -- The other floors are straight above and below, so being beside something also means being at
 -- its height. From the floor to the ceiling, in studs.
 local function onFloorOne(y: number): boolean
-	return y >= 0 and y <= 14
+	return y >= 0 and y <= 16
 end
 
 local function inBoardRange(x: number, y: number, z: number): boolean
 	-- Interior walls, including the recessed restocking area. Coins land in a smaller area.
-	local right = if z >= -18 and z <= -8 then 18 else 15
-	return x >= -15 and x <= right and onFloorOne(y) and z >= -20 and z <= 20
+	local right = if z >= -28 and z <= -18 then 22 else 19
+	return x >= -19 and x <= right and onFloorOne(y) and z >= -30 and z <= 20
 end
 
 return table.freeze({
-	saves = { interval = 30, lease = 120, attempts = 4, retry = 2 },
+	-- `mostCoins` is the most heaps a floor ever held. Never lower it: older saves would be refused.
+	saves = { interval = 30, lease = 120, attempts = 4, retry = 2, mostCoins = 110 },
 	upgrades = upgrades,
 	boards = {
 		{ name = "Collection", items = { upgrades[1], upgrades[2], upgrades[3] } },
@@ -71,13 +72,13 @@ return table.freeze({
 	rattleSeconds = 0.35,
 	coinFlightSeconds = 0.55,
 	-- The machine stops dropping at this many, so an idle game can't fill up.
-	maxOnFloor = 110,
+	maxOnFloor = 90,
 
 	-- How far coins fly from the machine, for each level of more coins.
-	spread = { 15, 19, 24, 29, 34 },
-	-- The open floor, in studs. Coins never land outside it.
-	mouth = { x = 0, z = -15.5 },
-	floor = { left = -12.5, right = 12, back = -14, front = 17 },
+	spread = { 13, 16.5, 20.5, 25, 29 },
+	mouth = { x = 0, z = -25.5 },
+	-- Where coins may land, in studs: in front of the machine, not all over the room.
+	floor = { left = -12, right = 12, back = -24, front = 1.3 },
 
 	repairDistance = 5,
 	-- How much farther than the reach the server accepts, to allow for lag.
@@ -308,18 +309,18 @@ return table.freeze({
 
 	-- The sweeper on floor one. `load` and the speeds set its income: about a third of sweeping by hand.
 	sweeper = {
-		grate = { x = -9, z = 12 },
+		grate = { x = -11, z = 4 },
 		-- Where its feet may go.
-		room = { left = -13, right = 13, back = -14, front = 17.5 },
-		walkSpeed = 4.5,
-		pushSpeed = 3,
+		room = { left = -17, right = 17, back = -24, front = 17.5 },
+		walkSpeed = 5,
+		pushSpeed = 3.3,
 		-- How far in front of its feet the pile is, and how wide the broom gathers.
 		ahead = 2.8,
 		width = 2.6,
 		-- The size of the patch of coins it aims for.
 		patch = 5,
 		-- The most coins in one trip, and from one heap.
-		load = 40,
+		load = 46,
 		bite = 12,
 		pourSeconds = 1.6,
 		restSeconds = 1.5,

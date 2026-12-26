@@ -14,7 +14,7 @@ for i, board in rules.boards do
 		local key = upgrade.key
 		assert(key == expected[i][j], "wrong board or order")
 		local before = floor.cash
-		for _, spot in { { 0, -5 }, { -9, 19 }, { -14, -19 }, { 14, 19 }, { 14, -19 }, { 17, -13 } } do
+		for _, spot in { { 0, -5 }, { -9, 19 }, { -18, -29 }, { 18, 19 }, { 18, -29 }, { 21, -23 } } do
 			local visitor = FloorOne.new(rules, math.random)
 			visitor.cash = upgrade.costs[1]
 			assert(
@@ -25,8 +25,8 @@ for i, board in rules.boards do
 		end
 		assert(not floor:buyAt(key, 1, -9, 43, -5), "buying from lobby")
 		assert(not floor:buyAt(key, 1, 0, 3, 23), "buying inside elevator")
-		assert(not floor:buyAt(key, 1, 17, 3, 0), "buying through right wall")
-		assert(not floor:buyAt(key, 1, -16, 3, -5), "buying through wall")
+		assert(not floor:buyAt(key, 1, 21, 3, 0), "buying through right wall")
+		assert(not floor:buyAt(key, 1, -20, 3, -5), "buying through wall")
 		assert(floor:buyAt(key, 1, -7, 3, -5), "cannot buy from shared viewing spot")
 		assert(not floor:buyAt(key, 1, -7, 3, -5), "stale click charged twice")
 		assert(floor.cash == before - upgrade.costs[1], "wrong amount charged")

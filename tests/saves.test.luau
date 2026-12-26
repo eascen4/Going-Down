@@ -46,6 +46,16 @@ assert(
 	upstairs.floor.cash == 17 + data.pile and Saves.snapshot(upstairs).pile == 0,
 	"conserved pile value"
 )
+-- Saves from before the floor held fewer coins still load, and lose nothing.
+local full = Saves.snapshot(upstairs)
+full.pile, full.size, full.drops = 5003, 110, 140
+assert(Saves.valid(full), "a save from the smaller room is refused")
+local shrunk = Saves.new(full).floor
+local worth, coins, dropped = shrunk:pile()
+assert(coins == Balance.maxOnFloor, `{coins} coins on a floor for {Balance.maxOnFloor}`)
+assert(worth == 5003 and dropped == 140, "coins were made or lost")
+full.size = 111
+assert(not Saves.valid(full), "more coins than any floor held")
 local record = Session.claim(nil, "a", 0)
 assert(record and not record.data, "new player")
 assert(Session.claim(record, "b", 1) == nil, "live lock")

@@ -180,6 +180,31 @@ test("Coins always land on the open floor", function()
 	end
 end)
 
+-- The room grew by a quarter each way; the coins must not spread out with it.
+test("In the bigger room, coins land in a smaller area than before", function()
+	local real = require("../src/shared/Balance")
+	local area = real.floor
+	local size = (area.right - area.left) * (area.front - area.back)
+	-- About a fifth smaller: any less and wider reach is not worth buying (user, 26 December 2026).
+	local share = size / (24.5 * 31)
+	assert(share > 0.77 and share < 0.83, `the area is {share} of the old one`)
+	assert(real.maxOnFloor < 110, "as many coins as before")
+	assert(area.back > real.mouth.z and real.mouth.z - area.back > -3, "a gap at the machine")
+	for level = 1, #real.spread do
+		local floor = FloorOne.new(real, math.random)
+		local levels = { coins = level, speed = 1, reach = 1, value = 1, golden = 1 }
+		floor:restore(levels, 0, 60, 60)
+		for _, coin in floor:landed() do
+			assert(coin.x > area.left and coin.x < area.right, "beside the area")
+			assert(coin.z > area.back and coin.z < area.front, "past the area")
+		end
+	end
+	local grate, room = real.sweeper.grate, real.sweeper.room
+	assert(grate.x > room.left and grate.x < room.right, "the grate is in a wall")
+	assert(real.inBoardRange(grate.x, 3, grate.z), "the grate is outside the room")
+	assert(grate.x + 2.3 < area.left or grate.z - 2.3 > area.front, "coins land on the grate")
+end)
+
 test("A full floor stops the drops until something is picked up", function()
 	local floor = newFloor()
 	local last = 0

@@ -3,7 +3,7 @@ local RunService = game:GetService("RunService")
 
 local KICK = 0.45
 local model = workspace:WaitForChild("FloorOne"):WaitForChild("VendingMachine") :: Model
-local base = CFrame.new(0, 0, -18)
+local base = CFrame.new(0, 0, -28)
 local parts: { BasePart } = {}
 local offsets: { CFrame } = {}
 for _, part in model:GetDescendants() do

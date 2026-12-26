@@ -26,7 +26,8 @@ An incremental game on Roblox with a story. You ride an old hotel's elevator dow
 - **Floor one:** the vending machine shakes by itself and drops coins. You sweep them up by walking near them, like *Depth Incremental*'s worms. Upgrades cost coins.
 - **Floor one's room** (revised 21 December 2026):
   - A service room where the elevator drops off deliveries. Someone was halfway through restocking the machine.
-  - An average room, neither huge nor cramped: about 40 by 30 studs, ceiling 14. The machine is across from the elevator, so you see it when the doors open.
+  - An average room, neither huge nor cramped: about 50 by 38 studs, ceiling 16 (enlarged from 40 by 30 by 14, 26 December 2026; approved in Play). The machine is across from the elevator, so you see it when the doors open.
+  - Coins land in front of the machine, in an area about a fifth smaller than in the old room, and at most 90 lie there (110 before). At 40% smaller, wider reach wasn't worth buying (user, 26 December 2026).
   - Keep the middle clear. Keep the ceiling pipes, cut back the wall pipes and remove the dials and gears.
   - The user approved the clearer layout with the staff noticeboard in Roblox version 11. Keep the three pinned papers on the right wall beside the restocking alcove and the floor beneath it clear.
   - Across rooms, keep sightlines clear and use detail where it helps players read the room. Do not use the original floor one as a template.

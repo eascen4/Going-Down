@@ -160,7 +160,7 @@ test("It never leaves the room, and waits on an empty floor", function()
 	sweeper = Sweeper.new(rules, floor)
 	for _ = 1, 6000 do
 		sweeper:advance(0.1)
-		assert(math.abs(sweeper.x) <= 14 and sweeper.z >= -14.5 and sweeper.z <= 18, "in a wall")
+		assert(math.abs(sweeper.x) <= 18 and sweeper.z >= -24.5 and sweeper.z <= 18, "in a wall")
 	end
 end)
 
