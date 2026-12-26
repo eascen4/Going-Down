@@ -452,7 +452,7 @@ return table.freeze({
 		-- How long the punch clock takes to sink or come up.
 		moveSeconds = 0.5,
 
-		pillarRadius = 3.5,
+		pillarRadius = 2.5,
 		pillarHeight = 16,
 		riseSeconds = 0.9,
 		sinkSeconds = 0.7,
@@ -462,8 +462,8 @@ return table.freeze({
 		-- Half the width of his light, in degrees, and how far to each side he sweeps it.
 		beamHalf = 13,
 		sweepHalf = 56,
-		sweep = { warn = 2.8, sweeps = 1, seconds = 4.8, gap = 0, pillars = 4, breaks = false },
-		breaking = { warn = 2.6, sweeps = 3, seconds = 2.8, gap = 2, pillars = 5, breaks = true },
+		sweep = { warn = 2.8, sweeps = 1, seconds = 4.1, gap = 0, pillars = 4, breaks = false },
+		breaking = { warn = 2.6, sweeps = 3, seconds = 2.4, gap = 2, pillars = 5, breaks = true },
 		-- He takes the punch clock: gliding in, picking it up, gliding away with it.
 		turn = { glideIn = 1.7, pick = 1.1, glideOut = 1.9 },
 		-- The last step. Wide enough to light the whole arena, so only shadows are safe.
@@ -472,7 +472,7 @@ return table.freeze({
 			bouts = 3,
 			seconds = 7,
 			gap = 2.6,
-			pillars = 3,
+			pillars = 1,
 			beamHalf = 43,
 			-- Radians a second around the arena, for each bout.
 			speeds = { 0.4, 0.55, 0.7 },

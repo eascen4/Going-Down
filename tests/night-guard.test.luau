@@ -235,6 +235,37 @@ test("while he circles, the punch clock stays in the shadow and the rest is lit"
 	end
 end)
 
+test("while he circles there is one pillar, and the punch clock stays up behind it", function()
+	for seed = 1, 20 do
+		local fight = new(seed)
+		toLastStep(fight)
+		local wasUp = false
+		while fight.phase.kind == "circle" do
+			local phase, t = fight.phase, fight.elapsed
+			assert(#phase.pillars == 1, `{#phase.pillars} pillars`)
+			local at = NightGuard.machineAt(rules, phase, t)
+			local up = at ~= nil and at.up == 1
+			local lastEnds = phase.warn + #phase.ways * (phase.each + phase.gap) - phase.gap
+			assert(up or not wasUp or t >= lastEnds, "it sank between two laps")
+			wasUp = wasUp or up
+			fight:advance(TICK, nil)
+		end
+		assert(wasUp, "it never came up")
+	end
+end)
+
+test("the whole punch clock fits in a pillar's shadow", function()
+	local half = 1.2
+	for _, near in { rules.ring - 25, rules.ring + 25 } do
+		local guard, pillar: NightGuard.Pillar = { x = 0, z = -near }, { x = 0, z = 0 }
+		local at = NightGuard.behind(rules, guard, pillar, 0)
+		for _, side in { -half, half } do
+			local edge = { x = at.x + side, z = at.z }
+			assert(NightGuard.hiding(rules, { pillar }, guard, edge, 1), "it sticks out")
+		end
+	end
+end)
+
 test("a new fight starts from the beginning", function()
 	local fight = new()
 	toLastStep(fight)

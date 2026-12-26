@@ -332,7 +332,7 @@ local drone: AudioPlayer? = nil
 local HINTS = {
 	calm = "Fix the punch clock",
 	sweep = "Hide behind a pillar",
-	circle = "Stay in a pillar's shadow",
+	circle = "Stay in the pillar's shadow",
 	lost = "He found you",
 	won = "6:00 AM. His shift is over.",
 }

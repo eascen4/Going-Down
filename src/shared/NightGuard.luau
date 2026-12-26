@@ -137,7 +137,10 @@ function NightGuard.machineAt(rules: Rules, phase: Phase, t: number): Machine?
 	elseif phase.kind == "sweep" or phase.kind == "circle" then
 		local index, starts, ends = round(phase, t)
 		local rises = if index == 1 then rules.riseSeconds * 0.5 else starts - phase.gap + move
-		if t < rises and index > 1 then
+		if index > 1 and phase.machines[index] == phase.machines[index - 1] then
+			-- The same pillar again, so it stays up.
+			rises = -math.huge
+		elseif t < rises and index > 1 then
 			-- The last one is still sinking.
 			index, ends = index - 1, starts - phase.gap
 			rises = -math.huge
@@ -292,8 +295,11 @@ function NightGuard.new(rules: Rules, random: typeof(math.random))
 		for index = 1, kind.bouts do
 			phase.ways[index] = way()
 		end
-		standPillars(phase, kind.pillars, 14, 18)
-		place(phase, 1)
+		-- One pillar for the whole step, so there is never a wrong one to run to.
+		standPillars(phase, kind.pillars, 8, 16)
+		for index = 1, kind.bouts do
+			phase.machines[index] = 1
+		end
 		return phase
 	end
 
