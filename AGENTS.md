@@ -7,7 +7,8 @@ Solo Roblox incremental for players who like a mystery. Follow BRIEF.md's test a
 - One test: `luau tests/runtime.test.luau`. Everything: `pwsh -File scripts/verify.ps1`.
 - For bugs, reproduce with a failing test first. Never weaken, skip or delete tests to pass. Flag suspect expectations.
 - Run affected tests while working and the full check before finishing. Report results and gaps.
-- Check pacing with a small simulation outside Studio. Run one Studio Play pass per feature for errors. The user judges feel and appearance in Play.
+- Don't run simulations unless the user asks (user, 26 December 2026). The full check leaves out `tests/pacing.test.luau`, which is one; `-Simulate` adds it. Report it as not run.
+- Run one Studio Play pass per feature for errors. The user judges feel and appearance in Play.
 
 ## Working together
 

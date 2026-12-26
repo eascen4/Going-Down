@@ -1,5 +1,7 @@
 #requires -Version 7.0
 # Runs every check at once and reports all failures. Needs no Studio.
+# The pacing simulation runs only with -Simulate, when the user asks for it.
+param([switch]$Simulate)
 $ErrorActionPreference = 'Stop'
 Push-Location (Split-Path -Parent $PSScriptRoot)
 $temp = Join-Path ([IO.Path]::GetTempPath()) "GoingDown-$([guid]::NewGuid())"
@@ -13,7 +15,8 @@ try {
     }
     if ((Get-FileHash $types).Hash -ne $hash) { throw "Unexpected contents in $types" }
 
-    $tests = @(Get-ChildItem tests -Recurse -File -Filter '*.test.luau')
+    $tests = @(Get-ChildItem tests -Recurse -File -Filter '*.test.luau' |
+        Where-Object { $Simulate -or $_.Name -ne 'pacing.test.luau' })
     if (!$tests.Count) { throw 'No tests found' }
     [void](New-Item -ItemType Directory $temp)
 

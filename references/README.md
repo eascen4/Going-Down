@@ -36,6 +36,19 @@ Found and shown to the user on 24 December 2026, who has not commented on single
 | 5 | `layers/5c.jpg` ([photo](<https://commons.wikimedia.org/wiki/File:Radio_City_Music_Hall_(30310).jpg>), Rhododendrites, CC BY-SA 4.0) | One very tall lamp in a dark red room | The mural |
 | 5 | `layers/5d.jpg` ([photo](<https://commons.wikimedia.org/wiki/File:Radio_City_Doors_(6222721936).jpg>), Tony Hisgett, CC BY 2.0) | Doors like our elevator, in their own time | Fine figures |
 
+## Bosses
+
+The user's comments, 26 December 2026. The agent chose the videos from titles and thumbnails without watching them.
+
+| Reference | Take | Leave |
+|---|---|---|
+| [Yūrei, *The Mimic*](https://www.youtube.com/watch?v=eRNVr7tVbK8) and [final boss, *Depth Incremental*](https://www.youtube.com/watch?v=VTfC9LIJhXs) | How clear the attacks are | |
+| [The Guide, *Slap Battles*](https://www.youtube.com/watch?v=-A-DVNp9Y3Y) | How clear the attacks are | Too simple |
+| [Searchlights, *Pressure*](https://www.youtube.com/watch?v=xS57ScYRDGg) | | Boss a little too big, arena too massive |
+| [Moria, *Lord of the Rings*](https://www.youtube.com/watch?v=BpUc5q3-EvI) | The feeling of the cave | Built pillars; ours are stalactites and stalagmites |
+| [Dancer, *Dark Souls 3*](https://www.youtube.com/watch?v=ad9-KwqAEeA), and FromSoftware games in general | Intense, dramatic cutscenes | |
+| [Thin Man, *Little Nightmares 2*](https://www.youtube.com/watch?v=jdG7rrSu2BA) | How our bosses should look and feel | |
+
 ## Depth Incremental
 
 The clips are in `C:/Users/easce/Projects/Improvement&Research/references/going-down/`.
