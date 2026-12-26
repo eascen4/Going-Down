@@ -2,3 +2,6 @@
 *.rbxl
 *.rbxlx
 *.rbxl.lock
+
+# Models, textures and pictures stay out of git (user, 26 December 2026).
+/assets/
