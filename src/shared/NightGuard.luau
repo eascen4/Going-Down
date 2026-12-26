@@ -42,6 +42,20 @@ local function smooth(value: number): number
 	return k * k * (3 - 2 * k)
 end
 
+-- Where the scene in which he takes the punch clock is, and how far into that part.
+export type Part = "dark" | "reach" | "rip" | "loom" | "blind"
+local PARTS: { Part } = { "dark", "reach", "rip", "loom", "blind" }
+function NightGuard.turnAt(rules: Rules, t: number): (Part, number)
+	local seconds = rules.turn :: { [string]: number }
+	for _, part in PARTS do
+		if t < seconds[part] then
+			return part, share(t / seconds[part])
+		end
+		t -= seconds[part]
+	end
+	return "blind", 1
+end
+
 -- Which sweep or lap this is, from 1, when it starts and when it ends.
 local function round(phase: Phase, t: number): (number, number, number)
 	local index = math.clamp(math.floor((t - phase.warn) / (phase.each + phase.gap)), 0, 99)
@@ -60,7 +74,7 @@ local function angleAt(rules: Rules, phase: Phase, t: number): number
 	if phase.kind == "calm" then
 		return phase.from + (phase.to - phase.from) * smooth(t / (phase.seconds * 0.75))
 	elseif phase.kind == "turn" then
-		return if t < rules.turn.glideIn + rules.turn.pick then phase.from else phase.to
+		return if NightGuard.turnAt(rules, t) == "blind" then phase.to else phase.from
 	elseif phase.kind == "circle" then
 		local angle = phase.from
 		local index, starts = round(phase, t)
@@ -75,20 +89,14 @@ end
 
 function NightGuard.guardAt(rules: Rules, phase: Phase, t: number): Spot
 	local angle = angleAt(rules, phase, t)
-	local x, z = math.cos(angle) * rules.ring, math.sin(angle) * rules.ring
 	if phase.kind == "turn" then
-		-- In beside the punch clock, and out again another way.
-		local turn, near = rules.turn, 5
-		local away = math.sqrt((x - phase.spot.x) ^ 2 + (z - phase.spot.z) ^ 2)
-		local inX = phase.spot.x + (x - phase.spot.x) / away * near
-		local inZ = phase.spot.z + (z - phase.spot.z) / away * near
-		local close = if t < turn.glideIn + turn.pick
-			then smooth(t / turn.glideIn)
-			else 1 - smooth((t - turn.glideIn - turn.pick) / turn.glideOut)
-		x += (inX - x) * close
-		z += (inZ - z) * close
+		local part = NightGuard.turnAt(rules, t)
+		if part ~= "dark" and part ~= "blind" then
+			-- Right behind the punch clock, with the giant clock at his back.
+			return { x = phase.spot.x, z = phase.spot.z - 4.5 }
+		end
 	end
-	return { x = x, z = z }
+	return { x = math.cos(angle) * rules.ring, z = math.sin(angle) * rules.ring }
 end
 
 -- `warning` runs from 0 to 1 while the light is about to come on.
@@ -112,9 +120,19 @@ function NightGuard.beamAt(rules: Rules, phase: Phase, t: number): Beam
 	return { on = false, aim = aim, half = half, warning = warning }
 end
 
+-- Moves one ring, rests, then the next.
+local function ticking(rules: Rules, value: number): number
+	local rings = share(value) * rules.pillarRings
+	local whole = math.floor(rings)
+	return (whole + smooth((rings - whole) / 0.45)) / rules.pillarRings
+end
+
 -- From 0, in the floor, to 1.
 function NightGuard.pillarUp(rules: Rules, phase: Phase, pillar: Pillar, t: number): number
-	local up = smooth(t / rules.riseSeconds) * smooth((phase.seconds - t) / rules.sinkSeconds)
+	local up = math.min(
+		ticking(rules, (t - rules.markSeconds) / (rules.riseSeconds - rules.markSeconds)),
+		ticking(rules, (phase.seconds - t) / rules.sinkSeconds)
+	)
 	return if pillar.broken then up * (1 - smooth((t - pillar.broken) / 0.35)) else up
 end
 
@@ -133,7 +151,7 @@ function NightGuard.machineAt(rules: Rules, phase: Phase, t: number): Machine?
 	if phase.kind == "calm" then
 		up = share(t / move) * share((phase.seconds - t) / move)
 	elseif phase.kind == "turn" then
-		up = if t < rules.turn.glideIn + rules.turn.pick * 0.6 then share(t / move) else 0
+		up = if t < rules.turn.dark + rules.turn.reach then share(t / move) else 0
 	elseif phase.kind == "sweep" or phase.kind == "circle" then
 		local index, starts, ends = round(phase, t)
 		local rises = if index == 1 then rules.riseSeconds * 0.5 else starts - phase.gap + move
@@ -316,7 +334,8 @@ function NightGuard.new(rules: Rules, random: typeof(math.random))
 		if fight.stage == 3 and not taken then
 			taken = true
 			local turn = rules.turn
-			local taking = phaseOf("turn", turn.glideIn + turn.pick + turn.glideOut, from)
+			local seconds = turn.dark + turn.reach + turn.rip + turn.loom + turn.blind
+			local taking = phaseOf("turn", seconds, from)
 			taking.to = from + way() * between(1.4, 2.4)
 			taking.spot = openSpot()
 			return taking

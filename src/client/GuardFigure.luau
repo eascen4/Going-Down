@@ -11,6 +11,13 @@ export type Pose = {
 	aiming: number,
 	-- 1 while he bends down to the floor.
 	bending: number,
+	-- Where his left hand is, and from 0 to 1 how much it is there instead of hanging.
+	hand: Vector3,
+	reaching: number,
+	-- Where his right hand lifts the flashlight to in a scene, to shine it at what he looks at.
+	lamp: Vector3?,
+	-- How far his head lies to one side, in radians.
+	tilt: number,
 	-- What he looks at.
 	watching: Vector3,
 	-- 1 is fully there.
@@ -19,6 +26,21 @@ export type Pose = {
 }
 
 local GuardFigure = {}
+
+local UPPER, LOWER = 4.7, 5.4
+-- A joint at `from` whose limb hangs toward `to`.
+local function hang(from: Vector3, to: Vector3): CFrame
+	return CFrame.lookAt(from, to) * CFrame.Angles(math.pi / 2, 0, 0)
+end
+-- Where the elbow goes when the arm runs from the shoulder to this wrist, bending toward `out`.
+local function elbowFor(shoulder: Vector3, wrist: Vector3, out: Vector3): Vector3
+	local along = wrist - shoulder
+	local reach = math.clamp(along.Magnitude, 1, UPPER + LOWER - 0.05)
+	local straight = along.Unit
+	local before = (UPPER ^ 2 - LOWER ^ 2 + reach ^ 2) / (2 * reach)
+	local aside = (out - straight * out:Dot(straight)).Unit
+	return shoulder + straight * before + aside * math.sqrt(math.max(UPPER ^ 2 - before ^ 2, 0))
+end
 
 function GuardFigure.new(parent: Instance)
 	local model = Instance.new("Model")
@@ -99,7 +121,7 @@ function GuardFigure.new(parent: Instance)
 		local look = top:PointToObjectSpace(pose.watching)
 		local yaw = math.clamp(math.atan2(-look.X, -look.Z), -1.5, 1.5)
 		local pitch = math.clamp(math.atan2(look.Y, math.sqrt(look.X ^ 2 + look.Z ^ 2)), -0.7, 0.5)
-		turned = turned:Lerp(CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, 0.16), 0.07)
+		turned = turned:Lerp(CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, pose.tilt), 0.07)
 		local face = top * turned
 		head.CFrame = face
 		cap.CFrame = face * CFrame.new(0, 0.95, 0.05)
@@ -115,15 +137,37 @@ function GuardFigure.new(parent: Instance)
 			local shoulder = body
 				* CFrame.new(side * 2, 5.1, 0)
 				* CFrame.Angles(lift - leanX * 1.4, 0, side * 0.07 - leanZ * 1.4)
+			-- The left arm comes down from above; the right lifts the light from below.
+			local wrists = if side == -1 then pose.hand else pose.lamp
+			local held = if side == -1 then pose.reaching else pose.aiming
+			local bent = nil :: Vector3?
+			if wrists and held > 0 then
+				bent = elbowFor(
+					shoulder.Position,
+					wrists,
+					if side == -1
+						then body.UpVector - body.RightVector * 0.6
+						else body.RightVector * 0.6 - body.UpVector
+				)
+			end
+			if bent and wrists then
+				shoulder = shoulder:Lerp(hang(shoulder.Position, bent), held)
+			end
 			arm.upper.CFrame = shoulder * CFrame.new(0, -2.4, 0)
-			local elbow = shoulder * CFrame.new(0, -4.7, 0) * CFrame.Angles(fold, 0, 0)
+			local elbow = shoulder * CFrame.new(0, -UPPER, 0) * CFrame.Angles(fold, 0, 0)
+			if bent and wrists then
+				elbow = elbow:Lerp(hang(elbow.Position, wrists), held)
+			end
 			arm.lower.CFrame = elbow * CFrame.new(0, -2.4, 0)
-			local wrist = elbow * CFrame.new(0, -5.4, 0)
+			local wrist = elbow * CFrame.new(0, -LOWER, 0)
 			arm.hand.CFrame = wrist
 			if side == 1 then
 				local grip = wrist * CFrame.new(0, -0.5, 0) * CFrame.Angles(-math.pi / 2, 0, 0)
 				-- When he aims, the light points level instead of along the arm.
-				torch.CFrame = grip:Lerp(CFrame.new(grip.Position) * pose.at.Rotation, pose.aiming)
+				local level = if pose.lamp
+					then CFrame.lookAt(grip.Position, pose.watching)
+					else CFrame.new(grip.Position) * pose.at.Rotation
+				torch.CFrame = grip:Lerp(level, pose.aiming)
 				lens.CFrame = torch.CFrame * CFrame.new(0, 0, -1.2)
 			else
 				figure.leftHand = wrist * CFrame.new(0, -1, 0)

@@ -266,6 +266,57 @@ test("the whole punch clock fits in a pillar's shadow", function()
 	end
 end)
 
+test("he takes the punch clock from right behind it, then is gone to another place", function()
+	local turn = rules.turn
+	local grabs = turn.dark + turn.reach
+	local leaves = grabs + turn.rip + turn.loom
+	for seed = 1, 20 do
+		local fight = new(seed)
+		untilPhase(fight, "turn", worker)
+		local phase = fight.phase
+		assert(math.abs(phase.seconds - leaves - turn.blind) < 1e-9, "wrong length")
+		local function away(t: number): number
+			local guard = NightGuard.guardAt(rules, phase, t)
+			return math.sqrt((guard.x - phase.spot.x) ^ 2 + (guard.z - phase.spot.z) ^ 2)
+		end
+		assert(away(turn.dark - 0.01) > 20, "he should still be far away in the dark")
+		assert(away(turn.dark + 0.01) < 6 and away(leaves - 0.01) < 6, "not beside it")
+		assert(away(leaves + 0.01) > 20, "he should be gone")
+		assert(NightGuard.machineAt(rules, phase, grabs - 0.01), "gone before he takes it")
+		assert(not NightGuard.machineAt(rules, phase, grabs + 0.01), "still on the floor")
+		local before = NightGuard.guardAt(rules, phase, phase.seconds)
+		while fight.phase == phase do
+			assert(not NightGuard.beamAt(rules, phase, fight.elapsed).on, "lit during the scene")
+			fight:advance(TICK, { x = 0, z = 0 })
+		end
+		assert(fight.hearts == 3, "hurt during the scene")
+		local after = NightGuard.guardAt(rules, fight.phase, 0)
+		assert(math.abs(before.x - after.x) + math.abs(before.z - after.z) < 1e-6, "he jumped")
+	end
+end)
+
+test("pillars rise one ring at a time, and stand before the light comes", function()
+	local fight = new()
+	untilPhase(fight, "sweep")
+	local phase = fight.phase
+	local pillar, last, rests = phase.pillars[1], 0, 0
+	for step = 0, 200 do
+		local t = step / 200 * rules.riseSeconds
+		local up = NightGuard.pillarUp(rules, phase, pillar, t)
+		assert(up >= last - 1e-9 and up <= 1, "it sank while rising")
+		if t < rules.markSeconds then
+			assert(up == 0, "up before its marks")
+		elseif up == last and up > 0 and up < 1 then
+			rests += 1
+			assert(math.abs(up * rules.pillarRings % 1) < 1e-6, "it rested between two rings")
+		end
+		last = up
+	end
+	assert(rests > 20 and last == 1, "it never rested")
+	assert(rules.riseSeconds < math.min(rules.sweep.warn, rules.breaking.warn) - 1, "too late")
+	assert(NightGuard.pillarUp(rules, phase, pillar, phase.seconds) == 0, "still up at the end")
+end)
+
 test("a new fight starts from the beginning", function()
 	local fight = new()
 	toLastStep(fight)

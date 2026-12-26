@@ -1,5 +1,6 @@
 -- The Night Guard's fight in plain gray shapes, to find out whether it is fun. It runs only in Studio
--- with the attribute TestBoss on Workspace (and TestCoins, which skips the opening).
+-- with the attribute TestBoss on Workspace (and TestCoins, which skips the opening). With TestGrab too,
+-- the first try starts just before he takes the punch clock.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Storage = game:GetService("ReplicatedStorage")
@@ -40,6 +41,7 @@ disc("Outside", 200, -0.5, Color3.fromRGB(44, 52, 58))
 -- Cold light from high above, so the floor and the pillars can be read.
 for turn = 0, 3 do
 	local lamp = Instance.new("Attachment")
+	lamp.Name = "GuardLamp" -- the player's device puts these out in a scene
 	lamp.WorldPosition = CENTER
 		+ CFrame.Angles(0, turn * math.pi / 2 + 0.7, 0):VectorToWorldSpace(Vector3.new(26, 30, 0))
 	local light = Instance.new("PointLight")
@@ -85,6 +87,7 @@ type Entry = {
 	root: BasePart?,
 	-- Seconds since the fight ended.
 	over: number,
+	tried: boolean,
 }
 local entries: { [Player]: Entry } = {}
 
@@ -102,6 +105,10 @@ local function start(player: Player, entry: Entry, root: BasePart)
 	root.AssemblyLinearVelocity = Vector3.zero
 	root.CFrame = START
 	entry.fight:restart()
+	if workspace:GetAttribute("TestGrab") == true and not entry.tried then
+		entry.fight.stage, entry.fight.progress = 2, rules.marks[2] - 0.04
+	end
+	entry.tried = true
 	publish(player, entry.fight)
 	show(player, entry)
 end
@@ -116,7 +123,12 @@ RunService.Heartbeat:Connect(function(dt)
 			continue
 		end
 		local entry: Entry = entries[player]
-			or { fight = NightGuard.new(rules, math.random), root = nil :: BasePart?, over = 0 }
+			or {
+				fight = NightGuard.new(rules, math.random),
+				root = nil :: BasePart?,
+				over = 0,
+				tried = false,
+			}
 		entries[player] = entry
 		local at = root.Position - CENTER
 		if entry.root ~= root or at.Magnitude > 150 then

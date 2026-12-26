@@ -44,8 +44,9 @@ end
 -- The giant clock ------------------------------------------------------------------------------------
 -- Its hands show how far the repair is: 5:45 at the start, 6:00 when it is done.
 local FACE = CFrame.new(CENTER + Vector3.new(0, 62, -170))
-local function build(): (Part, Part)
-	local face = block("ClockFace", Vector3.new(2, 116, 116), rgb(150, 98, 40))
+local FACE_LIT = rgb(150, 98, 40)
+local function build(): (Part, Part, Part)
+	local face = block("ClockFace", Vector3.new(2, 116, 116), FACE_LIT)
 	face.Shape = Enum.PartType.Cylinder
 	face.Material = Enum.Material.Neon
 	face.CFrame = FACE * CFrame.Angles(0, math.pi / 2, 0)
@@ -58,9 +59,9 @@ local function build(): (Part, Part)
 	end
 	local hour = block("HourHand", Vector3.new(4, 30, 1), rgb(30, 22, 12))
 	local minute = block("MinuteHand", Vector3.new(2.6, 46, 1), rgb(30, 22, 12))
-	return hour, minute
+	return hour, minute, face
 end
-local hourHand, minuteHand = build()
+local hourHand, minuteHand, clockFace = build()
 local shownProgress = 0
 local function turnClock(progress: number)
 	local function set(hand: Part, degrees: number)
@@ -212,21 +213,44 @@ shaft.Width0 = 1
 shaft.Parent = folder
 
 -- The pillars ----------------------------------------------------------------------------------------
-local pillars: { Part } = {}
+-- Each is a stack of rings that comes up one ring at a time, inside a circle of marks like a dial's.
+local RING = rules.pillarHeight / rules.pillarRings
+local MARKS = 12
+type Stack = { rings: { Part }, marks: { Part }, dust: ParticleEmitter, foot: Attachment }
+local stacks: { Stack } = {}
 for index = 1, 5 do
-	local pillar = block(
-		"Pillar",
-		Vector3.new(rules.pillarHeight, rules.pillarRadius * 2, rules.pillarRadius * 2),
-		rgb(128, 134, 132)
-	)
-	pillar.Shape = Enum.PartType.Cylinder
-	pillar.Material = Enum.Material.Concrete
-	pillar.Transparency = 1
-	pillars[index] = pillar
+	local stack = { rings = {}, marks = {} } :: Stack
+	for step = 1, rules.pillarRings do
+		local wide = 2 * (if step % 2 == 0 then rules.pillarRadius else rules.pillarRadius - 0.25)
+		local ring = block("Pillar", Vector3.new(RING, wide, wide), rgb(128, 134, 132))
+		ring.Shape = Enum.PartType.Cylinder
+		ring.Material = Enum.Material.Concrete
+		stack.rings[step] = ring
+	end
+	for step = 1, MARKS do
+		local mark = block("Mark", Vector3.new(0.35, 0.12, 1.1), AMBER)
+		mark.Material = Enum.Material.Neon
+		mark.CastShadow = false
+		stack.marks[step] = mark
+	end
+	stack.foot = Instance.new("Attachment")
+	stack.foot.Parent = workspace.Terrain
+	local dust = Instance.new("ParticleEmitter")
+	dust.Color = ColorSequence.new(rgb(150, 150, 142))
+	dust.Size = NumberSequence.new(1.2, 3.4)
+	dust.Transparency = NumberSequence.new(0.55, 1)
+	dust.Lifetime = NumberRange.new(0.5, 0.9)
+	dust.Speed = NumberRange.new(6, 12)
+	dust.SpreadAngle = Vector2.new(80, 80)
+	dust.Drag = 4
+	dust.Rate = 0
+	dust.Parent = stack.foot
+	stack.dust = dust
+	stacks[index] = stack
 end
-local function shatter(at: NightGuard.Spot)
-	for _ = 1, 14 do
-		local size = 0.8 + math.random() * 1.8
+local function shatter(at: NightGuard.Spot, count: number, largest: number)
+	for _ = 1, count do
+		local size = largest * (0.3 + math.random() * 0.7)
 		local chunk = block("Chunk", Vector3.new(size, size * 0.8, size), rgb(128, 134, 132))
 		chunk.Material = Enum.Material.Concrete
 		chunk.CFrame = CFrame.new(ground(at, 1 + math.random() * 12))
@@ -260,6 +284,8 @@ machine.WorldPivot = CFrame.identity
 local glow = Instance.new("PointLight")
 glow.Color, glow.Range, glow.Brightness = AMBER, 16, 2
 glow.Parent = case
+-- How far the punch clock's top is above its foot.
+local TOP = 4.4
 local sparks = Instance.new("ParticleEmitter")
 sparks.Color = ColorSequence.new(rgb(255, 214, 130))
 sparks.LightEmission = 1
@@ -303,6 +329,7 @@ local function cover(color: Color3): Frame
 	return frame
 end
 local flash, black = cover(rgb(150, 16, 10)), cover(rgb(0, 0, 0))
+local blinding = cover(rgb(255, 246, 224))
 local function label(y: number, size: number, color: Color3): TextLabel
 	local text = Instance.new("TextLabel")
 	text.AnchorPoint = Vector2.new(0.5, 0)
@@ -372,8 +399,6 @@ began.OnClientEvent:Connect(function(newPhase: NightGuard.Phase, started: number
 		if newPhase.kind == "sweep" or newPhase.kind == "circle" then
 			Sounds.play("land", 0.55, 2)
 			Sounds.play("jam", 0.5, 0.4)
-		elseif newPhase.kind == "turn" then
-			Sounds.play("chill", 0.8, 1.6)
 		elseif newPhase.kind == "won" then
 			for strike = 0, 2 do
 				task.delay(strike * 1.4, Sounds.play, "bell", 0.5, 1.4)
@@ -385,7 +410,7 @@ began.OnClientEvent:Connect(function(newPhase: NightGuard.Phase, started: number
 	for index, pillar in newPhase.pillars do
 		if pillar.broken then
 			if old and old.pillars[index] and not old.pillars[index].broken then
-				shatter(pillar)
+				shatter(pillar, 14, 2.6)
 				Sounds.play("crack", 0.7, 1)
 			end
 		end
@@ -449,39 +474,238 @@ local before = ground({ x = 0, z = -rules.ring })
 local drift = Vector3.zero
 local aiming, wasOn = 0, false
 
+local jolt = 0 -- shakes the camera, and settles by itself
+local ringsUp = 0
 local function drawPillars(now: NightGuard.Phase, t: number)
-	for index, part in pillars do
+	local most = 0
+	for index, stack in stacks do
 		local pillar = now.pillars[index]
 		local up = if pillar then NightGuard.pillarUp(rules, now, pillar, t) else 0
-		part.Transparency = if up > 0 then 0 else 1
-		part.CanCollide = up > 0.35
-		if pillar and up > 0 then
-			local shake = if up < 1 then (math.random() - 0.5) * 0.25 else 0
-			part.CFrame = CFrame.new(
-				ground(pillar, (up - 0.5) * rules.pillarHeight) + Vector3.new(shake, 0, shake)
-			) * CFrame.Angles(0, 0, math.pi / 2)
-		else
-			part.CFrame = BELOW
+		if pillar and not pillar.broken then
+			most = math.max(most, math.ceil(up * rules.pillarRings - 0.01))
+			stack.foot.WorldPosition = ground(pillar, 0.3)
+		end
+		for step, drum in stack.rings do
+			local middle = up * rules.pillarHeight - (step - 0.5) * RING
+			drum.CanCollide = up > 0.35
+			drum.CFrame = if pillar and middle > -RING / 2
+				then CFrame.new(ground(pillar, middle)) * CFrame.Angles(0, 0, math.pi / 2)
+				else BELOW
+		end
+		-- The marks light up one after another, and go out as the pillar sinks.
+		local shown = pillar ~= nil and not pillar.broken and t < now.seconds - 0.15
+		for step, mark in stack.marks do
+			if shown and pillar and t > step / MARKS * rules.markSeconds * 0.9 then
+				mark.CFrame = CFrame.new(ground(pillar, 0.05))
+					* CFrame.Angles(0, -step * 2 * math.pi / MARKS, 0)
+					* CFrame.new(0, 0, -rules.pillarRadius - 1)
+			else
+				mark.CFrame = BELOW
+			end
 		end
 	end
+	if most > ringsUp then
+		-- Every ring lands with a tick, tock.
+		Sounds.play("press", if most % 2 == 1 then 1.5 else 1.2, 0.8)
+		Sounds.play("land", 0.6, 0.9)
+		jolt = math.max(jolt, 0.22)
+		for index in now.pillars do
+			stacks[index].dust:Emit(9)
+		end
+	end
+	ringsUp = most
 end
 
-local function drawMachine(now: NightGuard.Phase, t: number, guard: NightGuard.Spot)
+-- He takes the punch clock ---------------------------------------------------------------------------
+local camera = workspace.CurrentCamera :: Camera
+-- 1 while the lights work, 0 in the dark.
+local power, shownPower = 1, 1
+local held: Humanoid? = nil
+local hidden = false
+local walk, leap, jumpHeight, view = 16, 50, 7.2, 70
+-- What has already sounded in this scene.
+local cues: { [string]: boolean } = {}
+local function cue(name: string, due: boolean): boolean
+	if not due or cues[name] then
+		return false
+	end
+	cues[name] = true
+	return true
+end
+local lamps: { [PointLight]: number } = {}
+local AMBIENT = rgb(112, 122, 134)
+
+local function setPower(value: number)
+	if value == shownPower then
+		return
+	end
+	shownPower = value
+	for _, lamp in workspace.Terrain:GetChildren() do
+		local light = if lamp.Name == "GuardLamp"
+			then lamp:FindFirstChildOfClass("PointLight")
+			else nil
+		if light then
+			lamps[light] = lamps[light] or light.Brightness
+			light.Brightness = lamps[light] * value
+		end
+	end
+	clockFace.Color = rgb(4, 3, 2):Lerp(FACE_LIT, value)
+	local ambient = rgb(5, 6, 8):Lerp(AMBIENT, value)
+	Lighting.Ambient, Lighting.OutdoorAmbient = ambient, ambient
+end
+-- The scene takes the camera and holds the player still. Nothing can hurt them during it.
+local function hold(on: boolean, toward: Vector3?)
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if on and not held and humanoid then
+		held = humanoid
+		walk, leap, jumpHeight = humanoid.WalkSpeed, humanoid.JumpPower, humanoid.JumpHeight
+		humanoid.WalkSpeed, humanoid.JumpPower, humanoid.JumpHeight = 0, 0, 0
+		view = camera.FieldOfView
+		camera.CameraType = Enum.CameraType.Scriptable
+	elseif not on and held then
+		held.WalkSpeed, held.JumpPower, held.JumpHeight = walk, leap, jumpHeight
+		held = nil
+		camera.FieldOfView = view
+		camera.CameraType = Enum.CameraType.Custom
+		local root = humanoid and humanoid.RootPart
+		if root and toward then
+			-- Give the view back facing him, wherever he went.
+			local flat = (toward - root.Position) * Vector3.new(1, 0, 1)
+			camera.CFrame =
+				CFrame.lookAt(root.Position - flat.Unit * 16 + Vector3.new(0, 9, 0), root.Position)
+		end
+	end
+	timeText.Visible, heartText.Visible, hint.Visible = not on, not on, not on
+end
+
+-- From where the punch clock stood to where he holds it, out to his side.
+local HELD = Vector3.new(3.5, 3.4, 0.4)
+
+type Take = {
+	-- His left hand, and how much it is there.
+	hand: Vector3,
+	reaching: number,
+	bending: number,
+	aiming: number,
+	-- The punch clock once it is his, and the light in its dial's surroundings.
+	clock: CFrame?,
+	seen: number,
+}
+local function playTake(now: NightGuard.Phase, t: number): Take
+	local part, k = NightGuard.turnAt(rules, t)
+	local base = ground(now.spot)
+	local grip = base + Vector3.new(0, TOP + 0.7, 0)
+	local take: Take = { hand = grip, reaching = 0, bending = 0, aiming = 0, clock = nil, seen = 1 }
+	local from, look, wide = base, base, 50
+	blinding.BackgroundTransparency = 1
+
+	if part == "dark" then
+		-- The lights stutter and die. Then only the punch clock is left.
+		power = if k < 0.06 then 0.25 elseif k < 0.12 then 0.9 elseif k < 0.18 then 0.15 else 0
+		take.seen = 0
+		if cue(part, true) then
+			Sounds.play("out", 0.6, 1.3)
+		end
+		hold(k > 0.3)
+		from, look = base + Vector3.new(4.4, 3.6, 12 - 2 * k), base + Vector3.new(0, 3, 0)
+	elseif part == "reach" then
+		-- A long hand comes down out of the dark, stops, and closes over it.
+		power = 0
+		hold(true)
+		local down = 0.62 * smooth(0.12, 0.5, k) + 0.38 * smooth(0.72, 0.86, k)
+		local creep = Vector3.new(math.sin(t * 7) * 0.05, math.sin(t * 9) * 0.04, 0)
+		take.hand = grip + Vector3.new(1.2, 5.2, -0.8) * (1 - down) + creep
+		take.reaching = 1
+		take.bending = 0.32 * smooth(0, 0.8, k)
+		if cue(part, true) then
+			Sounds.play("breath", 0.55, 1)
+		elseif cue("clamp", k > 0.84) then
+			jolt = 0.12
+			Sounds.play("clink", 0.5, 1.4)
+		end
+		from, look =
+			base + Vector3.new(3.4 - k, 3.2, 10 - 2.6 * k), base + Vector3.new(0, 3.9 + 0.6 * k, 0)
+		wide = 46
+	elseif part == "rip" then
+		-- The giant clock flares up behind him as he tears it loose.
+		hold(true)
+		power = if k < 0.3 and math.floor(t * 22) % 2 == 0 then 0.15 else 1
+		local strain, loose = smooth(0, 0.42, k), smooth(0.46, 0.72, k)
+		local shiver = Vector3.new(math.random() - 0.5, math.random() * 0.4, math.random() - 0.5)
+			* (0.35 * strain * (1 - loose))
+		take.hand = grip + shiver + HELD * loose
+		take.reaching = 1
+		take.bending = 0.32 + 0.2 * strain - 0.52 * loose
+		take.clock = CFrame.new(take.hand - Vector3.new(0, TOP + 0.7, 0))
+			* CFrame.Angles(shiver.X * 0.3, 0, shiver.Z * 0.4 - 0.25 * loose * (1 - k))
+		if cue(part, true) then
+			Sounds.play("jam", 0.45, 1.3)
+			Sounds.play("gate", 0.5, 1)
+		elseif cue("loose", k > 0.46) then
+			jolt = 1.1
+			Sounds.play("crack", 0.6, 1.2)
+			Sounds.play("jam", 0.7, 1.2)
+			sparks:Emit(60)
+			shatter(now.spot, 16, 1.1)
+		end
+		from, look = base + Vector3.new(1.8, 2.4, 15), base + Vector3.new(0, 7.5 + k, -4.5)
+		wide = 72
+	else
+		-- He stands over you with it, head on one side, and lifts his flashlight.
+		hold(part == "loom", ground(NightGuard.guardAt(rules, now, t)))
+		power = 1
+		take.hand = grip + HELD
+		take.reaching = 1
+		take.aiming = if part == "loom" then smooth(0.42, 0.72, k) else 1 - k
+		if part == "blind" then
+			take.reaching = 0
+			take.seen = 0
+			blinding.BackgroundTransparency = smooth(0.15, 1, k)
+			if cue(part, true) then
+				Sounds.play("chill", 0.7, 1.8)
+			end
+		else
+			take.clock = CFrame.new(take.hand - Vector3.new(0, TOP + 0.7, 0))
+				* CFrame.Angles(0, 0, math.sin(t * 2.4) * 0.06)
+			blinding.BackgroundTransparency = 1 - smooth(0.88, 0.98, k)
+			if cue(part, true) then
+				Sounds.play("breath", 0.45, 1.3)
+			elseif cue("torch", k > 0.88) then
+				jolt = 0.3
+				Sounds.play("out", 0.7, 1.4)
+			end
+		end
+		from = base + Vector3.new(-0.6 + k, 4 + k, 14 - 3 * k)
+		look = base + Vector3.new(0.6 * (1 - k), 11 + 1.5 * k, -4.5)
+		wide = 54 - 12 * k
+	end
+	if held then
+		camera.CFrame = CFrame.lookAt(from, look)
+		camera.FieldOfView = wide
+	end
+	return take
+end
+
+local function drawMachine(now: NightGuard.Phase, t: number, guard: NightGuard.Spot, take: Take?)
 	local at = NightGuard.machineAt(rules, now, t)
-	local taking = now.kind == "turn" and t >= rules.turn.glideIn + rules.turn.pick * 0.6
+	local taken = take and take.clock
 	local ready = at ~= nil and at.up >= 1 and not now.done and now.kind ~= "turn"
 	column.Transparency = if ready then 0.55 else 1
 	ring.Visible = ready
-	glow.Enabled = at ~= nil
+	glow.Enabled = at ~= nil or taken ~= nil
+	glow.Range = if take then 7 else 16
 	if at then
-		local face = CFrame.lookAt(ground(at), ground(guard)) -- its back to him
+		-- Its back to him, or its face to the camera in the scene.
+		local face = if take
+			then CFrame.new(ground(at))
+			else CFrame.lookAt(ground(at), ground(guard))
 		machine:PivotTo(face * CFrame.new(0, (at.up - 1) * 5, 0))
 		column.CFrame = CFrame.new(ground(at, 34)) * CFrame.Angles(0, 0, math.pi / 2)
 		ring.CFrame = workspace.Terrain.CFrame:ToObjectSpace(
 			CFrame.new(ground(at, 0.1)) * CFrame.Angles(math.pi / 2, 0, 0)
 		)
-	elseif taking then
-		machine:PivotTo(figure.leftHand * CFrame.new(0, -2.6, 0))
+	elseif taken then
+		machine:PivotTo(taken)
 	else
 		machine:PivotTo(BELOW)
 	end
@@ -500,7 +724,34 @@ RunService.PreRender:Connect(function(dt)
 	local beam = NightGuard.beamAt(rules, now, t)
 
 	drawPillars(now, t)
-	drawMachine(now, t, guard)
+	local take: Take? = nil
+	if now.kind == "turn" then
+		take = playTake(now, t)
+	else
+		hold(false)
+		table.clear(cues)
+		power = 1
+		blinding.BackgroundTransparency = 1
+	end
+	setPower(power)
+	drawMachine(now, t, guard, take)
+	if jolt > 0.01 then
+		local shake = jolt * 0.35
+		camera.CFrame *= CFrame.new((math.random() - 0.5) * shake, (math.random() - 0.5) * shake, 0)
+	end
+	jolt *= math.exp(-dt * 7)
+	if character and (held or hidden) then
+		-- The player's own character stays out of the picture.
+		hidden = held ~= nil
+		for _, piece in character:GetDescendants() do
+			if piece:IsA("BasePart") then
+				piece.LocalTransparencyModifier = if hidden then 1 else 0
+			end
+		end
+	end
+	if held then
+		target = camera.CFrame.Position -- he looks at you, wherever you watch from
+	end
 
 	-- Him.
 	local place = ground(guard)
@@ -517,23 +768,27 @@ RunService.PreRender:Connect(function(dt)
 	local turn = (wish - yaw + math.pi) % (2 * math.pi) - math.pi
 	yaw += turn * math.min(1, dt * (if beam.on then 14 else 5))
 	aiming += ((if attacking then 1 else 0) - aiming) * math.min(1, dt * 5)
-	local body = CFrame.new(place) * CFrame.Angles(0, yaw, 0)
-	local bending = 0
-	if now.kind == "turn" then
-		local turnRules = rules.turn
-		local pick = (t - turnRules.glideIn) / turnRules.pick
-		bending = smooth(-0.3, 0.5, pick) * (1 - smooth(0.7, 1.3, pick))
+	if take and take.seen == 1 then
+		yaw, aiming = math.pi, take.aiming
 	end
+	local body = CFrame.new(place) * CFrame.Angles(0, yaw, 0)
 	figure.pose({
 		at = body,
 		drift = body:VectorToObjectSpace(drift),
 		aiming = aiming,
-		bending = bending,
+		bending = if take then take.bending else 0,
+		hand = if take then take.hand else target,
+		reaching = if take then take.reaching else 0,
+		lamp = if take and take.reaching > 0
+			then ground(now.spot) + Vector3.new(-3.2, 9.6, -0.6)
+			else nil,
+		tilt = if take and take.reaching > 0 then 0.42 else 0.16,
 		watching = target + Vector3.new(0, 1.5, 0),
 		presence = 1 - math.clamp(drift.Magnitude / 90, 0, 0.55),
 		clock = os.clock(),
 	})
 
+	rim.Brightness = 3 * shownPower
 	rimSpot.WorldPosition = (body * CFrame.new(3, 17, -9)).Position
 
 	-- His light.
@@ -542,7 +797,8 @@ RunService.PreRender:Connect(function(dt)
 	local color = LIGHT:Lerp(DANGER, hurt)
 	local clear = if beam.on then 0.52 elseif warning > 0 then 0.97 - 0.12 * warning else 1
 	drawLight(now, t, guard, beam, color, clear)
-	figure.lens.Color = if beam.on then LIGHT else rgb(90, 74, 48):Lerp(LIGHT, warning)
+	local lit = if take and blinding.BackgroundTransparency < 0.9 then 1 else warning
+	figure.lens.Color = if beam.on then LIGHT else rgb(90, 74, 48):Lerp(LIGHT, lit * shownPower)
 	spot.Angle = math.clamp(math.deg(beam.half) * 2, 10, 120)
 	spot.Brightness = if beam.on then 8 else 0
 	shaft.Enabled = beam.on or warning > 0
@@ -576,13 +832,13 @@ RunService.PreRender:Connect(function(dt)
 	end
 	black.BackgroundTransparency = 1 - dark
 	if drone then
-		drone.Volume = if attacking then 0.5 else 0.25
+		drone.Volume = (if attacking then 0.5 else 0.25) * shownPower
 	end
 
 	-- The wrench in the hand.
 	local hand = character
 		and (character:FindFirstChild("RightHand") or character:FindFirstChild("Right Arm"))
-	if hand and hand:IsA("BasePart") then
+	if hand and hand:IsA("BasePart") and not held then
 		local palm = hand.CFrame * CFrame.new(0, -hand.Size.Y * 0.2, 0)
 		wrench:PivotTo(palm * CFrame.Angles(0, RepairWrench.carryYaw(effort), 0))
 		wrench.Parent = folder

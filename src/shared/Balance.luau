@@ -455,7 +455,10 @@ return table.freeze({
 
 		pillarRadius = 2.5,
 		pillarHeight = 16,
-		riseSeconds = 0.9,
+		-- Marks light up around the spot, then the pillar rises one ring at a time, like a clock ticking.
+		markSeconds = 0.45,
+		riseSeconds = 1.25,
+		pillarRings = 5,
 		sinkSeconds = 0.7,
 		-- How far into the shadow the punch clock stands.
 		shadowGap = 1.8,
@@ -465,8 +468,9 @@ return table.freeze({
 		sweepHalf = 56,
 		sweep = { warn = 2.8, sweeps = 1, seconds = 4.1, gap = 0, pillars = 4, breaks = false },
 		breaking = { warn = 2.6, sweeps = 3, seconds = 2.4, gap = 2, pillars = 5, breaks = true },
-		-- He takes the punch clock: gliding in, picking it up, gliding away with it.
-		turn = { glideIn = 1.7, pick = 1.1, glideOut = 1.9 },
+		-- He takes the punch clock. All light dies; his hand comes down on it; the light comes back as
+		-- he tears it loose; he stands over the player with it; his flashlight blinds them, and he is gone.
+		turn = { dark = 1.7, reach = 2.3, rip = 1.3, loom = 2.2, blind = 1.1 },
 		-- The last step. Wide enough to light the whole arena, so only shadows are safe.
 		circle = {
 			warn = 2.8,
