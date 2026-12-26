@@ -47,6 +47,11 @@ Nothing here is needed for the first build in `BRIEF.md`. Don't build from it un
   - Being caught (settled 26 December 2026, over the clock slipping back, or both): the Night Guard's light costs one heart. With none left, the player starts again from the entrance cutscene. A small button in the corner skips the cutscene.
   - Night Guard's ending (settled 26 December 2026, over the clock crashing down around him): he drops the flashlight and rushes at the player, long arm reaching out. The clock strikes 6:00 and his hand stops just in front of their face. He looks at the hand as if he just woke up, lowers it, stamps his card at the punch clock, hangs up his cap and walks into the clock's glow until he is gone. The player's character stumbles back, braces, then slowly stands up. Then his office unlocks with the restocker inside.
   - Proposed, no answer yet: the steps start at 5:45 (one sweep), 5:50 (pillars break) and 5:55 (he takes the punch clock and circles).
+  - First gray test of the Night Guard fight (user, 26 December 2026, after playing it): the design is okay. Changes asked for:
+    - The last step, where he glides around, uses only one pillar. Three are too confusing.
+    - Pillars are a bit too thick.
+    - The sweeps should be a tad faster; the exact speed is left to the agent.
+    - It still lacks life. Named: animations for the small punch clock being repaired and for the pillars rising.
   - Boss upgrades never come from regular rooms (user, 26 December 2026). They come from rare market items, and maybe from the rescued people in the lobby. Balance the first fight around three hearts and one base repair speed.
   - References and what to take from each are in `references/README.md`.
 - **Layer one's theme: workers and the night shift** (settled 26 December 2026), to lead up to the Night Guard's giant clock. One matching staff clock on each floor, later each time: 2:00, 3:00, 4:00, 5:00 (over every clock stopped at 5:45, or a full makeover). Sprinkle in a few worker details such as punch cards, shift lists and lockers: not too obvious, never busy. Gears stay almost entirely in the boss room.
