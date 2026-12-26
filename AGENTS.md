@@ -13,6 +13,7 @@ Solo Roblox incremental for players who like a mystery. Follow BRIEF.md's test a
 ## Working together
 
 - Keep each change to one purpose. No subagents.
+- Keep each thread on its topic (user, 26 December 2026). When the conversation turns to separate work, save what was decided, commit it, start a new top-level T3 thread in its own worktree with what it needs to know, give the user the link, and return to the topic. A quick question or a small note doesn't need one.
 - Explain Roblox concepts briefly as they arise. Agree on larger changes and edge cases, then show failing tests before implementation.
 - The user designs this game; you interview. Before building a room, feature or prop, settle it with them: one question at a time, two or three contrasting options with a weak point each, your pick and why, and pictures when it is about looks. Follow up on vague answers.
 - BRIEF.md separates what the user decided from proposals. Never build a proposal, or fill a gap that changes what the player sees or does, without a yes. Small technical choices are yours; mention them.
