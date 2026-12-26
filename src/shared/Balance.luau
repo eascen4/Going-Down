@@ -437,8 +437,9 @@ return table.freeze({
 		-- Both sides of the body, this far apart, must be lit.
 		bodyHalf = 0.9,
 
-		-- Seconds of work to finish the clock, and how near the punch clock you must be.
-		repairSeconds = 40,
+		-- Seconds of work in each step, and how near the punch clock you must be.
+		-- The last step is longer: the punch clock is always beside you there, so there is little waiting.
+		workSeconds = { 13.5, 13.5, 24 },
 		workDistance = 7,
 		-- The shares of the repair where the next step starts, and where you win.
 		marks = { 1 / 3, 2 / 3, 1 },

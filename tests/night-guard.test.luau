@@ -131,7 +131,8 @@ test("work counts only beside the punch clock", function()
 	)
 	fight:advance(TICK, { x = at.x + rules.workDistance - 1, z = at.z })
 	assert(
-		fight.working and math.abs(fight.progress - TICK / rules.repairSeconds) < 1e-9,
+		fight.working
+			and math.abs(fight.progress - TICK * rules.marks[1] / rules.workSeconds[1]) < 1e-9,
 		"expected fight.working and math.abs(fight.progres"
 	)
 end)
@@ -315,6 +316,40 @@ test("pillars rise one ring at a time, and stand before the light comes", functi
 	assert(rests > 20 and last == 1, "it never rested")
 	assert(rules.riseSeconds < math.min(rules.sweep.warn, rules.breaking.warn) - 1, "too late")
 	assert(NightGuard.pillarUp(rules, phase, pillar, phase.seconds) == 0, "still up at the end")
+end)
+
+test("each step takes its own time to repair", function()
+	local fight = new()
+	local worked = { 0, 0, 0 }
+	for _ = 1, 20000 do
+		local stage = fight.stage
+		fight:advance(TICK, worker(fight))
+		if fight.working then
+			worked[stage] += TICK
+		end
+		if fight.phase.kind == "won" then
+			break
+		end
+	end
+	for stage, seconds in worked do
+		assert(math.abs(seconds - rules.workSeconds[stage]) < 0.2, `step {stage}: {seconds}`)
+	end
+end)
+
+test("the last step lasts into his third and fastest lap, even without a mistake", function()
+	for seed = 1, 20 do
+		local fight = new(seed)
+		toLastStep(fight)
+		local circle = rules.circle
+		local third = circle.warn + 2 * (circle.seconds + circle.gap)
+		local ended = 0
+		while fight.phase.kind == "circle" do
+			ended = fight.elapsed
+			fight:advance(TICK, worker(fight))
+		end
+		assert(fight.phase.kind == "won", "it should still be possible in one go")
+		assert(ended > third + 2 and ended < third + circle.seconds, `won after {ended}`)
+	end
 end)
 
 test("a new fight starts from the beginning", function()

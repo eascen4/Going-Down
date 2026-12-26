@@ -437,7 +437,9 @@ function NightGuard.new(rules: Rules, random: typeof(math.random))
 		end
 		fight.working = true
 		local mark = rules.marks[fight.stage]
-		fight.progress = math.min(fight.progress + seconds / rules.repairSeconds, mark)
+		local part = mark - (rules.marks[fight.stage - 1] or 0)
+		fight.progress =
+			math.min(fight.progress + seconds * part / rules.workSeconds[fight.stage], mark)
 		if fight.progress >= mark then
 			news.changed = true
 			if fight.stage == #rules.marks then
