@@ -156,6 +156,15 @@ test("The first golden coin is sure, and later ones follow the odds", function()
 	assert(floor:advance(shakeSeconds)[1][1].golden, "not golden below the odds")
 end)
 
+test("Another purchase before the next shake keeps the sure golden coin", function()
+	local floor = fundedFloor(7, function()
+		return 0.9
+	end)
+	assert(floor:buy("golden") and floor:buy("value"), "purchase failed")
+	assert(floor:advance(0.1)[1][1].golden, "the second purchase took the golden coin away")
+	assert(not floor:advance(shakeSeconds)[1][1].golden, "more than one sure golden coin")
+end)
+
 test("Coins always land on the open floor", function()
 	for _, upgraded in { false, true } do
 		local floor = fundedFloor(4)

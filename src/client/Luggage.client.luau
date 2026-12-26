@@ -79,7 +79,7 @@ local function newBar(model: Model, wide: number): Bar
 end
 local function drain(bar: Bar, left: number, dt: number)
 	bar.quiet += dt
-	bar.board.Enabled = not player:GetAttribute("InScene")
+	bar.board.Enabled = here() -- they draw over walls, so also not from other floors
 	bar.fill.Size = UDim2.fromScale(left, 1)
 	if bar.quiet > 0.15 then
 		bar.share += (left - bar.share) * math.min(1, dt * 12)

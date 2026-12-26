@@ -21,6 +21,9 @@ function Travel.new(floors: number)
 		if trip.target or floor == trip.at or floor < 1 or floor > trip.highest then
 			return false
 		end
+		if trip.at > trip.highest then
+			return false -- just off the first ride: fast travel opens with the first bulb
+		end
 		trip.target = floor
 		return true
 	end

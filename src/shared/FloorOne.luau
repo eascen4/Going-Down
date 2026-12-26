@@ -261,7 +261,7 @@ function FloorOne.new(rules: Rules, random: typeof(math.random))
 		levels[key] += 1
 		-- The machine answers at once, and golden coins start with a sure one.
 		untilShake = 0
-		goldenOwed = key == "golden"
+		goldenOwed = goldenOwed or key == "golden"
 		return true
 	end
 

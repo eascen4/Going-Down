@@ -83,7 +83,8 @@ local function counter(attribute: string, draw: (Frame) -> ()): Frame
 		if attribute == "Cash" then
 			-- What the sweeper earned meanwhile is counted in later, by Away.
 			local later = player:GetAttribute("AwayLeft") or player:GetAttribute("Away")
-			target -= tonumber(later) or 0
+			-- Spending it before then must not show a total below zero.
+			target = math.max(target - (tonumber(later) or 0), 0)
 		end
 		if target > shown then
 			shown = math.min(target, shown + math.max((target - shown) * dt * 14, dt * 20))

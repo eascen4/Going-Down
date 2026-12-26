@@ -106,7 +106,9 @@ function Sounds.play(name: string, pitch: number?, loudness: number?)
 				voice.Volume = volume * (1 - step / 8)
 				task.wait(0.03)
 			end
-			voice:Stop()
+			if voice:GetAttribute("Started") == started then
+				voice:Stop()
+			end
 		end)
 	end
 end

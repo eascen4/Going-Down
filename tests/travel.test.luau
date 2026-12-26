@@ -38,6 +38,8 @@ test("The first ride arrives on floor two before fast travel is open", function(
 	local trip = Travel.new(#Balance.floors)
 	trip:ride(2)
 	assert(trip.at == 2 and trip.highest == 1, "the ride opened fast travel by itself")
+	-- Going up now would strand the player: their progress couldn't be saved.
+	assert(not trip:leave(1) and not trip.target, "went up before the first bulb")
 	trip:open(2)
 	assert(trip:leave(1), "cannot go up after the first bulb")
 end)

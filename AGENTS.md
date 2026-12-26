@@ -35,3 +35,11 @@ Several threads can work at once. Each has its own worktree and its own Studio w
 
 - Keep costs and timings in one table. Keep economy logic testable without Studio.
 - The server validates pickups and spending.
+- Any save can fail, a player can leave, or a server can stop at any moment. Make sure nobody loses anything or gets it twice when that happens.
+- Before using an engine feature, read Roblox's [list of recent changes](https://create.roblox.com/docs/best-practices.json) (Studio's connection has it too) and the page it names. If it isn't listed, look it up in the official docs.
+
+## Reviews and releases
+
+- Before each playtest, and for changes to saves or anything players pay for, suggest one fresh review by the tool that didn't write the code. One is enough. The request is in `C:/Users/easce/Projects/Improvement&Research/notes/reviewing-ai-code.md`. Check each finding against the code and LATER.md before fixing it: some reported faults are the user's choices, such as how dark floor three is.
+- Reviews miss what you only see or hear, such as a sound from another floor or something left on screen in a scene. Name those in what the user should try.
+- Once the game is public: when an update changes what is saved, restart the old servers as you release it. They keep running the old code and save without the new fields.

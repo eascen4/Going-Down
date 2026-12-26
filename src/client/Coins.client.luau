@@ -170,7 +170,16 @@ drop.OnClientEvent:Connect(function(list: { Info }, returned: boolean)
 		-- A heap that grew, or a coin the server gave back, replaces what is there.
 		local there = coins[info.id]
 		if there and (there.phase == "wait" or there.phase == "out") then
+			-- Still on its way: it carries on as the bigger heap.
+			for _, part in there.parts do
+				part:Destroy()
+			end
 			there.value = info.value
+			there.parts, there.offsets = build(level("value"), info.golden, info.drops)
+			for _, part in there.parts do
+				part.CFrame = CFrame.new(0, -20, 0) -- hidden until the next frame places it
+				part.Parent = folder
+			end
 			continue
 		elseif there then
 			for _, part in there.parts do
