@@ -103,12 +103,13 @@ function FloorOne.new(rules: Rules, random: typeof(math.random))
 		count += 1
 	end
 
-	-- Restore the total and size of the pile without rerolling its payout.
+	-- Restore the total and size of the pile without rerolling its payout. A save from when the
+	-- floor held more comes back as fewer, bigger heaps.
 	function state:restore(saved: { [string]: number }, total: number, size: number, drops: number)
 		for key in levels do
 			levels[key] = saved[key]
 		end
-		for left = size, 1, -1 do
+		for left = math.min(size, rules.maxOnFloor), 1, -1 do
 			lastId += 1
 			local x, z = landing()
 			local value, depth = math.floor(total / left), math.floor(drops / left)

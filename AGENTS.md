@@ -12,7 +12,7 @@ Solo Roblox incremental for players who like a mystery. Follow BRIEF.md's test a
 
 ## Working together
 
-- Keep each change to one purpose. No subagents.
+- Keep each change to one purpose. No subagents, except as described under Models and under Sound and lighting.
 - Keep each thread on its topic (user, 26 December 2026). When the conversation turns to separate work, save what was decided, commit it, start a new top-level T3 thread in its own worktree with what it needs to know, give the user the link, and return to the topic. A quick question or a small note doesn't need one.
 - Explain Roblox concepts briefly as they arise. Agree on larger changes and edge cases, then show failing tests before implementation.
 - The user designs this game; you interview. Before building a room, feature or prop, settle it with them: one question at a time, two or three contrasting options with a weak point each, your pick and why, and pictures when it is about looks. Follow up on vague answers.
@@ -33,6 +33,26 @@ Several threads can work at once. Each has its own worktree and its own Studio w
 6. **Finishing, once the user approves:** commit, merge the latest `floor-one-opus` into your branch, run the full check, and push the result to `floor-one-opus`; new threads start from there. Then get it into the place:
    - Room window: copy in the merged scripts, remove `TestCoins`, `TestFloor`, `TestKeys` and `TestAway`, play once from the real beginning, and save.
    - Any other window: its room may be out of date, so never save it. If no room window is open, open a fresh one with `-Room` and do the same there. Otherwise leave it to that thread and tell the user.
+## Models
+
+Models that are important or used in many places are made in Blender, by a separate thread with Astra, then sent to Studio (user, 26 December 2026). Don't build them from Studio parts. Simple one-off props you build yourself in Studio.
+
+1. Settle the look with the user first. Then write `assets/<name>/brief.md` with the approved picture beside it, and push both so the new thread has them. `assets/punch-clock/brief.md` is an example.
+2. Start the thread with `t3_thread_launch`: the newest Astra model, its own worktree from `origin/floor-one-opus`, and `notifyOnCompletion` so its result comes back to you. Choose the reasoning level by difficulty: medium for a prop, high for anything that moves or that a character holds, higher only for something like a boss.
+3. The Astra thread works only in Blender, without a window, from a script that builds everything. It hands back the script, the `.blend`, a `.glb` and pictures. It never opens Studio.
+4. Check the result against the brief yourself and send corrections to that thread. Then show the user the pictures and the `.blend`, and wait for their yes: an upload to Roblox is permanent.
+5. The thread with the room window uploads the `.glb`, following Studio's `rbx-import-asset` skill, and checks its size, turn and colors there. The user gives the final yes in Play.
+
+## Sound and lighting
+
+Astra is in charge of both, because that model can hear and make audio (user, 26 December 2026). Other threads don't choose final sounds or light a scene: they use stand-ins and call Astra in once the timing or the layout has settled.
+
+1. Settle the mood with the user, then push the work it needs. The brief says what happens on screen and when, in seconds, and how it should feel, and lists the stand-ins. A thread on something else keeps its own topic and waits for the result.
+2. Start the thread as under Models, step 2: medium reasoning for a few sounds, high for a scene or a room's light.
+3. **Sound:** Astra listens to each sound before handing it over, alone and in order with the others. It may make sounds or take ones that are free to use on Roblox, and `src/client/Sounds.luau` stays the one list of them.
+4. **Lighting:** light made by a script is changed in the Astra thread's own Studio window. Light saved in the room follows the rule of one room window.
+5. Check the result in Play, then point the user to what to hear or look at. They give the final yes.
+
 ## Rules for new code
 
 - Keep costs and timings in one table. Keep economy logic testable without Studio.

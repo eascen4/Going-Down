@@ -33,7 +33,7 @@ function Saves.valid(d: any): boolean
 	if
 		type(d) ~= "table"
 		or not whole(d.cash, 0, 2 ^ 53 - 1)
-		or not whole(d.size, 0, Balance.maxOnFloor)
+		or not whole(d.size, 0, Balance.saves.mostCoins)
 		or not whole(d.drops, d.size, 2 ^ 53 - 1)
 		or not whole(d.pile, d.drops, 2 ^ 53 - 1)
 		or (d.size == 0) ~= (d.pile == 0)
