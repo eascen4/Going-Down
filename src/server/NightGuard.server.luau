@@ -1,0 +1,146 @@
+-- The Night Guard's fight in plain gray shapes, to find out whether it is fun. It runs only in Studio
+-- with the attribute TestBoss on Workspace (and TestCoins, which skips the opening).
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Storage = game:GetService("ReplicatedStorage")
+if not RunService:IsStudio() or workspace:GetAttribute("TestBoss") ~= true then
+	return
+end
+local Balance = require(Storage.Shared.Balance)
+local NightGuard = require(Storage.Shared.NightGuard)
+local rules = Balance.nightGuard
+
+local function remote(name: string): RemoteEvent
+	local event = Instance.new("RemoteEvent")
+	event.Name = name
+	event.Parent = Storage
+	return event
+end
+local phaseBegan = remote("GuardPhase")
+local caught = remote("GuardCaught")
+
+local CENTER = Vector3.new(rules.center.x, rules.center.y, rules.center.z)
+local START = CFrame.new(CENTER + Vector3.new(0, 3.2, rules.arena * 0.6))
+
+local arena = Instance.new("Folder")
+arena.Name = "NightGuardArena"
+local function disc(name: string, radius: number, top: number, color: Color3)
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Shape = Enum.PartType.Cylinder
+	part.Size = Vector3.new(4, radius * 2, radius * 2)
+	part.CFrame = CFrame.new(CENTER + Vector3.new(0, top - 2, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+	part.Anchored = true
+	part.Color = color
+	part.Material = Enum.Material.Slate
+	part.Parent = arena
+end
+disc("Floor", rules.arena + 1.5, 0, Color3.fromRGB(150, 160, 164))
+disc("Outside", 200, -0.5, Color3.fromRGB(44, 52, 58))
+-- Cold light from high above, so the floor and the pillars can be read.
+for turn = 0, 3 do
+	local lamp = Instance.new("Attachment")
+	lamp.WorldPosition = CENTER
+		+ CFrame.Angles(0, turn * math.pi / 2 + 0.7, 0):VectorToWorldSpace(Vector3.new(26, 30, 0))
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(150, 180, 215)
+	light.Range = 60
+	light.Brightness = 0.75
+	light.Parent = lamp
+	lamp.Parent = workspace.Terrain
+end
+-- Black all around, until there is something to see out there.
+for turn = 0, 4 do
+	local wall = Instance.new("Part")
+	wall.Name = "Dark"
+	wall.Size = Vector3.new(420, 420, 2)
+	wall.CFrame = CFrame.new(CENTER + Vector3.new(0, 100, 0))
+		* (if turn == 4
+			then CFrame.Angles(math.pi / 2, 0, 0)
+			else CFrame.Angles(0, turn * math.pi / 2, 0))
+		* CFrame.new(0, 0, -198)
+	wall.Anchored = true
+	wall.Color = Color3.new()
+	wall.Material = Enum.Material.SmoothPlastic
+	wall.CastShadow = false
+	wall.Parent = arena
+end
+local SIDES = 32
+for index = 1, SIDES do
+	local wall = Instance.new("Part")
+	wall.Name = "Edge"
+	wall.Size = Vector3.new(2 * rules.arena * math.tan(math.pi / SIDES) + 1, 80, 2)
+	wall.CFrame = CFrame.new(CENTER)
+		* CFrame.Angles(0, index * 2 * math.pi / SIDES, 0)
+		* CFrame.new(0, 40, rules.arena + 1.6)
+	wall.Anchored = true
+	wall.Transparency = 1
+	wall.CanQuery = false -- the camera sees through it
+	wall.Parent = arena
+end
+arena.Parent = workspace
+
+type Entry = {
+	fight: typeof(NightGuard.new(rules, math.random)),
+	root: BasePart?,
+	-- Seconds since the fight ended.
+	over: number,
+}
+local entries: { [Player]: Entry } = {}
+
+local function show(player: Player, entry: Entry)
+	local started = workspace:GetServerTimeNow() - entry.fight.elapsed
+	phaseBegan:FireClient(player, entry.fight.phase, started)
+end
+local function publish(player: Player, fight: typeof(NightGuard.new(rules, math.random)))
+	player:SetAttribute("GuardHearts", fight.hearts)
+	player:SetAttribute("GuardProgress", fight.progress)
+	player:SetAttribute("GuardWorking", fight.working)
+end
+local function start(player: Player, entry: Entry, root: BasePart)
+	entry.root, entry.over = root, 0
+	root.AssemblyLinearVelocity = Vector3.zero
+	root.CFrame = START
+	entry.fight:restart()
+	publish(player, entry.fight)
+	show(player, entry)
+end
+
+RunService.Heartbeat:Connect(function(dt)
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local root = if humanoid and humanoid.Health > 0 then humanoid.RootPart else nil
+		-- Main holds the player still until their device has finished loading.
+		if not root or root.Anchored or player:GetAttribute("ResumeFloor") == nil then
+			continue
+		end
+		local entry: Entry = entries[player]
+			or { fight = NightGuard.new(rules, math.random), root = nil :: BasePart?, over = 0 }
+		entries[player] = entry
+		local at = root.Position - CENTER
+		if entry.root ~= root or at.Magnitude > 150 then
+			start(player, entry, root)
+			continue
+		end
+		local fight = entry.fight
+		local news = fight:advance(dt, { x = at.X, z = at.Z })
+		if news.caught then
+			caught:FireClient(player)
+		end
+		publish(player, fight)
+		if news.changed then
+			show(player, entry)
+		end
+		local kind = fight.phase.kind
+		if kind == "lost" or kind == "won" then
+			entry.over += dt
+			if entry.over >= (if kind == "lost" then rules.lostSeconds else rules.wonSeconds) then
+				start(player, entry, root)
+			end
+		end
+	end
+end)
+Players.PlayerRemoving:Connect(function(player)
+	entries[player] = nil
+end)
