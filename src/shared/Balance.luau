@@ -421,4 +421,66 @@ return table.freeze({
 		stepBack = 1.7,
 		stepBackSeconds = 1,
 	},
+
+	-- The Night Guard's fight. Distances in studs from the middle of the arena, times in seconds.
+	-- The arena sits far below the other floors.
+	nightGuard = {
+		center = { x = 0, y = -300, z = 0 },
+		-- The player stays inside this circle; he glides around outside it.
+		arena = 42,
+		ring = 64,
+		hearts = 3,
+		-- After losing a heart, nothing can hurt you for this long.
+		mercySeconds = 2.5,
+		-- How long the light must rest on you before it counts, which also covers lag.
+		seenSeconds = 0.22,
+		-- Both sides of the body, this far apart, must be lit.
+		bodyHalf = 0.9,
+
+		-- Seconds of work to finish the clock, and how near the punch clock you must be.
+		repairSeconds = 40,
+		workDistance = 7,
+		-- The shares of the repair where the next step starts, and where you win.
+		marks = { 1 / 3, 2 / 3, 1 },
+
+		startSeconds = 3,
+		-- How long the end stays on screen before the next try.
+		lostSeconds = 3,
+		wonSeconds = 7,
+		-- The calm between attacks, with the punch clock out in the open.
+		calmSeconds = 6.5,
+		openRadius = 28,
+		-- How long the punch clock takes to sink or come up.
+		moveSeconds = 0.5,
+
+		pillarRadius = 2.5,
+		pillarHeight = 16,
+		-- Marks light up around the spot, then the pillar rises one ring at a time, like a clock ticking.
+		markSeconds = 0.45,
+		riseSeconds = 1.25,
+		pillarRings = 5,
+		sinkSeconds = 0.7,
+		-- How far into the shadow the punch clock stands.
+		shadowGap = 1.8,
+
+		-- Half the width of his light, in degrees, and how far to each side he sweeps it.
+		beamHalf = 13,
+		sweepHalf = 56,
+		sweep = { warn = 2.8, sweeps = 1, seconds = 4.1, gap = 0, pillars = 4, breaks = false },
+		breaking = { warn = 2.6, sweeps = 3, seconds = 2.4, gap = 2, pillars = 5, breaks = true },
+		-- He takes the punch clock. All light dies; his hand comes down on it; the light comes back as
+		-- he tears it loose; he stands over the player with it; his flashlight blinds them, and he is gone.
+		turn = { dark = 1.7, reach = 2.3, rip = 1.3, loom = 2.2, blind = 1.1 },
+		-- The last step. Wide enough to light the whole arena, so only shadows are safe.
+		circle = {
+			warn = 2.8,
+			bouts = 3,
+			seconds = 7,
+			gap = 2.6,
+			pillars = 1,
+			beamHalf = 43,
+			-- Radians a second around the arena, for each bout.
+			speeds = { 0.4, 0.55, 0.7 },
+		},
+	},
 })

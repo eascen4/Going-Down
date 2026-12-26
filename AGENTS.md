@@ -12,7 +12,8 @@ Solo Roblox incremental for players who like a mystery. Follow BRIEF.md's test a
 
 ## Working together
 
-- Keep each change to one purpose. No subagents, except for modeling as described under Assets and models.
+- Keep each change to one purpose. No subagents, except as described under Assets and models and under Sound and lighting.
+- Keep each thread on its topic (user, 26 December 2026). When the conversation turns to separate work, save what was decided, commit it, start a new top-level T3 thread in its own worktree with what it needs to know, give the user the link, and return to the topic. A quick question or a small note doesn't need one.
 - Explain Roblox concepts briefly as they arise. Agree on larger changes and edge cases, then show failing tests before implementation.
 - The user designs this game; you interview. Before building a room, feature or prop, settle it with them: one question at a time, two or three contrasting options with a weak point each, your pick and why, and pictures when it is about looks. Follow up on vague answers.
 - BRIEF.md separates what the user decided from proposals. Never build a proposal, or fill a gap that changes what the player sees or does, without a yes. Small technical choices are yours; mention them.
@@ -53,6 +54,16 @@ Models that are important or used in many places are made in Blender, by a separ
 3. The Astra thread works only in Blender, without a window, from a script that builds everything. It hands back the script, the `.blend`, a `.glb` and pictures. It never opens Studio.
 4. Check the result against the brief yourself and send corrections to that thread. Then show the user the pictures and the `.blend`, and wait for their yes to the look. Uploading models made for this game needs no separate yes (user, 26 December 2026), but an upload is permanent, so upload each version once.
 5. The thread with the room window uploads the `.glb`, following Studio's `rbx-import-asset` skill, and checks its size, turn and colors there. The user gives the final yes in Play.
+
+## Sound and lighting
+
+Astra is in charge of both, because that model can hear and make audio (user, 26 December 2026). Other threads don't choose final sounds or light a scene: they use stand-ins and call Astra in once the timing or the layout has settled.
+
+1. Settle the mood with the user, then push the work it needs. The brief says what happens on screen and when, in seconds, and how it should feel, and lists the stand-ins. A thread on something else keeps its own topic and waits for the result.
+2. Start the thread as under Making a model, step 2: medium reasoning for a few sounds, high for a scene or a room's light.
+3. **Sound:** Astra listens to each sound before handing it over, alone and in order with the others. It may make sounds or take ones that are free to use on Roblox, and `src/client/Sounds.luau` stays the one list of them.
+4. **Lighting:** light made by a script is changed in the Astra thread's own Studio window. Light saved in the room follows the rule of one room window.
+5. Check the result in Play, then point the user to what to hear or look at. They give the final yes.
 
 ## Rules for new code
 
