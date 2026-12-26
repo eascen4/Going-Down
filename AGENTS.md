@@ -12,7 +12,7 @@ Solo Roblox incremental for players who like a mystery. Follow BRIEF.md's test a
 
 ## Working together
 
-- Keep each change to one purpose. No subagents, except for modeling as described under Models.
+- Keep each change to one purpose. No subagents, except for modeling as described under Assets and models.
 - Explain Roblox concepts briefly as they arise. Agree on larger changes and edge cases, then show failing tests before implementation.
 - The user designs this game; you interview. Before building a room, feature or prop, settle it with them: one question at a time, two or three contrasting options with a weak point each, your pick and why, and pictures when it is about looks. Follow up on vague answers.
 - BRIEF.md separates what the user decided from proposals. Never build a proposal, or fill a gap that changes what the player sees or does, without a yes. Small technical choices are yours; mention them.
@@ -32,13 +32,24 @@ Several threads can work at once. Each has its own worktree and its own Studio w
 6. **Finishing, once the user approves:** commit, merge the latest `floor-one-opus` into your branch, run the full check, and push the result to `floor-one-opus`; new threads start from there. Then get it into the place:
    - Room window: copy in the merged scripts, remove `TestCoins`, `TestFloor`, `TestKeys` and `TestAway`, play once from the real beginning, and save.
    - Any other window: its room may be out of date, so never save it. If no room window is open, open a fresh one with `-Room` and do the same there. Otherwise leave it to that thread and tell the user.
-## Models
 
-Never commit or push assets: models, textures, pictures or exports (user, 26 December 2026). `/assets/` is ignored; don't force them in.
+## Assets and models
+
+### Where assets go
+
+Assets live outside every project, in `C:/Users/easce/Projects/Roblox/Assets/<project>/<asset>/` (user, 26 December 2026). `<project>` is the game's own folder: this one is `GoingDown`, so the punch clock is in `Assets/GoingDown/punch-clock/`. Never put one game's assets in another's folder.
+
+- That covers models, textures, sounds, pictures and exports, and what makes them: the brief, the approved picture and the build script. Work on them there, not in a worktree.
+- Never commit or push them. `/assets/` is ignored in the repo; don't force anything in.
+- Upload to Roblox from there. It is the one folder to approve under Studio's MCP Permissions.
+- All threads share it and it has no history: change only your own asset's folder, and don't delete or overwrite another's.
+
+### Making a model
+
 Models that are important or used in many places are made in Blender, by a separate thread with Astra, then sent to Studio (user, 26 December 2026). Don't build them from Studio parts. Simple one-off props you build yourself in Studio.
 
-1. Settle the look with the user first. Then write `assets/<name>/brief.md` with the approved picture beside it, and push both so the new thread has them. `assets/punch-clock/brief.md` is an example.
-2. Start the thread with `t3_thread_launch`: the newest Astra model, its own worktree from `origin/floor-one-opus`, and `notifyOnCompletion` so its result comes back to you. Choose the reasoning level by difficulty: medium for a prop, high for anything that moves or that a character holds, higher only for something like a boss.
+1. Settle the look with the user first. Then write `brief.md` in the asset's folder, with the approved picture beside it. `Assets/GoingDown/punch-clock/brief.md` is an example.
+2. Start the thread with `t3_thread_launch`: the newest Astra model, its own worktree from `origin/floor-one-opus`, and `notifyOnCompletion` so its result comes back to you. Give it the full path of the asset's folder, to read the brief and save everything there. Choose the reasoning level by difficulty: medium for a prop, high for anything that moves or that a character holds, higher only for something like a boss.
 3. The Astra thread works only in Blender, without a window, from a script that builds everything. It hands back the script, the `.blend`, a `.glb` and pictures. It never opens Studio.
 4. Check the result against the brief yourself and send corrections to that thread. Then show the user the pictures and the `.blend`, and wait for their yes to the look. Uploading models made for this game needs no separate yes (user, 26 December 2026), but an upload is permanent, so upload each version once.
 5. The thread with the room window uploads the `.glb`, following Studio's `rbx-import-asset` skill, and checks its size, turn and colors there. The user gives the final yes in Play.
