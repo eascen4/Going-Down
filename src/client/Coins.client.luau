@@ -4,7 +4,10 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Storage = game:GetService("ReplicatedStorage")
 local Balance = require(Storage:WaitForChild("Shared"):WaitForChild("Balance"))
+local CoinLooks = require(Storage.Shared:WaitForChild("CoinLooks"))
+local CoinMotion = require(script.Parent:WaitForChild("CoinMotion"))
 local Machine = require(script.Parent:WaitForChild("Machine"))
+local PickupModels = require(script.Parent:WaitForChild("PickupModels"))
 local Popups = require(script.Parent:WaitForChild("Popups"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
 local drop = Storage:WaitForChild("Drop") :: RemoteEvent
@@ -13,11 +16,9 @@ local sweep = Storage:WaitForChild("Sweep") :: RemoteEvent
 local player = Players.LocalPlayer
 
 local rgb = Color3.fromRGB
-local RIM, FACE = rgb(196, 132, 30), rgb(255, 205, 70)
-local GOLD_RIM, GOLD_FACE = rgb(255, 150, 20), rgb(255, 236, 130)
-local FLAT = CFrame.Angles(0, 0, math.pi / 2)
+local FACE, GOLD_FACE = rgb(255, 205, 70), rgb(255, 236, 130)
 local MOUTH = Vector3.new(Balance.mouth.x, 1.8, Balance.mouth.z - 0.3)
-local BOUNCE, POP, FLY, SLIDE = 0.2, 0.13, 0.27, 0.35
+local SLIDE = 0.35
 
 type Info = {
 	id: number,
@@ -32,7 +33,12 @@ type Coin = {
 	golden: boolean,
 	parts: { BasePart },
 	offsets: { CFrame },
+	-- Its half width and height if it is one coin, which lands on its edge. Stacks don't.
+	radius: number?,
+	height: number,
 	rest: CFrame,
+	at: CFrame,
+	size: number,
 	phase: "wait" | "out" | "floor" | "taken" | "swept",
 	since: number,
 	from: Vector3,
@@ -44,66 +50,53 @@ local folder = Instance.new("Folder")
 folder.Name = "Coins"
 folder.Parent = workspace
 
-local function disc(width: number, height: number, color: Color3, neon: boolean): Part
-	local part = Instance.new("Part")
-	part.Shape = Enum.PartType.Cylinder
-	part.Size = Vector3.new(height, width, width)
-	part.Color = color
-	part.Material = if neon then Enum.Material.Neon else Enum.Material.SmoothPlastic
-	part.Anchored = true
-	part.CanCollide = false
-	part.CanTouch = false
-	part.CanQuery = false
-	part.CastShadow = false
-	return part
+local function level(key: string): number
+	return tonumber(player:GetAttribute(key)) or 1
 end
 
-local function marker(): Part
-	local part = disc(0.1, 0.1, FACE, false)
-	part.Transparency = 1
-	part.Parent = folder
-	return part
-end
-
--- Coin value shows as a taller stack, one disc for each level. A golden coin is one big disc.
--- A heap that other coins joined grows taller and wider, up to a limit.
-local function build(stack: number, golden: boolean, drops: number): ({ BasePart }, { CFrame })
-	local heap = math.min(math.log(drops, 2), 5)
-	local discs = (if golden then 1 else stack) + math.floor(heap)
-	local width = (if golden then 1.9 else 1.15) * (1 + 0.16 * heap)
-	local thick = (if golden then 0.32 else 0.22) * (1 + 0.08 * heap)
-	local parts: { BasePart }, offsets: { CFrame } = {}, {}
-	for level = 1, discs do
-		local slip = if level == 1 then 0 else 0.08
-		local at = CFrame.new(
-			math.sin(level * 2.4) * slip,
-			(level - 0.5) * (thick + 0.03),
-			math.cos(level * 2.4) * slip
-		) * FLAT
-		table.insert(parts, disc(width, thick, if golden then GOLD_RIM else RIM, golden))
-		table.insert(offsets, at)
-		if level == discs then
-			local color = if golden then GOLD_FACE else FACE
-			table.insert(parts, disc(width * 0.8, thick + 0.04, color, golden))
-			table.insert(offsets, at)
-		end
+local function build(coin: Coin, drops: number)
+	local name, size = CoinLooks.pick(level("value"), coin.golden, drops)
+	local parts, offsets = PickupModels.make(name, size)
+	local rim = parts[1]
+	for _, part in parts do
+		rim = if part.Size.X > rim.Size.X then part else rim
 	end
-	if golden then
-		Popups.sparkle:Clone().Parent = parts[1]
+	coin.parts, coin.offsets, coin.size = parts, offsets, 1
+	coin.radius = if name == "Coin" or name == "GoldenCoin" then rim.Size.X / 2 else nil
+	coin.height = rim.Size.Y
+	if coin.golden then
+		Popups.sparkle:Clone().Parent = rim
 		local light = Instance.new("PointLight")
 		light.Color = GOLD_FACE
 		light.Range = 7
 		light.Brightness = 1.2
-		light.Parent = parts[1]
+		light.Parent = rim
 	end
-	return parts, offsets
+	for _, part in parts do
+		part.CFrame = CFrame.new(0, -10, 0) -- hidden between the floors until a frame places it
+		part.Parent = folder
+	end
 end
 
 local moving: { BasePart }, places: { CFrame } = {}, {}
 local function move(coin: Coin, to: CFrame)
+	coin.at = to
 	for index, part in coin.parts do
 		table.insert(moving, part)
 		table.insert(places, to * coin.offsets[index])
+	end
+end
+local function resize(coin: Coin, size: number)
+	-- In steps, because resizing a part costs more than moving it.
+	local share = size / coin.size
+	if math.abs(share - 1) < 0.04 then
+		return
+	end
+	coin.size = size
+	for index, part in coin.parts do
+		part.Size *= share
+		local offset = coin.offsets[index]
+		coin.offsets[index] = offset.Rotation + offset.Position * share
 	end
 end
 
@@ -113,7 +106,13 @@ local function celebrate(coin: Coin)
 end
 
 -- The circle on the floor that shows how far you reach.
-local anchor = marker()
+local anchor = Instance.new("Part")
+anchor.Size = Vector3.one * 0.1
+anchor.Transparency = 1
+anchor.Anchored = true
+anchor.CanCollide, anchor.CanTouch, anchor.CanQuery = false, false, false
+anchor.CastShadow = false
+anchor.Parent = folder
 local function circle(transparency: number): CylinderHandleAdornment
 	local ring = Instance.new("CylinderHandleAdornment")
 	ring.Adornee = anchor
@@ -126,9 +125,6 @@ local function circle(transparency: number): CylinderHandleAdornment
 end
 local fill, edge = circle(0.9), circle(0.35)
 
-local function level(key: string): number
-	return tonumber(player:GetAttribute(key)) or 1
-end
 local function reach(): number
 	for _, upgrade in Balance.upgrades do
 		if upgrade.key == "reach" then
@@ -175,25 +171,26 @@ drop.OnClientEvent:Connect(function(list: { Info }, returned: boolean)
 				part:Destroy()
 			end
 			there.value = info.value
-			there.parts, there.offsets = build(level("value"), info.golden, info.drops)
-			for _, part in there.parts do
-				part.CFrame = CFrame.new(0, -10, 0) -- hidden between the floors until the next frame places it
-				part.Parent = folder
-			end
+			there.golden = info.golden
+			build(there, info.drops)
 			continue
 		elseif there then
 			for _, part in there.parts do
 				part:Destroy()
 			end
 		end
-		local parts, offsets = build(level("value"), info.golden, info.drops)
 		local turn = CFrame.Angles(0, math.random() * math.pi * 2, 0)
+		local rest = CFrame.new(info.x, 0.02, info.z) * turn
 		local coin: Coin = {
 			value = info.value,
 			golden = info.golden,
-			parts = parts,
-			offsets = offsets,
-			rest = CFrame.new(info.x, 0.02, info.z) * turn,
+			parts = {},
+			offsets = {},
+			radius = nil,
+			height = 0,
+			rest = rest,
+			at = rest,
+			size = 1,
 			phase = if returned then "floor" else "wait",
 			since = now + Balance.rattleSeconds + (index - 1) * 0.16 / #list,
 			from = MOUTH + Vector3.new((math.random() - 0.5) * 3, 0, 0),
@@ -201,9 +198,9 @@ drop.OnClientEvent:Connect(function(list: { Info }, returned: boolean)
 		}
 		coins[info.id] = coin
 		-- Waiting coins stay under the floor until the machine kicks.
-		move(coin, if returned then coin.rest else CFrame.new(0, -10, 0))
-		for _, part in parts do
-			part.Parent = folder
+		build(coin, info.drops)
+		if returned then
+			move(coin, coin.rest)
 		end
 	end
 end)
@@ -230,7 +227,7 @@ end)
 
 local function addTrail(coin: Coin)
 	local part = coin.parts[1]
-	local size = Vector3.new(0, if coin.golden then 0.6 else 0.28, 0)
+	local size = Vector3.new(if coin.golden then 0.6 else 0.28, 0, 0)
 	local top, bottom = Instance.new("Attachment"), Instance.new("Attachment")
 	top.Position, bottom.Position = size, -size
 	top.Parent, bottom.Parent = part, part
@@ -274,27 +271,27 @@ RunService.PreRender:Connect(function(dt)
 		if coin.phase == "wait" and t >= 0 then
 			coin.phase = "out"
 		end
-		if coin.phase == "out" and t < flight then
-			local k = t / flight
-			local at = coin.from:Lerp(coin.rest.Position, k)
-			local height = 3.2 + (coin.rest.Position - coin.from).Magnitude * 0.12
-			at += Vector3.new(0, 4 * height * k * (1 - k), 0)
-			move(coin, CFrame.new(at) * coin.rest.Rotation * CFrame.Angles((1 - k) * 14, 0, 0))
-		elseif coin.phase == "out" then
-			local k = math.min((t - flight) / BOUNCE, 1)
-			move(coin, coin.rest + Vector3.new(0, 3 * k * (1 - k), 0))
-			if k == 1 then
+		if coin.phase == "out" then
+			local radius = coin.radius
+			if radius then
+				move(coin, CoinMotion.spill(t, coin.from, coin.rest.Position, radius, coin.height))
+			else
+				move(coin, CoinMotion.toss(t, coin.from, coin.rest))
+			end
+			if t >= CoinMotion.settled then
 				coin.phase = "floor"
 			end
 		end
 
+		-- It can be picked up from the moment it touches the floor, also while it still wobbles.
 		local landed = coin.phase == "floor" or (coin.phase == "out" and t >= flight)
 		if root and landed then
 			local x, z = coin.rest.X - root.Position.X, coin.rest.Z - root.Position.Z
 			if x * x + z * z <= shownReach * shownReach then
 				table.insert(taken, id)
 				coin.phase, coin.since, t = "taken", now, 0
-				coin.side = Vector3.new(math.random() - 0.5, 0, math.random() - 0.5) * 6
+				coin.rest = coin.at
+				coin.side = Vector3.new(math.random() - 0.5, 0, math.random() - 0.5) * 3
 				addTrail(coin)
 				celebrate(coin)
 			end
@@ -303,7 +300,7 @@ RunService.PreRender:Connect(function(dt)
 		if coin.phase == "swept" then
 			local k = t / SLIDE
 			if k < 1 then
-				move(coin, CFrame.new(coin.rest.Position:Lerp(coin.side, k)) * coin.rest.Rotation)
+				move(coin, CFrame.new(coin.rest.Position:Lerp(coin.side, k)) * coin.at.Rotation)
 			else
 				for _, part in coin.parts do
 					part:Destroy()
@@ -313,21 +310,25 @@ RunService.PreRender:Connect(function(dt)
 		end
 
 		if coin.phase == "taken" then
-			local top = coin.rest.Position + Vector3.new(0, if coin.golden then 3 else 1.8, 0)
-			local spin = coin.rest.Rotation * CFrame.Angles(t * 22, 0, 0)
-			if t < POP then
-				local k = 1 - (1 - t / POP) ^ 2
-				move(coin, CFrame.new(coin.rest.Position:Lerp(top, k)) * spin)
-			elseif t < POP + FLY and root then
-				local k = (t - POP) / FLY
-				local at = top:Lerp(root.Position, k * k) + coin.side * math.sin(k * math.pi)
-				move(coin, CFrame.new(at) * spin)
+			local at: CFrame?, size = nil, 0
+			if root then
+				local camera = workspace.CurrentCamera.CFrame.Position
+				at, size =
+					CoinMotion.collect(t, coin.rest, root.Position, coin.side, coin.golden, camera)
+			end
+			if at then
+				-- A stack or heap is big enough already, so it only shrinks.
+				resize(coin, if coin.radius then size else math.min(size, 1))
+				move(coin, at)
 			else
 				for _, part in coin.parts do
 					part:Destroy()
 				end
 				coins[id] = nil
 				Sounds.coin(coin.golden)
+				if root then
+					Popups.arrive(root.Position + Vector3.new(0, 0.35, 0), coin.golden)
+				end
 			end
 		end
 	end
