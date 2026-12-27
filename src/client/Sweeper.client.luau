@@ -187,6 +187,7 @@ local function follow(figure: Ghost.Ghost, now: Rules.Leg, dt: number)
 	local busy = now.mode == "push" or now.mode == "pour"
 	figure.speed = if k < 1 then (to - from).Magnitude / math.max(now.seconds, 0.01) else 0
 	figure.sweeping = if busy then 1 else 0
+	figure.leaning = now.mode == "rest"
 	-- Pushing, it faces the grate; walking, where it goes.
 	local ahead = if busy then gap else to - from
 	if ahead.Magnitude > 0.05 then
