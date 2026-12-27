@@ -127,7 +127,7 @@ return table.freeze({
 		},
 		{
 			name = "Floor Four",
-			picture = "",
+			picture = "rbxassetid://101029970604842",
 			arrive = { x = 0, y = -117, z = 15 },
 		},
 	},
