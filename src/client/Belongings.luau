@@ -1,14 +1,16 @@
--- What flies out of a burst case: its broken pieces, and somebody's things fluttering down. All of it
--- is only for show, and there is a limit on how much is in the air so phones keep up.
-local Balance =
-	require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Balance"))
+-- What flies out of a burst case: somebody's things, fluttering down. All of it is only for show, and
+-- there is a limit on how much is in the air so phones keep up.
+local Storage = game:GetService("ReplicatedStorage")
+local Balance = require(Storage:WaitForChild("Shared"):WaitForChild("Balance"))
+local Moves = require(Storage.Shared:WaitForChild("Moves"))
+local PickupModels = require(script.Parent:WaitForChild("PickupModels"))
+local Flutter = require(script.Parent:WaitForChild("moves"):WaitForChild("Flutter"))
 
 local rgb = Color3.fromRGB
 local FLOOR = Balance.floorThree.room.bottom
 local LIMIT = 170 -- parts in the air at once
 local Material, Shape = Enum.Material, Enum.PartType
 local SIDE = CFrame.Angles(0, math.rad(90), 0)
-local UP = CFrame.Angles(0, 0, math.rad(90))
 
 type Thing = {
 	parts: { BasePart },
@@ -23,6 +25,11 @@ type Thing = {
 	age: number,
 	life: number,
 	landed: boolean,
+	-- Cloth and paper play a recording instead, a track for each part.
+	recorded: { Moves.Track }?,
+	lands: number,
+	-- How far its underside is below its own middle.
+	low: number,
 }
 local things: { Thing } = {}
 local flying = 0
@@ -31,185 +38,36 @@ local folder = Instance.new("Folder")
 folder.Name = "Belongings"
 folder.Parent = workspace
 
-type Piece = {
-	size: Vector3,
-	at: CFrame,
-	color: Color3,
-	material: Enum.Material?,
-	shape: Enum.PartType?,
-}
-local function v(x: number, y: number, z: number): Vector3
-	return Vector3.new(x, y, z)
-end
-
 local CLOTH = { rgb(214, 205, 184), rgb(126, 62, 58), rgb(72, 104, 112), rgb(172, 136, 82) }
-local function cloth(): Color3
-	return CLOTH[math.random(#CLOTH)]
+
+local flutters: { [string]: { lands: number, tracks: { [string]: Moves.Track } } } = {}
+for name, thing in Flutter.things do
+	local tracks = {}
+	for part, text in thing.parts do
+		tracks[part] = Moves.read(text, 7)
+	end
+	flutters[name] = { lands = thing.lands, tracks = tracks }
 end
 
-local make: { [string]: () -> { Piece } } = {
-	shirt = function()
-		local color = cloth()
-		local fabric = Material.Fabric
-		return {
-			{ size = v(1.3, 0.1, 1.6), at = CFrame.new(), color = color, material = fabric },
-			{
-				size = v(0.95, 0.09, 0.5),
-				at = CFrame.new(-0.95, 0, -0.45) * CFrame.Angles(0, 0.5, 0.15),
-				color = color,
-				material = fabric,
-			},
-			{
-				size = v(0.95, 0.09, 0.5),
-				at = CFrame.new(0.95, 0, -0.45) * CFrame.Angles(0, -0.5, -0.15),
-				color = color,
-				material = fabric,
-			},
-			{ size = v(0.5, 0.13, 0.22), at = CFrame.new(0, 0, -0.75), color = rgb(236, 228, 208) },
-		}
-	end,
-	sock = function()
-		local color = cloth()
-		return {
-			{
-				size = v(0.32, 0.1, 0.8),
-				at = CFrame.new(),
-				color = color,
-				material = Material.Fabric,
-			},
-			{
-				size = v(0.6, 0.1, 0.32),
-				at = CFrame.new(0.16, 0, 0.45),
-				color = color,
-				material = Material.Fabric,
-			},
-		}
-	end,
-	shoe = function()
-		return {
-			{ size = v(0.42, 0.2, 1.1), at = CFrame.new(), color = rgb(34, 24, 20) },
-			{ size = v(0.42, 0.42, 0.5), at = CFrame.new(0, 0.28, 0.28), color = rgb(74, 46, 32) },
-			{ size = v(0.4, 0.22, 0.6), at = CFrame.new(0, 0.16, -0.22), color = rgb(74, 46, 32) },
-		}
-	end,
-	letter = function()
-		return {
-			{ size = v(0.95, 0.04, 0.65), at = CFrame.new(), color = rgb(228, 216, 184) },
-			{ size = v(0.18, 0.07, 0.18), at = CFrame.new(), color = rgb(140, 40, 36) },
-		}
-	end,
-	hat = function()
-		local brown = rgb(94, 66, 46)
-		return {
-			{
-				size = v(0.1, 1.7, 1.7),
-				at = UP,
-				color = brown,
-				material = Material.Fabric,
-				shape = Shape.Cylinder,
-			},
-			{
-				size = v(0.7, 1, 1),
-				at = CFrame.new(0, 0.38, 0) * UP,
-				color = brown,
-				material = Material.Fabric,
-				shape = Shape.Cylinder,
-			},
-			{
-				size = v(0.18, 1.06, 1.06),
-				at = CFrame.new(0, 0.16, 0) * UP,
-				color = rgb(120, 44, 40),
-				shape = Shape.Cylinder,
-			},
-		}
-	end,
-	bandage = function()
-		return {
-			{
-				size = v(0.5, 0.5, 0.5),
-				at = UP,
-				color = rgb(232, 226, 210),
-				shape = Shape.Cylinder,
-			},
-			{
-				size = v(0.46, 0.04, 1.5),
-				at = CFrame.new(0, -0.22, 0.7),
-				color = rgb(232, 226, 210),
-			},
-		}
-	end,
-	bottle = function()
-		return {
-			{
-				size = v(0.65, 0.34, 0.34),
-				at = UP,
-				color = rgb(96, 58, 26),
-				material = Material.Glass,
-				shape = Shape.Cylinder,
-			},
-			{ size = v(0.16, 0.18, 0.16), at = CFrame.new(0, 0.4, 0), color = rgb(196, 176, 132) },
-		}
-	end,
-	violin = function()
-		local wood = rgb(140, 70, 32)
-		return {
-			{ size = v(0.26, 1, 1), at = UP, color = wood, shape = Shape.Cylinder },
-			{
-				size = v(0.26, 0.8, 0.8),
-				at = CFrame.new(0, 0, -0.65) * UP,
-				color = wood,
-				shape = Shape.Cylinder,
-			},
-			{ size = v(0.16, 0.14, 1.5), at = CFrame.new(0, 0.08, -1.45), color = rgb(30, 22, 18) },
-		}
-	end,
-	bow = function()
-		return {
-			{ size = v(0.07, 0.07, 2.3), at = CFrame.new(), color = rgb(110, 62, 34) },
-			{ size = v(0.03, 0.05, 2.1), at = CFrame.new(0.1, 0, 0), color = rgb(228, 216, 184) },
-		}
-	end,
-}
-
-local clothes = { "shirt", "sock", "letter", "shoe", "shirt", "sock", "letter" }
+local clothes = { "Shirt", "Sock", "Letter", "Shoe", "Shirt", "Sock", "Letter" }
 -- A special bag always shows whose it was, first.
 local special: { [string]: { string } } = {
-	HatBox = { "hat" },
-	DoctorsBag = { "bandage", "bottle", "bandage" },
-	ViolinCase = { "violin", "bow" },
-	CarpetBag = { "shirt", "shoe", "shoe" },
+	HatBox = { "Hat" },
+	DoctorsBag = { "Bandage", "Bottle", "Bandage" },
+	ViolinCase = { "Violin", "Bow" },
+	CarpetBag = { "Shirt", "Shoe", "Shoe" },
 }
-local drops = { shoe = true, bottle = true, violin = true }
+local drops = { Shoe = true, Bottle = true, Violin = true }
 
-local function throw(
-	parts: { BasePart },
-	offsets: { CFrame },
-	at: Vector3,
-	turn: CFrame,
-	speed: Vector3,
-	air: number,
-	life: number
-)
-	flying += #parts
-	table.insert(things, {
-		parts = parts,
-		offsets = offsets,
-		at = at,
-		speed = speed,
-		turn = turn,
-		spin = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5)
-			* (if air > 1 then 7 else 18),
-		air = air,
-		sway = math.random() * 6,
-		age = 0,
-		life = life,
-		landed = false,
-	})
+local function out(): Vector3
+	local angle = math.random() * math.pi * 2
+	return Vector3.new(math.cos(angle), 0, math.sin(angle))
 end
 
 local Belongings = {}
 
--- `crowd` is how many cases burst in the same swing: each then throws less.
+-- `at` is the floor under the case, and `crowd` how many cases burst in the same swing: each then
+-- throws less.
 function Belongings.spill(look: string, at: Vector3, crowd: number, size: number)
 	local names = table.clone(special[look] or {})
 	local wanted = if look == "HeavyTrunk" then 12 else math.max(math.ceil(5 * size) - crowd, 2)
@@ -218,88 +76,62 @@ function Belongings.spill(look: string, at: Vector3, crowd: number, size: number
 	end
 	for index = 1, wanted do
 		local name = names[index]
-		local pieces = make[name]()
-		if flying + #pieces > LIMIT then
+		if flying > LIMIT - 5 then
 			return
 		end
-		local parts: { BasePart }, offsets: { CFrame } = {}, {}
-		for _, piece in pieces do
-			local part = Instance.new("Part")
-			part.Size = piece.size
-			part.Color = piece.color
-			part.Material = piece.material or Material.SmoothPlastic
-			part.Shape = piece.shape or Shape.Block
-			part.Anchored = true
-			part.CanCollide = false
-			part.CanTouch = false
-			part.CanQuery = false
-			part.CastShadow = false
-			part.CFrame = CFrame.new(at) * piece.at
+		local parts, offsets = PickupModels.make(name)
+		local color = CLOTH[math.random(#CLOTH)]
+		for _, part in parts do
+			if part:GetAttribute("Cloth") then
+				part.Color = color
+			end
 			part.Parent = folder
-			table.insert(parts, part)
-			table.insert(offsets, piece.at)
 		end
-		local angle = math.random() * math.pi * 2
-		local out = 3 + math.random() * 5
-		local heavy = drops[name] == true
-		throw(
-			parts,
-			offsets,
-			at + Vector3.new(0, 0.8, 0),
-			CFrame.Angles(math.random() * 6, math.random() * 6, 0),
-			Vector3.new(math.cos(angle) * out, 13 + math.random() * 7, math.sin(angle) * out),
-			if heavy then 0.6 else 3.2,
-			2.2 + math.random() * 0.6
-		)
+		flying += #parts
+		local low = 0
+		for number, part in parts do
+			low = math.max(low, part.Size.Y / 2 - offsets[number].Position.Y)
+		end
+		local thing: Thing = {
+			parts = parts,
+			offsets = offsets,
+			at = at,
+			speed = Vector3.zero,
+			turn = CFrame.Angles(0, math.random() * math.pi * 2, 0),
+			spin = Vector3.zero,
+			air = 0,
+			sway = math.random() * 6,
+			age = 0,
+			life = 0,
+			landed = false,
+			recorded = nil,
+			lands = 0,
+			low = low,
+		}
+		local flutter = flutters[name]
+		if flutter then
+			-- The recorded path, turned another way each time, and a little wider or narrower.
+			local tracks: { Moves.Track } = {}
+			for number, part in parts do
+				tracks[number] = flutter.tracks[part.Name]
+			end
+			thing.recorded = tracks
+			thing.lands = flutter.lands
+			thing.speed = out() * math.random() * 0.8
+			thing.life = flutter.lands + 0.6 + math.random() * 0.5
+		else
+			local heavy = drops[name] == true
+			thing.at += Vector3.new(0, 1.8, 0)
+			thing.turn = CFrame.Angles(math.random() * 6, math.random() * 6, 0)
+			thing.speed = out() * (3 + math.random() * 5)
+				+ Vector3.new(0, 13 + math.random() * 7, 0)
+			thing.air = if heavy then 0.6 else 3.2
+			thing.spin = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5)
+				* (if heavy then 18 else 7)
+			thing.life = 2.7 + math.random() * 0.6
+		end
+		table.insert(things, thing)
 	end
-end
-
--- One piece flying off, such as a lock.
-function Belongings.fling(part: BasePart, away: Vector3)
-	part.CanCollide = false
-	part.CastShadow = false
-	part.Parent = folder
-	throw(
-		{ part },
-		{ CFrame.new() },
-		part.Position,
-		part.CFrame.Rotation,
-		away * 5 + Vector3.new(math.random() * 6 - 3, 15, math.random() * 6 - 3),
-		0.5,
-		1.1
-	)
-end
-
--- Breaks the case itself into its straps, brass and leather.
-function Belongings.shatter(model: Model, crowd: number)
-	local middle = model:GetPivot().Position + Vector3.new(0, 1, 0)
-	for _, part in model:GetDescendants() do
-		if not part:IsA("BasePart") then
-			continue
-		end
-		local small = part.Size.Magnitude < 1.2
-		-- Rivets and tag lines are too small to miss.
-		if flying >= LIMIT or (small and math.random() < 0.3 + crowd * 0.12) then
-			part:Destroy()
-			continue
-		end
-		part.CanCollide = false
-		part.CastShadow = false
-		local away = part.Position - middle
-		local out = Vector3.new(away.X, 0, away.Z)
-		out = if out.Magnitude > 0.05 then out.Unit else Vector3.new(math.random() - 0.5, 0, 0)
-		part.Parent = folder
-		throw(
-			{ part },
-			{ CFrame.new() },
-			part.Position,
-			part.CFrame.Rotation,
-			out * (6 + math.random() * 9) + Vector3.new(0, 8 + math.random() * 9, 0),
-			0.5,
-			0.55 + math.random() * 0.45
-		)
-	end
-	model:Destroy()
 end
 
 local moving: { BasePart }, places: { CFrame } = {}, {}
@@ -316,7 +148,10 @@ function Belongings.step(dt: number)
 			things[#things] = nil
 			continue
 		end
-		if not thing.landed then
+		local recorded = thing.recorded
+		if recorded then
+			thing.at += thing.speed * (if thing.age < thing.lands then dt else 0)
+		elseif not thing.landed then
 			local gravity = if thing.air > 1 and thing.speed.Y < 0 then 9 else 42
 			local drag = math.exp(-thing.air * dt)
 			thing.speed = Vector3.new(
@@ -332,14 +167,12 @@ function Belongings.step(dt: number)
 			thing.at += (thing.speed + drift) * dt
 			local spin = thing.spin * dt
 			thing.turn *= CFrame.Angles(spin.X, spin.Y, spin.Z)
-			if thing.at.Y <= FLOOR + 0.12 then
-				thing.at = Vector3.new(thing.at.X, FLOOR + 0.12, thing.at.Z)
+			if thing.at.Y <= FLOOR + thing.low then
+				thing.at = Vector3.new(thing.at.X, FLOOR + thing.low, thing.at.Z)
 				thing.landed = true
-				if thing.air > 1 then
-					-- Cloth and paper lie flat.
-					local _, yaw = thing.turn:ToOrientation()
-					thing.turn = CFrame.Angles(0, yaw, 0)
-				end
+				-- It comes to rest the right way up.
+				local _, yaw = thing.turn:ToOrientation()
+				thing.turn = CFrame.Angles(0, yaw, 0)
 			end
 		end
 		local left = thing.life - thing.age
@@ -348,7 +181,12 @@ function Belongings.step(dt: number)
 				part.Transparency = math.max(part.Transparency, 1 - left / 0.35)
 			end
 			table.insert(moving, part)
-			table.insert(places, CFrame.new(thing.at) * thing.turn * thing.offsets[number])
+			local at = CFrame.new(thing.at) * thing.turn
+			if recorded then
+				local row = Moves.at(recorded[number], thing.age * Flutter.fps)
+				at *= CFrame.new(row[1], row[2], row[3], row[4], row[5], row[6], row[7])
+			end
+			table.insert(places, at * thing.offsets[number])
 		end
 	end
 	if #moving > 0 then
@@ -358,8 +196,22 @@ function Belongings.step(dt: number)
 	end
 end
 
+-- The keys that fly to you: three shapes, each with its paper tag. Lies along X.
+local KEYS = { "KeyOval", "KeyDiamond", "KeyRound" }
+function Belongings.looseKey(): ({ BasePart }, { CFrame })
+	local parts, offsets = PickupModels.make(KEYS[math.random(#KEYS)])
+	for _, part in parts do
+		part.Parent = folder
+	end
+	return parts, offsets
+end
+
+type Piece = { size: Vector3, at: CFrame, color: Color3, shape: Enum.PartType? }
+local function v(x: number, y: number, z: number): Vector3
+	return Vector3.new(x, y, z)
+end
 local KEY = rgb(236, 176, 74)
--- An old brass key: a ring, a shaft and two teeth. Lies along X.
+-- The key in the gate's scene: a ring, a shaft and two teeth. Lies along X.
 function Belongings.key(): ({ BasePart }, { CFrame })
 	local parts: { BasePart }, offsets: { CFrame } = {}, {}
 	local pieces: { Piece } = {

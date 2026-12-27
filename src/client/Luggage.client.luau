@@ -4,20 +4,26 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Storage = game:GetService("ReplicatedStorage")
 local Balance = require(Storage:WaitForChild("Shared"):WaitForChild("Balance"))
+local CaseMotion = require(Storage.Shared:WaitForChild("CaseMotion"))
 local FloorThree = require(Storage.Shared:WaitForChild("FloorThree"))
+local Moves = require(Storage.Shared:WaitForChild("Moves"))
 local rig = require(script.Parent:WaitForChild("Rig"))
 local Belongings = require(script.Parent:WaitForChild("Belongings"))
+local CaseModel = require(script.Parent:WaitForChild("CaseModel"))
 local Popups = require(script.Parent:WaitForChild("Popups"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
 local arrived = Storage:WaitForChild("LuggageArrived") :: RemoteEvent
 local swung = Storage:WaitForChild("LuggageSwing") :: RemoteEvent
-local models = Storage:WaitForChild("Luggage")
+local recorded = script.Parent:WaitForChild("moves")
+local CaseHits = require(recorded:WaitForChild("CaseHits"))
+local CaseBursts = require(recorded:WaitForChild("CaseBursts"))
+local ChuteFlaps = require(recorded:WaitForChild("ChuteFlaps"))
+local LampSwing = require(recorded:WaitForChild("LampSwing"))
 local player = Players.LocalPlayer
 local rules = Balance.floorThree
 
 local rgb = Color3.fromRGB
 local FLOOR = rules.room.bottom
-local GLOW = rgb(255, 178, 84)
 
 local function here(): boolean
 	return player:GetAttribute("Floor") == 3 and not player:GetAttribute("InScene")
@@ -26,6 +32,13 @@ local function rootNow(): BasePart?
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	return if humanoid and humanoid.Health > 0 then humanoid.RootPart else nil
+end
+
+local function place(row: { number }): CFrame
+	return CFrame.new(row[1], row[2], row[3], row[4], row[5], row[6], row[7])
+end
+local function stretched(row: { number }): Vector3
+	return Vector3.new(row[8], row[9], row[10])
 end
 
 -- Health bars -------------------------------------------------------------------------------------
@@ -90,26 +103,24 @@ end
 
 -- The cases --------------------------------------------------------------------------------------
 type Bag = {
-	model: Model,
+	case: CaseModel.Case,
 	look: string,
 	kind: string,
 	-- Big suitcases are the ordinary ones, enlarged.
 	size: number,
+	-- Where its base stands, front towards +Z, and how it lies there.
+	floor: CFrame,
 	rest: CFrame,
+	lying: boolean,
 	since: number,
 	sliding: boolean,
+	inChute: boolean,
 	-- 0 when whole, 1 when about to burst.
 	hurt: number,
-	-- Seconds since the last hit, and which way it knocked the case.
+	-- Seconds since the last blow, and where the recorded one is played: its -Z is away from you.
 	hit: number,
-	lean: Vector3,
-	settled: CFrame,
-	-- The gap that opens and glows as it gives way.
-	seam: BasePart?,
-	seamSize: Vector3,
-	seamColor: Color3,
-	seamMaterial: Enum.Material,
-	locked: boolean,
+	struck: CFrame,
+	gapes: boolean,
 	bar: Bar?,
 }
 local bags: { [number]: Bag } = {}
@@ -120,74 +131,100 @@ folder.Parent = workspace
 local top = Vector3.new(rules.chuteTop.x, rules.chuteTop.y, rules.chuteTop.z)
 local foot = Vector3.new(rules.chuteEnd.x, rules.chuteEnd.y, rules.chuteEnd.z)
 
-local function gild(model: Model)
-	for _, part in model:GetChildren() do
-		if part:IsA("BasePart") and (part.Name == "Body" or part.Name == "Corner") then
-			part.Color = rgb(236, 176, 62)
-			part.Material = Enum.Material.Foil
-		end
-	end
-	local body = model:FindFirstChild("Body") :: BasePart
-	Popups.sparkle:Clone().Parent = body
+-- A golden case has its own model. It sparkles and lights the floor.
+local GOLDEN = "GoldenCase"
+local function gild(case: CaseModel.Case)
+	local gold = case.model:FindFirstChild("Gold")
+	Popups.sparkle:Clone().Parent = gold
 	local light = Instance.new("PointLight")
 	light.Color = rgb(255, 208, 110)
 	light.Range = 9
 	light.Brightness = 1.6
-	light.Parent = body
+	light.Parent = gold
+end
+-- The model for a bag as it is now.
+local function dress(look: string, kind: string, gapes: boolean): CaseModel.Case
+	local name = if kind == "golden" then GOLDEN else look
+	local case = if gapes then CaseModel.gaping(name) else CaseModel.whole(name)
+	if kind == "golden" then
+		gild(case)
+	end
+	for _, item in case.items do
+		-- You can walk through luggage, except the heavy trunk.
+		item.part.CanCollide = item.piece == "Solid"
+	end
+	return case
 end
 
 arrived.OnClientEvent:Connect(function(list: { FloorThree.Case })
-	for _, case in list do
-		local model = models:WaitForChild(case.look):Clone() :: Model
-		if case.kind == "golden" then
-			gild(model)
-		end
-		for _, part in model:GetDescendants() do
-			if part:IsA("BasePart") then
-				-- You can walk through luggage, except the heavy trunk.
-				part.CanCollide = part.CanCollide and case.kind == "trunk"
-				part.CanQuery = false
-			end
-		end
-		local size = if case.kind == "big" then rules.bigSize else 1
-		local rest = CFrame.new(case.x, FLOOR, case.z) * CFrame.Angles(0, case.turn, 0)
-		if case.lying then
+	for _, arriving in list do
+		local size = if arriving.kind == "big" then rules.bigSize else 1
+		local floor = CFrame.new(arriving.x, FLOOR, arriving.z) * CFrame.Angles(0, arriving.turn, 0)
+		local rest = floor
+		if arriving.lying then
 			rest *= CFrame.new(0, 0.7 * size, 0) * CFrame.Angles(-math.pi / 2, 0, 0) * CFrame.new(
 				0,
 				-1.1 * size,
 				0
 			)
 		end
-		local seam: BasePart? = nil
-		for _, name in { "Seam", "Rim", "Frame", "Clasp", "Band" } do
-			seam = seam or model:FindFirstChild(name) :: BasePart?
-		end
-		local sliding = case.landsIn > 0
-		bags[case.id] = {
-			model = model,
-			look = case.look,
-			kind = case.kind,
+		local sliding = arriving.landsIn > 0
+		local hurt = 1 - arriving.left / arriving.tough
+		local gapes = CaseMotion.gapes(hurt)
+		local case = dress(arriving.look, arriving.kind, gapes)
+		bags[arriving.id] = {
+			case = case,
+			look = arriving.look,
+			kind = arriving.kind,
 			size = size,
+			floor = floor,
 			rest = rest,
+			lying = arriving.lying,
 			-- The later ones of a drop wait their turn behind the flaps.
-			since = os.clock() + case.landsIn - rules.slideSeconds,
+			since = os.clock() + arriving.landsIn - rules.slideSeconds,
 			sliding = sliding,
-			hurt = 1 - case.left / case.tough,
+			inChute = sliding,
+			hurt = hurt,
 			hit = 9,
-			lean = Vector3.zero,
-			settled = CFrame.new(),
-			seam = seam,
-			seamSize = if seam then seam.Size else Vector3.zero,
-			seamColor = if seam then seam.Color else Color3.new(),
-			seamMaterial = if seam then seam.Material else Enum.Material.Leather,
-			locked = true,
+			struck = floor,
+			gapes = gapes,
 			bar = nil,
 		}
-		model:ScaleTo(size)
-		model:PivotTo(if sliding then CFrame.new(top) else rest)
-		model.Parent = folder
+		CaseModel.put(case, if sliding then CFrame.new(top) else rest, Vector3.one * size)
+		CaseModel.flush()
+		case.model.Parent = folder
 	end
 end)
+
+-- The rubber flaps ---------------------------------------------------------------------------------
+type Hanging = { part: BasePart, offset: CFrame, track: Moves.Track }
+local flaps: { Hanging } = {}
+local chute = workspace:WaitForChild("FloorThree"):WaitForChild("Chute") :: Model
+for name, text in ChuteFlaps.tracks do
+	local flap = chute:WaitForChild(name) :: BasePart
+	table.insert(flaps, {
+		part = flap,
+		offset = flap:GetPivot():ToObjectSpace(flap.CFrame),
+		track = Moves.read(text, 7),
+	})
+end
+local flapRests: { CFrame } = {}
+for index, flap in flaps do
+	flapRests[index] = flap.part:GetPivot()
+end
+local FLAPS_LAST = (#flaps[1].track - 1) / ChuteFlaps.fps
+local flapAge = FLAPS_LAST
+local function swayFlaps(dt: number)
+	if flapAge >= FLAPS_LAST then
+		return
+	end
+	flapAge += dt
+	for index, flap in flaps do
+		flap.part.CFrame = flapRests[index]
+			* place(Moves.at(flap.track, flapAge * ChuteFlaps.fps))
+			* flap.offset
+	end
+end
 
 local FALL = 0.42 -- the share of the slide spent on the chute
 local function slide(bag: Bag, now: number)
@@ -201,9 +238,16 @@ local function slide(bag: Bag, now: number)
 		local along = 1 - (1 - (k - FALL) / (1 - FALL)) ^ 2.4
 		at = foot:Lerp(bag.rest.Position, along)
 	end
+	if bag.inChute and at.X < 24.4 then
+		-- Out through the flaps.
+		bag.inChute = false
+		if here() then
+			flapAge = 0
+		end
+	end
 	if k == 1 then
 		bag.sliding = false
-		bag.model:PivotTo(bag.rest)
+		CaseModel.put(bag.case, bag.rest, Vector3.one * bag.size)
 		if here() then
 			Sounds.play(
 				"land",
@@ -215,41 +259,160 @@ local function slide(bag: Bag, now: number)
 	end
 	local slope = math.clamp(1 - (k - FALL * 0.8) / 0.12, 0, 1) * 0.5
 	local spin = CFrame.Angles(0, (1 - k) ^ 2 * 7, slope)
-	bag.model:PivotTo(CFrame.new(at) * spin * bag.rest.Rotation)
+	CaseModel.put(bag.case, CFrame.new(at) * spin * bag.rest.Rotation, Vector3.one * bag.size)
 end
 
-local HOP = 0.34
-local function react(bag: Bag)
-	local k = math.min(bag.hit / HOP, 1)
-	local heavy = bag.kind == "trunk"
-	local jump = 4 * k * (1 - k) * (if heavy then 0.12 else 1.1)
-	local shake = math.sin(bag.hit * 55) * (1 - k) * (if heavy then 0.05 else 0.12)
-	local lean = bag.lean * math.sin(k * math.pi) * (if heavy then 0.04 else 0.4)
-	-- It swells at the hit and stays a little fatter each time.
-	local swell = 1 + bag.hurt * (if heavy then 0.05 else 0.13) + 0.14 * (1 - k) ^ 2
-	if heavy then
-		swell = 1 + bag.hurt * 0.05 + 0.02 * (1 - k) ^ 2
+local blows: { [string]: Moves.Track } = {}
+for kind, text in CaseHits.tracks do
+	blows[kind] = Moves.read(text, 10)
+end
+local function blowsOf(bag: Bag): Moves.Track
+	return if bag.kind == "trunk" then blows.trunk else blows.suitcase
+end
+-- One row of the recorded blows, played away from whoever struck it.
+local function toss(bag: Bag, row: { number })
+	local stretch = stretched(row)
+	if bag.lying then
+		-- What is up for the room is the side it lies on.
+		stretch = Vector3.new(stretch.X, stretch.Z, stretch.Y)
 	end
-	bag.model:ScaleTo(bag.size * swell)
-	bag.model:PivotTo(
-		CFrame.new(bag.rest.Position + Vector3.new(0, jump, 0))
-			* CFrame.Angles(lean.Z + shake, 0, -lean.X + shake)
-			* bag.settled
-			* bag.rest.Rotation
+	local at = place(row)
+	-- A big one jumps higher.
+	at = at.Rotation + at.Position * bag.size
+	CaseModel.put(
+		bag.case,
+		bag.struck * at * bag.struck:ToObjectSpace(bag.rest),
+		stretch * bag.size
 	)
 end
+local function react(bag: Bag)
+	local from, to = CaseMotion.blow(bag.hurt)
+	toss(bag, Moves.at(blowsOf(bag), math.min(from + bag.hit, to - 1 / 60) * CaseHits.fps))
+end
 
--- The deeper the damage, the wider the lid gapes, with the light of the keys inside.
-local function gape(bag: Bag)
-	local seam = bag.seam
-	if not seam then
-		return
+-- The bursts ---------------------------------------------------------------------------------------
+type Burst = {
+	bag: Bag,
+	age: number,
+	kind: string,
+	crowd: number,
+	pieces: CaseModel.Case?,
+	spilled: boolean,
+}
+type Break = {
+	opens: number,
+	spill: number,
+	fps: number,
+	middle: { [string]: Vector3 },
+	tracks: { [string]: Moves.Track },
+}
+local breaks: { [string]: Break } = {}
+for kind, burst in CaseBursts do
+	local middle, tracks = {}, {}
+	for piece, at in burst.middle do
+		middle[piece] = Vector3.new(at[1], at[2], at[3])
+		tracks[piece] = Moves.read(burst.pieces[piece], 10)
 	end
-	local glow = bag.hurt ^ 1.5
-	local scale = bag.model:GetScale()
-	seam.Size = bag.seamSize * scale + Vector3.new(0.03, 0.34 * glow, 0.03)
-	seam.Color = bag.seamColor:Lerp(GLOW, math.min(glow * 1.6, 1))
-	seam.Material = if glow > 0.12 then Enum.Material.Neon else bag.seamMaterial
+	breaks[kind] = {
+		opens = burst.opens,
+		spill = burst.spill,
+		fps = burst.fps,
+		middle = middle,
+		tracks = tracks,
+	}
+end
+local bursts: { Burst } = {}
+local LIMIT = 170 -- parts of broken cases at once
+local broken = 0
+local FADE = 0.35
+
+local function burst(bag: Bag, crowd: number)
+	table.insert(bursts, {
+		bag = bag,
+		age = 0,
+		kind = if bag.kind == "trunk" then "trunk" else "suitcase",
+		crowd = crowd,
+		pieces = nil,
+		spilled = false,
+	})
+end
+
+local function scatter(item: Burst, case: CaseModel.Case, how: Break)
+	local bag = item.bag
+	local t = item.age - how.opens
+	local frame = t * how.fps
+	-- One that lay on its side rights itself as it flies apart.
+	local lies = bag.floor:ToObjectSpace(bag.rest):Lerp(CFrame.new(), math.min(t / 0.4, 1))
+	local settle = math.min(t / 0.6, 1)
+	local done: { [string]: boolean } = {}
+	for _, part in case.items do
+		local name = part.piece
+		if done[name] then
+			continue
+		end
+		done[name] = true
+		-- A hat box has a bow where a suitcase has its handle.
+		local known = if how.tracks[name] then name else "Handle"
+		local row = Moves.at(how.tracks[known], frame)
+		local at = place(row)
+		-- From this case's own middle, though it is another shape than the recorded one.
+		local shift = part.middle - how.middle[known]
+		shift = Vector3.new(shift.X, shift.Y * (1 - settle), shift.Z)
+		local spot = (at.Position + shift) * bag.size
+		CaseModel.put(
+			case,
+			bag.floor * lies * (at.Rotation + spot),
+			stretched(row) * bag.size,
+			name
+		)
+	end
+	local left = CaseMotion.lies(item.crowd, item.kind == "trunk") - t
+	if left < FADE then
+		for _, part in case.items do
+			part.part.Transparency = math.clamp(1 - left / FADE, 0, 1)
+		end
+	end
+end
+
+local function stepBursts(dt: number)
+	for index = #bursts, 1, -1 do
+		local item = bursts[index]
+		local bag, how = item.bag, breaks[item.kind]
+		item.age += dt
+		if not item.spilled and item.age >= how.spill then
+			item.spilled = true
+			Belongings.spill(bag.look, bag.floor.Position, item.crowd, bag.size)
+		end
+		local case = item.pieces
+		if not case and item.age >= how.opens then
+			bag.case.model:Destroy()
+			local fresh = CaseModel.pieces(if bag.kind == "golden" then GOLDEN else bag.look)
+			if broken + #fresh.items <= LIMIT then
+				broken += #fresh.items
+				fresh.model.Parent = folder
+				case, item.pieces = fresh, fresh
+			else
+				fresh.model:Destroy()
+			end
+		end
+		if case then
+			scatter(item, case, how)
+		elseif item.age < how.opens then
+			-- It swells and shakes until the locks give.
+			toss(bag, Moves.at(blowsOf(bag), (4 * CaseMotion.BLOW + item.age) * CaseHits.fps))
+		end
+		if
+			item.spilled
+			and item.age - how.opens >= CaseMotion.lies(item.crowd, item.kind == "trunk")
+		then
+			if case then
+				broken -= #case.items
+				case.model:Destroy()
+			end
+			bursts[index] = bursts[#bursts]
+			bursts[#bursts] = nil
+		end
+	end
 end
 
 -- Keys flying to the player ------------------------------------------------------------------------
@@ -269,7 +432,7 @@ local function throwKeys(at: Vector3, amount: number)
 	-- A fixed number at most, however much they are worth.
 	local count = math.min(amount, if amount >= 70 then 16 else 8, 40 - #keys)
 	for index = 1, count do
-		local parts, offsets = Belongings.key()
+		local parts, offsets = Belongings.looseKey()
 		local angle = math.random() * math.pi * 2
 		local out = 4 + math.random() * 6
 		table.insert(keys, {
@@ -337,18 +500,35 @@ end
 -- The hanging lamp, which swings when a trunk bursts -----------------------------------------------
 local lamp =
 	workspace:WaitForChild("FloorThree"):WaitForChild("Lights"):WaitForChild("HangingLamp") :: Model
-local lampRest = lamp:GetPivot()
-local lampSwing, lampAge = 0, 0
+local hook = lamp:GetPivot()
+-- The shade hangs from a loop in the cable and swings a little later than it.
+local LOOP = CFrame.new(0, -2.62, 0)
+local swings =
+	{ Cable = Moves.read(LampSwing.tracks.Cable, 7), Shade = Moves.read(LampSwing.tracks.Shade, 7) }
+local lampParts: { { part: BasePart, offset: CFrame, shade: boolean } } = {}
+for _, part in lamp:GetChildren() do
+	if part:IsA("BasePart") and part.Name ~= "CeilingRose" then
+		local shade = part.Name ~= "Cable"
+		table.insert(lampParts, {
+			part = part,
+			offset = (if shade then hook * LOOP else hook):ToObjectSpace(part.CFrame),
+			shade = shade,
+		})
+	end
+end
+local LAMP_LAST = (#swings.Cable - 1) / LampSwing.fps
+local lampAge = LAMP_LAST
 local function swingLamp(dt: number)
-	if lampSwing == 0 then
+	if lampAge >= LAMP_LAST then
 		return
 	end
 	lampAge += dt
-	local angle = lampSwing * math.exp(-lampAge * 0.55) * math.sin(lampAge * 3.4)
-	if lampAge > 9 then
-		lampSwing, angle = 0, 0
+	local frame = lampAge * LampSwing.fps
+	local cable = hook * place(Moves.at(swings.Cable, frame))
+	local shade = cable * LOOP * place(Moves.at(swings.Shade, frame))
+	for _, item in lampParts do
+		item.part.CFrame = (if item.shade then shade else cable) * item.offset
 	end
-	lamp:PivotTo(lampRest * CFrame.Angles(angle * 0.6, 0, angle))
 end
 
 -- The circle on the floor --------------------------------------------------------------------------
@@ -425,9 +605,9 @@ end)
 local function strike(hits: { FloorThree.Hit })
 	local root = rootNow()
 	local from = if root then root.Position else Vector3.zero
-	local bursts, trunkBurst = 0, false
+	local crowd, trunkBurst = 0, false
 	for _, hit in hits do
-		bursts += if hit.keys and bags[hit.id] then 1 else 0
+		crowd += if hit.keys and bags[hit.id] then 1 else 0
 	end
 	waveAge = 0
 	local ordinary, big, trunk = false, false, false
@@ -438,12 +618,13 @@ local function strike(hits: { FloorThree.Hit })
 		end
 		local away = bag.rest.Position - from
 		away = Vector3.new(away.X, 0, away.Z)
-		bag.lean = if away.Magnitude > 0.1 then away.Unit else Vector3.xAxis
+		away = if away.Magnitude > 0.1 then away.Unit else Vector3.xAxis
+		bag.struck = CFrame.lookAlong(bag.floor.Position, away)
 		bag.hurt = 1 - hit.left / hit.tough
 		bag.hit = 0
 		bag.sliding = false
 		local bar = bag.bar
-			or newBar(bag.model, if hit.kind == "trunk" then 5.5 else 2.4 * bag.size)
+			or newBar(bag.case.model, if hit.kind == "trunk" then 5.5 else 2.4 * bag.size)
 		bag.bar = bar
 		bar.quiet = 0
 		if hit.kind == "trunk" then
@@ -451,35 +632,25 @@ local function strike(hits: { FloorThree.Hit })
 		else
 			ordinary = true
 			big = big or hit.kind == "big"
-			-- Each hit leaves it a little more crooked.
-			bag.settled = CFrame.Angles(
-				(math.random() - 0.5) * 0.16 * bag.hurt,
-				0,
-				(math.random() - 0.5) * 0.16 * bag.hurt
-			)
-		end
-		if bag.locked and bag.hurt >= 0.55 then
-			-- The lock gives up first.
-			bag.locked = false
-			local lock = bag.model:FindFirstChild(if hit.kind == "trunk" then "Padlock" else "Lock")
-			if lock and lock:IsA("BasePart") then
-				Belongings.fling(lock, -bag.lean)
-				Sounds.play("clink", 0.7, 0.8)
-			end
 		end
 		local pay = hit.keys
+		if not pay and not bag.gapes and CaseMotion.gapes(bag.hurt) then
+			-- The lock gives up first: the lid stands open, with the light of the keys inside.
+			bag.gapes = true
+			local before = bag.case.model
+			bag.case = dress(bag.look, bag.kind, true)
+			CaseModel.put(bag.case, bag.rest, Vector3.one * bag.size)
+			bag.case.model.Parent = folder
+			before:Destroy()
+			Sounds.play("clink", 0.7, 0.8)
+		end
 		if pay then
 			bags[hit.id] = nil
 			bar.spot:Destroy()
-			local seam = bag.seam
-			if seam then
-				seam.Color, seam.Material = bag.seamColor, bag.seamMaterial
-			end
-			local at = Vector3.new(bag.rest.X, FLOOR + 1, bag.rest.Z)
+			local at = bag.floor.Position + Vector3.yAxis
 			trunkBurst = trunkBurst or hit.kind == "trunk"
 			throwKeys(at, pay)
-			Belongings.spill(bag.look, at, bursts, bag.size)
-			Belongings.shatter(bag.model, bursts)
+			burst(bag, crowd)
 			local golden = hit.kind == "golden"
 			Popups.show(
 				at + Vector3.new(0, 1.6, 0),
@@ -495,7 +666,7 @@ local function strike(hits: { FloorThree.Hit })
 		Sounds.play("jam", 0.75 + math.random() * 0.1, 0.45)
 		Sounds.play("keys", 0.7, 0.35) -- something rattles inside
 	end
-	if bursts > 0 then
+	if crowd > 0 then
 		-- The locks snap, then the cloth.
 		Sounds.play("press", 1.5 + math.random() * 0.2, 0.7)
 		Sounds.play("rip", 0.85 + math.random() * 0.25, 1)
@@ -503,7 +674,7 @@ local function strike(hits: { FloorThree.Hit })
 	if trunkBurst then
 		Sounds.play("crack", 0.8, 1)
 		Sounds.play("bell", 0.75, 0.5)
-		lampSwing, lampAge = math.rad(17), 0
+		lampAge = 0
 	end
 end
 
@@ -563,13 +734,15 @@ RunService.PreRender:Connect(function(dt)
 		end
 		if bag.sliding then
 			slide(bag, now)
-		elseif bag.hit < HOP then
+		elseif bag.hit < CaseMotion.BLOW then
 			bag.hit += dt
 			react(bag)
-			gape(bag)
 		end
 	end
+	stepBursts(dt)
+	CaseModel.flush()
 	flyKeys(dt, root)
 	Belongings.step(dt)
 	swingLamp(dt)
+	swayFlaps(dt)
 end)

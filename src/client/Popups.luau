@@ -104,4 +104,49 @@ function Popups.show(at: Vector3, text: string, big: boolean)
 	popup.spray:Emit(if big then 45 else 8)
 end
 
+-- What you collect ends in a few sparks at your chest; a golden coin also in a ring of light.
+local chest = Instance.new("Part")
+chest.Size = Vector3.one * 0.1
+chest.Transparency = 1
+chest.Anchored = true
+chest.CanCollide, chest.CanTouch, chest.CanQuery = false, false, false
+chest.Parent = folder
+local arrival = sparkle:Clone()
+arrival.Enabled = false
+arrival.Drag = 6
+arrival.Parent = chest
+local ringGui = Instance.new("BillboardGui")
+ringGui.LightInfluence = 0
+ringGui.Enabled = false
+ringGui.Parent = chest
+local ring = Instance.new("Frame")
+ring.AnchorPoint = Vector2.new(0.5, 0.5)
+ring.Position = UDim2.fromScale(0.5, 0.5)
+ring.Size = UDim2.fromScale(0.9, 0.9)
+ring.BackgroundTransparency = 1
+ring.Parent = ringGui
+local round = Instance.new("UICorner")
+round.CornerRadius = UDim.new(0.5, 0)
+round.Parent = ring
+local glow = Instance.new("UIStroke")
+glow.Thickness = 4
+glow.Color = GOLD
+glow.Parent = ring
+
+function Popups.arrive(at: Vector3, golden: boolean)
+	chest.Position = at
+	arrival.Size = NumberSequence.new(if golden then 0.6 else 0.3, 0)
+	arrival.Lifetime = if golden then NumberRange.new(0.35, 0.5) else NumberRange.new(0.15, 0.2)
+	arrival.Speed = if golden then NumberRange.new(9, 14) else NumberRange.new(7, 11)
+	arrival:Emit(if golden then 16 else 4)
+	if golden then
+		ringGui.Enabled = true
+		ringGui.Size = UDim2.fromScale(0.5, 0.5)
+		glow.Transparency = 0.2
+		local spread = TweenInfo.new(0.5, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
+		TweenService:Create(ringGui, spread, { Size = UDim2.fromScale(5.6, 5.6) }):Play()
+		TweenService:Create(glow, TweenInfo.new(0.5), { Transparency = 1 }):Play()
+	end
+end
+
 return Popups

@@ -4,9 +4,13 @@ local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Storage = game:GetService("ReplicatedStorage")
-local TweenService = game:GetService("TweenService")
 local Balance = require(Storage:WaitForChild("Shared"):WaitForChild("Balance"))
+local BulbFlight = require(Storage.Shared:WaitForChild("BulbFlight"))
 local FloorTwo = require(Storage.Shared:WaitForChild("FloorTwo"))
+local GeneratorMotion = require(Storage.Shared:WaitForChild("GeneratorMotion"))
+local Moves = require(Storage.Shared:WaitForChild("Moves"))
+local BulbModel = require(script.Parent:WaitForChild("BulbModel"))
+local pop = require(script.Parent:WaitForChild("moves"):WaitForChild("BulbPop"))
 local rig = require(script.Parent:WaitForChild("Rig"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
 local found = Storage:WaitForChild("BulbFound") :: RemoteEvent
@@ -15,7 +19,7 @@ local rules = Balance.floorTwo
 
 local rgb = Color3.fromRGB
 local room = workspace:WaitForChild("FloorTwo")
-local machine = room:WaitForChild("Generator")
+local machine = room:WaitForChild("Generator") :: Model
 
 local function rootNow(): (BasePart?, Humanoid?)
 	local character = player.Character
@@ -27,39 +31,44 @@ local function rootNow(): (BasePart?, Humanoid?)
 end
 
 -- The sockets ---------------------------------------------------------------------------------
-type Socket = { bulb: BasePart, light: Light, full: number, color: Color3, lit: boolean }
+type Socket = {
+	name: string,
+	seat: CFrame,
+	-- The bulb that sits in it: a dead one until the first of its kind is found.
+	bulb: BulbModel.Bulb,
+	light: Light,
+	full: number,
+	color: Color3,
+	-- Found already, and burning steadily: the flight and the lighting are over.
+	lit: boolean,
+	steady: boolean,
+}
 local sockets: { [string]: Socket } = {}
 for _, bulb in rules.bulbs do
 	local name = string.upper(string.sub(bulb.key, 1, 1)) .. string.sub(bulb.key, 2)
-	local part = room:WaitForChild("Sockets"):WaitForChild(name):WaitForChild("Bulb") :: BasePart
+	local model = room:WaitForChild("Sockets"):WaitForChild(name)
+	local part = model:WaitForChild("Bulb") :: BasePart
 	local light = part:WaitForChild("PointLight") :: PointLight
+	local lamp = BulbModel.wrap(name, model:WaitForChild("Lamp") :: Model)
 	sockets[bulb.key] = {
-		bulb = part,
+		name = name,
+		seat = lamp.seat,
+		bulb = lamp,
 		light = light,
 		full = light.Brightness,
 		color = part:GetAttribute("LitColor") :: Color3,
 		lit = false,
+		steady = false,
 	}
 end
-local DARK_GLASS = rgb(28, 40, 38)
 local SPENT = rgb(150, 138, 118)
 
-local function setSocket(socket: Socket, power: number)
-	socket.light.Enabled = power > 0
-	socket.light.Brightness = socket.full * power
-	socket.bulb.Material = if power > 0 then Enum.Material.Neon else Enum.Material.Glass
-	socket.bulb.Color = if power > 0 then socket.color else DARK_GLASS
-end
-
-local function lightUp(key: string)
-	local socket = sockets[key]
-	Sounds.play("press", 0.8, 0.8)
-	for _, power in { 1.6, 0, 0.7, 0, 1.4 } do
-		setSocket(socket, power)
-		task.wait(0.05 + math.random() * 0.05)
-	end
-	setSocket(socket, 1)
-	Sounds.play("bell", if key == "window" then 0.8 else 1.1, 0.6)
+-- `onRoom` is how much of it falls on the room, when that is not the same.
+local function setSocket(socket: Socket, power: number, onRoom: number?)
+	local falls = onRoom or power
+	socket.light.Enabled = falls > 0
+	socket.light.Brightness = socket.full * falls
+	BulbModel.glow(socket.bulb, power)
 end
 
 -- What comes out of the machine -----------------------------------------------------------------
@@ -68,30 +77,47 @@ folder.Name = "FoundBulbs"
 folder.Parent = workspace
 local TOP = Vector3.new(rules.zone.x, rules.zone.y + 3, rules.zone.z)
 
--- A rarer bulb is bigger and flashes brighter. Several at once share one label per kind.
+-- Seconds into the flight, and how it moves: recorded for each bulb, from the machine's cup.
+local marks, FPS = pop.marks, pop.fps
+local glow = Moves.read(pop.glow, 1)
+local flights: { [string]: { bulb: Moves.Track, dead: Moves.Track } } = {}
+for _, socket in sockets do
+	flights[socket.name] = {
+		bulb = Moves.read(pop.tracks[socket.name], 7),
+		dead = Moves.read(pop.dead[socket.name], 8),
+	}
+end
+
+-- A rarer bulb flashes brighter. Several at once share one label per kind.
 -- An amount of 0 is one more than you can have: dim, with no bonus.
-local function show(rank: number, amount: number, new: boolean): (BasePart, BillboardGui)
+local function show(rank: number, amount: number, new: boolean): (BulbModel.Bulb, BasePart, Light)
 	local bulb = rules.bulbs[rank]
-	local part = Instance.new("Part")
-	part.Shape = Enum.PartType.Ball
-	part.Size = Vector3.one * ((if new then 1 else 0.6) + 0.08 * rank)
-	part.Color = if amount > 0 then sockets[bulb.key].color else SPENT
-	part.Material = if amount > 0 then Enum.Material.Neon else Enum.Material.Glass
-	part.Anchored = true
-	part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = false, false, false, false
-	part.Position = TOP
-	part.Parent = folder
+	local socket = sockets[bulb.key]
+	local lamp = BulbModel.make(socket.name)
+	if amount == 0 then
+		local glass = lamp.model:FindFirstChild("Glass") :: BasePart
+		glass.Color = SPENT
+	end
+	lamp.model.Parent = folder
+	-- The label and the flash stay upright beside the bulb, which turns over as it flies.
+	local mark = Instance.new("Part")
+	mark.Name = "Mark"
+	mark.Size = Vector3.one * 0.2
+	mark.Transparency = 1
+	mark.Anchored = true
+	mark.CanCollide, mark.CanTouch, mark.CanQuery, mark.CastShadow = false, false, false, false
+	mark.Position = TOP
+	mark.Parent = folder
 	local flash = Instance.new("PointLight")
-	flash.Color = part.Color
+	flash.Color = if amount > 0 then socket.color else SPENT
 	flash.Range = 8 + 4 * rank
-	flash.Brightness = if amount > 0 then 0.6 + 0.7 * rank else 0
-	flash.Parent = part
-	TweenService:Create(flash, TweenInfo.new(0.3 + 0.12 * rank), { Brightness = 0 }):Play()
+	flash.Brightness = 0
+	flash.Parent = mark
 	local gui = Instance.new("BillboardGui")
 	gui.Size = UDim2.fromOffset(320, 84)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, 1.9, 0)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, 2.4, 0)
 	gui.LightInfluence = 0
-	gui.Parent = part
+	gui.Parent = mark
 	local function line(text: string, y: number, size: number, color: Color3)
 		local label = Instance.new("TextLabel")
 		label.BackgroundTransparency = 1
@@ -113,7 +139,7 @@ local function show(rank: number, amount: number, new: boolean): (BasePart, Bill
 			.. (if amount > 1 then `  x{amount}` else ""),
 		0,
 		if new then 30 else 22,
-		sockets[bulb.key].color
+		socket.color
 	)
 	line(
 		if amount > 0 then `+{coins}% coins   +{luck}% luck` else "MAX",
@@ -121,16 +147,7 @@ local function show(rank: number, amount: number, new: boolean): (BasePart, Bill
 		18,
 		rgb(255, 244, 205)
 	)
-	return part, gui
-end
-
-local function over(seconds: number, change: (number) -> ())
-	local started = os.clock()
-	repeat
-		local k = math.min((os.clock() - started) / seconds, 1)
-		change(k)
-		RunService.PreRender:Wait()
-	until k >= 1
+	return lamp, mark, flash
 end
 
 local pace = rules.upgrades[1]
@@ -139,11 +156,25 @@ local function findSeconds(): number
 end
 
 local sinceFind, wait = 0, rules.firstFindSeconds
+local motion = GeneratorMotion.new()
+
+-- Runs `change` every frame with the seconds since the start, until `seconds` have passed.
+local function during(seconds: number, change: (number) -> ())
+	local started = os.clock()
+	local t = 0
+	repeat
+		t = math.min(os.clock() - started, seconds)
+		change(t)
+		RunService.PreRender:Wait()
+	until t >= seconds
+end
+
 local function fly(rank: number, amount: number, side: number, lift: number)
-	local key = rules.bulbs[rank].key
-	local new = not sockets[key].lit
-	sockets[key].lit = true
-	local part, gui = show(rank, amount, new)
+	local socket = sockets[rules.bulbs[rank].key]
+	local flight = flights[socket.name]
+	local new = not socket.lit
+	socket.lit = true
+	local bulb, mark, flash = show(rank, amount, new)
 	-- Deeper for rarer bulbs, with a bell under the rarest.
 	Sounds.play(
 		"clink",
@@ -153,37 +184,64 @@ local function fly(rank: number, amount: number, side: number, lift: number)
 	if rank >= 4 and amount > 0 then
 		Sounds.play("bell", 0.95 - 0.08 * rank, 0.5)
 	end
-	over(0.35, function(k)
-		local rise = 1 - (1 - k) ^ 2
-		part.Position = TOP + Vector3.new(side * rise, (1.8 + lift) * rise, 0)
+	local row = Vector3.new(side, lift, 0)
+	local burst = 0.3 + 0.12 * rank
+	local bright = if amount > 0 then 0.6 + 0.7 * rank else 0
+	-- One you have already goes no further than the top.
+	during(if new then marks.seated else marks.shoot, function(t)
+		local frame = t * FPS
+		local place = socket.seat * BulbModel.place(Moves.at(flight.bulb, frame))
+		place += row * BulbFlight.aside(t, marks)
+		if not new then
+			bulb.model:ScaleTo(math.max(BulbFlight.size(t, marks), 0.02))
+		end
+		bulb.model:PivotTo(place)
+		mark.Position = place.Position
+		flash.Brightness = bright * math.max(0, 1 - t / burst)
+		if amount > 0 then
+			BulbModel.glow(bulb, Moves.at(glow, frame)[1])
+		end
+		if new then
+			-- The dead one works loose and drops out of the way.
+			local dead = Moves.at(flight.dead, frame)
+			socket.bulb.model:ScaleTo(math.max(dead[8], 0.02))
+			socket.bulb.model:PivotTo(socket.seat * BulbModel.place(dead))
+		end
 	end)
 	if new then
-		task.wait(0.7)
-		local from, to = part.Position, sockets[key].bulb.Position
-		over(0.75, function(k)
-			local eased = TweenService:GetValue(k, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-			part.Position = from:Lerp(to, eased) + Vector3.new(0, 3 * eased * (1 - eased), 0)
+		-- From here the socket's own bulb takes over, in the same place.
+		socket.bulb.model:ScaleTo(1)
+		socket.bulb.model:PivotTo(socket.seat)
+		bulb.model:Destroy()
+		local clicked = false
+		during((#glow - 1) / FPS - marks.seated, function(t)
+			t += marks.seated
+			local power = Moves.at(glow, t * FPS)[1]
+			if power > 0.5 and not clicked then
+				clicked = true
+				Sounds.play("press", 0.8, 0.8)
+			end
+			setSocket(socket, power, if t < marks.seated + 0.05 then 0 else power)
+			if t >= marks.on and mark.Name == "Mark" then
+				mark.Name = "Lit"
+				Sounds.play("bell", if socket.name == "Window" then 0.8 else 1.1, 0.6)
+			end
 		end)
-		part.Transparency = 1
-		task.spawn(lightUp, key)
-		task.wait(0.8)
-	else
-		task.wait(0.45)
-		local size = part.Size
-		over(0.25, function(k)
-			part.Size = size * (1 - k)
-		end)
+		setSocket(socket, 1)
+		socket.steady = true
 	end
-	gui:Destroy()
-	part:Destroy()
+	bulb.model:Destroy()
+	mark:Destroy()
 end
 
 local function restoreSockets()
 	if player:GetAttribute("Repaired") then
 		for key, socket in sockets do
 			if ((player:GetAttribute("bulb_" .. key) :: number?) or 0) > 0 then
-				socket.lit = true
-				setSocket(socket, 1)
+				if not socket.lit then
+					socket.lit, socket.steady = true, true
+					setSocket(socket, 1)
+				end
 			end
 		end
 	end
@@ -193,6 +251,7 @@ restoreSockets()
 
 found.OnClientEvent:Connect(function(keys: { string }, extras: { string })
 	sinceFind, wait = 0, findSeconds()
+	motion:found()
 	local amounts, kinds = {} :: { [number]: number }, 0
 	for rank, bulb in rules.bulbs do
 		for _, key in keys do
@@ -232,11 +291,53 @@ for _, name in { "CrankFront", "CrankBack", "CrankLeft", "CrankRight" } do
 		stand = rest.Position - rest.LookVector * STAND - rest.RightVector * LEFT,
 	})
 end
-local needle = machine:WaitForChild("GaugeNeedle") :: BasePart
-local needleRest = needle.CFrame
-local marks: { BasePart } = {}
+-- What shakes: everything you see. The boxes you stand on and bump into stay still.
+-- Each part keeps its place from the point it turns about, and that point's place in the machine.
+type Moving = { part: BasePart, offset: CFrame, about: CFrame, handle: Model?, name: string }
+local base = machine:GetPivot()
+local moving: { Moving } = {}
+local movingParts: { BasePart }, places: { CFrame } = {}, {}
+for _, part in machine:GetDescendants() do
+	if part:IsA("BasePart") and part.Name ~= "Solid" then
+		local parent = part.Parent :: Instance
+		local handle = if parent ~= machine then parent :: Model else nil
+		local about = if handle then handle:GetPivot() else part:GetPivot()
+		table.insert(moving, {
+			part = part,
+			offset = about:ToObjectSpace(part.CFrame),
+			about = base:ToObjectSpace(about),
+			handle = handle,
+			name = part.Name,
+		})
+		table.insert(movingParts, part)
+		table.insert(places, part.CFrame)
+	end
+end
+-- The gauges lean back; their needles turn about the way the faces look.
+local FACE = Vector3.new(0, math.sin(math.rad(35)), math.cos(math.rad(35)))
+local function drawMachine(pose: GeneratorMotion.Pose)
+	local body = base
+		* CFrame.new(pose.x, pose.y, pose.z)
+		* CFrame.Angles(math.rad(pose.tipX), math.rad(pose.tipY), math.rad(pose.tipZ))
+	for index, item in moving do
+		local at = body * item.about
+		if item.handle then
+			at *= CFrame.Angles(0, 0, -pose.turn)
+		elseif item.name == "Drum" or item.name == "DrumCopper" then
+			at *= CFrame.Angles(-pose.drum, 0, 0)
+		elseif item.name == "Cup" then
+			at *= CFrame.new(0, pose.cup, 0)
+		elseif string.sub(item.name, 1, 6) == "Needle" then
+			local which = tonumber(string.sub(item.name, 7)) :: number
+			at *= CFrame.fromAxisAngle(FACE, math.rad(-120 * pose.needles[which]))
+		end
+		places[index] = at * item.offset
+	end
+	workspace:BulkMoveTo(movingParts, places, Enum.BulkMoveMode.FireCFrameChanged)
+end
+local line: { BasePart } = {}
 for _, mark in room:WaitForChild("CrankZone"):GetChildren() do
-	table.insert(marks, mark :: BasePart)
+	table.insert(line, mark :: BasePart)
 end
 local MARK, MARK_LIT = rgb(140, 104, 52), rgb(255, 208, 120)
 
@@ -352,27 +453,23 @@ local motor: AudioPlayer? = nil
 local lastTurn = 0
 local bright = Lighting.Ambient
 local DARK = rgb(38, 45, 48)
-local depth, glow = 0, 0
+local depth, lineLit = 0, 0
 RunService.PreRender:Connect(function(dt)
 	speed += ((if inZone then 1 else 0) - speed) * math.min(1, dt * (if inZone then 3 else 1.6))
-	if speed > 0.01 then
+	if inZone then
+		sinceFind = math.min(sinceFind + dt, wait)
+	end
+	if speed > 0.01 or not motion:resting() then
 		-- A faster crank turns faster.
-		turned += speed * dt * 6.2 * math.sqrt(pace.values[1] / findSeconds())
-		for _, handle in handles do
-			handle.model:PivotTo(handle.rest * CFrame.Angles(0, 0, -turned))
-		end
+		local pose = motion:step(dt, speed, sinceFind / wait, findSeconds())
+		turned = pose.turn
+		drawMachine(pose)
 		local turn = math.floor(turned / math.pi)
-		if turn ~= lastTurn then
+		if turn > lastTurn then
 			lastTurn = turn
 			Sounds.play("press", 0.5 + 0.1 * (turn % 2), 0.18 * speed)
 		end
 	end
-	if inZone then
-		sinceFind = math.min(sinceFind + dt, wait)
-	end
-	needle.CFrame = needleRest
-		* CFrame.Angles(0, 0, math.rad(65 - 130 * sinceFind / wait))
-		* CFrame.new(0, 0.13, 0)
 
 	local voice = motor
 	if inZone and not voice then
@@ -384,11 +481,25 @@ RunService.PreRender:Connect(function(dt)
 		voice.PlaybackSpeed = 0.3 + 0.16 * speed * math.sqrt(pace.values[1] / findSeconds())
 	end
 
-	local lit = math.clamp(glow + (if inZone then dt else -dt) * 4, 0, 1)
-	if lit ~= glow then
-		glow = lit
-		for _, mark in marks do
+	local lit = math.clamp(lineLit + (if inZone then dt else -dt) * 4, 0, 1)
+	if lit ~= lineLit then
+		lineLit = lit
+		for _, mark in line do
 			mark.Color = MARK:Lerp(MARK_LIT, lit)
+		end
+	end
+
+	-- The life in the lit bulbs, only while you are on their floor.
+	local height = workspace.CurrentCamera.CFrame.Position.Y
+	if height < -10 and height > -45 then
+		local now = os.clock()
+		for _, socket in sockets do
+			if socket.steady then
+				BulbModel.live(socket.bulb, now)
+				if socket.name == "Switchboard" then
+					setSocket(socket, BulbModel.flicker(now))
+				end
+			end
 		end
 	end
 
