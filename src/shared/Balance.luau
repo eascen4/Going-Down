@@ -483,5 +483,23 @@ return table.freeze({
 			-- Radians a second around the arena, for each bout.
 			speeds = { 0.4, 0.55, 0.7 },
 		},
+		music = {
+			-- How long each recording's eight bars last.
+			seconds = {
+				calm = 19,
+				sweep = 15.8,
+				breaking = 14.8,
+				["lap-1"] = 13.44,
+				["lap-2"] = 12.36,
+				["lap-3"] = 11.04,
+			},
+			-- A change needs this long to get ready, and blends over the end of the bar before it.
+			lead = 0.35,
+			blend = 0.16,
+			-- How long it takes to die: with the lights, under the last bells, and when you lose.
+			lights = 0.4,
+			last = 0.5,
+			lost = 2,
+		},
 	},
 })

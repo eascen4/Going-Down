@@ -13,6 +13,7 @@ type Clip = {
 	echo: boolean?,
 	-- Only loaded once the Night Guard's fight asks for it.
 	fight: boolean?,
+	music: boolean?,
 	-- Comes from the Night Guard himself.
 	his: boolean?,
 }
@@ -47,12 +48,12 @@ local clips: { [string]: Clip } = {
 	rain = { asset = 9112854469, volume = 0.3, voices = 1 }, -- PSE Rain On Water 1
 	thunder = { asset = 9120018411, volume = 0.9, voices = 2, seconds = 6 }, -- PSE Thunder Distant Rumble 1
 	-- The Night Guard's fight, made for this game. Volumes as in the preview the user approved.
-	calm = { asset = 115714697219148, volume = 1, voices = 1, fight = true },
-	sweep = { asset = 76560344009547, volume = 1, voices = 1, fight = true },
-	breaking = { asset = 81782582460852, volume = 1, voices = 1, fight = true },
-	["lap-1"] = { asset = 133289077783760, volume = 1, voices = 1, fight = true },
-	["lap-2"] = { asset = 133175392370824, volume = 1, voices = 1, fight = true },
-	["lap-3"] = { asset = 138105118716138, volume = 1, voices = 1, fight = true },
+	calm = { asset = 115714697219148, volume = 1, voices = 1, fight = true, music = true },
+	sweep = { asset = 76560344009547, volume = 1, voices = 1, fight = true, music = true },
+	breaking = { asset = 81782582460852, volume = 1, voices = 1, fight = true, music = true },
+	["lap-1"] = { asset = 133289077783760, volume = 1, voices = 1, fight = true, music = true },
+	["lap-2"] = { asset = 133175392370824, volume = 1, voices = 1, fight = true, music = true },
+	["lap-3"] = { asset = 138105118716138, volume = 1, voices = 1, fight = true, music = true },
 	six = { asset = 128108243100131, volume = 1, voices = 1, fight = true },
 	blackout = { asset = 116300121248030, volume = 1, voices = 1, fight = true },
 	marks = { asset = 134317664120009, volume = 0.89, voices = 1, fight = true },
@@ -121,15 +122,20 @@ function Sounds.fight(him: BasePart)
 		end
 	end
 end
--- Cuts off everything in the fight.
+-- Cuts off everything in the fight but its music.
 function Sounds.hush()
 	for name, clip in clips do
-		if clip.fight then
+		if clip.fight and not clip.music then
 			for _, voice in voices[name] do
 				voice:Stop()
 			end
 		end
 	end
+end
+
+-- For whoever plays it by the mixer's time.
+function Sounds.voice(name: string): AudioPlayer
+	return voices[name][1]
 end
 
 function Sounds.play(name: string, pitch: number?, loudness: number?)
@@ -228,7 +234,6 @@ function Sounds.loop(name: string): AudioPlayer
 	local voice = voices[name][1]
 	voice.Looping = true
 	voice.Volume = 0
-	voice.TimePosition = 0
 	voice:Play()
 	return voice
 end

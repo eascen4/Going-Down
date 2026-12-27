@@ -459,11 +459,12 @@ began.OnClientEvent:Connect(function(newPhase: NightGuard.Phase, started: number
 	phase, startedAt = newPhase, started
 	if fresh then
 		hint.Text = HINTS[newPhase.kind] or ""
-		if newPhase.kind == "sweep" or newPhase.kind == "circle" then
+		if newPhase.kind == "lost" then
+			GuardMusic.fade(rules.music.lost)
+		elseif newPhase.kind == "sweep" or newPhase.kind == "circle" then
 			Sounds.play("marks")
 		elseif newPhase.kind == "won" then
-			GuardMusic.cut()
-			Sounds.play("six")
+			GuardMusic.finish("six")
 		end
 	end
 	for index, pillar in newPhase.pillars do
@@ -668,7 +669,7 @@ local function playTake(now: NightGuard.Phase, t: number): Take
 	blinding.BackgroundTransparency = 1
 	if cue("scene", true) then
 		-- One recording for the whole scene, in step with it.
-		GuardMusic.cut()
+		GuardMusic.fade(rules.music.lights)
 		Sounds.hush()
 		Sounds.join("blackout", t)
 	end
@@ -893,7 +894,10 @@ RunService.PreRender:Connect(function(dt)
 	warned = beam.warning ~= nil
 
 	-- The music, and what he makes himself.
-	GuardMusic.play(NightGuard.trackAt(rules, now, t))
+	local track = NightGuard.trackAt(rules, now, t)
+	if track then
+		GuardMusic.play(track)
+	end
 	GuardMusic.step(dt)
 	local clock = os.clock()
 	if now.kind == "calm" or now.kind == "circle" or now.kind == "sweep" then
