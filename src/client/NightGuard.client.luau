@@ -98,7 +98,9 @@ end
 -- A fan of flat rays, cut off where a pillar stands, so what is dark is safe. It grows faint toward
 -- its own edges, on the lit side only.
 local FAR, SOFT = 118, math.rad(1.4)
-local WIDEST, THINNEST, STEPS = math.rad(2.5), 0.0015, 7
+local WIDEST, THINNEST, STEPS = math.rad(2.5), 0.0015, 14
+-- How bright the light still is at its very edge: enough to see where it starts to hurt.
+local EDGE = 0.19
 type Ray = { beam: Beam, from: Attachment, to: Attachment }
 local rays: { Ray } = {}
 local used = 0
@@ -214,8 +216,8 @@ local function drawLight(
 						long = math.min(long, along - math.sqrt(math.max(inside, 0)))
 					end
 				end
-				local shine = (1 - clear) * (0.25 + 0.75 * bright)
-				local later = (1 - clear) * (0.25 + 0.75 * beyond)
+				local shine = (1 - clear) * (EDGE + (1 - EDGE) * bright)
+				local later = (1 - clear) * (EDGE + (1 - EDGE) * beyond)
 				castRay(from, angle, wide / pieces / 2, long, 1 - shine, split, 1 - later, color)
 			end
 			start = cuts[index]
