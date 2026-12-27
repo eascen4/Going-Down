@@ -4,6 +4,7 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Storage = game:GetService("ReplicatedStorage")
+require(script.Parent.Playtest) -- a jump to him sets TestBoss
 if not RunService:IsStudio() or workspace:GetAttribute("TestBoss") ~= true then
 	return
 end

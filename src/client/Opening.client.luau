@@ -276,7 +276,9 @@ end
 local hidden: { ScreenGui } = {}
 local function hideScreens()
 	for _, screen in player.PlayerGui:GetChildren() do
-		local ours = screen == gui or string.sub(screen.Name, 1, 7) == "Loading"
+		local ours = screen == gui
+			or string.sub(screen.Name, 1, 7) == "Loading"
+			or screen.Name == "Playtest"
 		if screen:IsA("ScreenGui") and screen.Enabled and not ours then
 			screen.Enabled = false
 			table.insert(hidden, screen)
@@ -295,7 +297,9 @@ end
 RunService:BindToRenderStep("Opening", Enum.RenderPriority.Camera.Value + 1, function(dt)
 	hideCharacter(1)
 	hideScreens()
-	UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+	UserInputService.MouseBehavior = if player:GetAttribute("PlaytestOpen")
+		then Enum.MouseBehavior.Default
+		else Enum.MouseBehavior.LockCenter
 
 	local step = math.min(dt, 1 / 30)
 	moveSpeed += (-STIFF * move - LOOSE * moveSpeed) * step
