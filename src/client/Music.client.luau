@@ -131,6 +131,7 @@ RunService.PreRender:Connect(function()
 		and player:GetAttribute("InScene") == false
 	local news = tune:step(os.clock(), {
 		floor = if plays then here else nil,
+		left = here ~= tune.floor,
 		ghost = player:GetAttribute("Sweeper") == true,
 		rolling = player:GetAttribute("Rolling") == true,
 	})

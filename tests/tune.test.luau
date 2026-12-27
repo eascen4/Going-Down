@@ -120,6 +120,14 @@ for _, item in run(tune, 30.05, 30, { floor = 2 }) do
 	assert(item.floor == 2 and item.at > 30 + rules.wait, "two floors at once")
 end
 
+-- The Teleport ride takes about a second, and is on the other floor halfway. The old floor's music is
+-- gone before its doors open.
+tune = Tune.new(rules, math.random)
+run(tune, 0, 20, { floor = 4 })
+run(tune, 20.05, 0.4, {})
+run(tune, 20.5, 0.45, { left = true })
+assert(tune.level == 0, `still at {tune.level} when the doors open`)
+
 -- Badge rolls: quieter while they last, never silent, and the phrases keep coming.
 tune = Tune.new(rules, math.random)
 run(tune, 0, 20, { floor = 4 })

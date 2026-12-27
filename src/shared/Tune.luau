@@ -9,14 +9,16 @@ export type Rules = {
 	first: number,
 	fadeIn: number,
 	fadeOut: number,
+	leave: number,
 	rest: Range,
 	hintEvery: Range,
 	answer: { floor: number, every: Range, delay: number, level: number },
 	rolling: { level: number, down: number, up: number },
 	floors: { { phrases: { Clip }, hint: Clip? } },
 }
--- `floor` is nil while nothing should play, such as during a scene.
-export type Scene = { floor: number?, ghost: boolean?, rolling: boolean? }
+-- `floor` is nil while nothing should play, such as during a scene. `left` is whether the player is off the
+-- floor that still sounds.
+export type Scene = { floor: number?, left: boolean?, ghost: boolean?, rolling: boolean? }
 -- Phrases by number. The one after the last ordinary phrase is the hint of the waltz.
 export type News = { phrase: number?, answer: number? }
 
@@ -95,7 +97,7 @@ function Tune.new(rules: Rules, random: (number?, number?) -> number)
 		end
 		if self.floor ~= nil and self.floor ~= wanted then
 			answer = nil
-			fade = approach(fade, 0, dt / rules.fadeOut)
+			fade = approach(fade, 0, dt / (if scene.left then rules.leave else rules.fadeOut))
 			if fade == 0 then
 				self.floor = nil
 			end

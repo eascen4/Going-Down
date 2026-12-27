@@ -124,6 +124,8 @@ return table.freeze({
 		first = 1.3,
 		fadeIn = 1.5,
 		fadeOut = 1.65,
+		-- What is left of it once the player is on another floor: Teleport's ride takes only a second.
+		leave = 0.5,
 		-- From the end of a phrase's recording to the next one. The end is so soft that it sounds like 10.
 		rest = { 7, 8 },
 		-- After how many phrases a hint of the bosses' waltz comes.
