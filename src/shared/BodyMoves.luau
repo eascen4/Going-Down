@@ -11,14 +11,14 @@ function BodyMoves.swing(count: number, heavy: boolean): "Trunk" | "Right" | "Ov
 end
 
 -- What a swing aims at: the trunk if it is hit, or else the nearest case.
-type Target = { kind: string, x: number, z: number }
-function BodyMoves.aim<T>(hits: { T & Target }, x: number, z: number): (T & Target)?
-	local best, least = nil, math.huge
-	for _, hit in hits do
+function BodyMoves.aim<T>(hits: { T }, x: number, z: number): T?
+	local best: T?, least = nil, math.huge
+	for _, target in hits do
+		local hit: any = target -- has a kind and a place
 		local away = (hit.x - x) ^ 2 + (hit.z - z) ^ 2
 		away -= if hit.kind == "trunk" then 1e6 else 0
 		if away < least then
-			best, least = hit, away
+			best, least = target, away
 		end
 	end
 	return best
