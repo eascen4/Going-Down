@@ -366,7 +366,7 @@ test("the music follows the fight, faster with each lap, and dies with the light
 		fight:advance(TICK, worker(fight))
 	end
 	local heard = table.concat(order, " ")
-	assert(string.find(heard, "^calm sweep calm") ~= nil, heard)
+	assert(string.find(heard, "^silence calm sweep calm") ~= nil, heard)
 	assert(string.find(heard, "breaking", 1, true) ~= nil, heard)
 	assert(string.find(heard, "silence lap%-1 lap%-2 lap%-3 silence$") ~= nil, heard)
 end)
@@ -380,13 +380,81 @@ test("a lap's music starts as the lap before it ends", function()
 	assert(NightGuard.trackAt(rules, fight.phase, first + 0.1) == "lap-2", "too late")
 end)
 
+-- Seconds until this phase, with the player this far into the dark after so many seconds.
+local function secondsInto(fight: Fight, kind: string, walked: (number) -> number): number
+	local seconds = 0
+	while fight.phase.kind ~= kind do
+		fight:advance(TICK, { x = 0, z = 36 - walked(seconds) })
+		seconds += TICK
+		assert(seconds < 60, `never reached {kind}`)
+	end
+	return seconds
+end
+test("a few steps into the dark, the clock stops", function()
+	local enter = rules.enter
+	local seconds = secondsInto(new(), "reveal", function(t)
+		return 7 * t
+	end)
+	assert(seconds >= enter.least, `it only ticked for {seconds} seconds`)
+	assert(seconds < enter.most, `walking took {seconds} seconds`)
+end)
+test("hurrying still lets the clock tick, and waiting doesn't stop the entrance", function()
+	local enter = rules.enter
+	local hurried = secondsInto(new(), "reveal", function(t)
+		return math.min(40 * t, 60)
+	end)
+	assert(math.abs(hurried - enter.least) < 0.2, `hurrying took {hurried} seconds`)
+	local waited = secondsInto(new(), "reveal", function()
+		return 0
+	end)
+	assert(math.abs(waited - enter.most) < 0.2, `waiting took {waited} seconds`)
+end)
+test("the entrance is silent, harmless and ends in the first calm", function()
+	local fight = new()
+	while fight.phase.kind == "enter" or fight.phase.kind == "reveal" do
+		local phase, t = fight.phase, fight.elapsed
+		assert(NightGuard.trackAt(rules, phase, t) == nil, "music before he moves")
+		assert(NightGuard.machineAt(rules, phase, t) == nil, "the punch clock is out already")
+		local beam = NightGuard.beamAt(rules, phase, t)
+		assert(not beam.on and not beam.warning, "his light is on already")
+		local guard = NightGuard.guardAt(rules, phase, t)
+		assert(math.abs(guard.x) < 0.01 and guard.z < 0, "he isn't in front of the giant clock")
+		fight:advance(TICK, { x = 0, z = 0 })
+	end
+	assert(fight.phase.kind == "calm", `it went on with {fight.phase.kind}`)
+	assert(NightGuard.trackAt(rules, fight.phase, 0) == "calm", "no waltz with his first move")
+	assert(fight.hearts == 3 and fight.progress == 0, "something happened in the entrance")
+end)
+test("the parts of the reveal follow each other", function()
+	local reveal = rules.reveal
+	local part, k = NightGuard.revealAt(rules, reveal.silence / 2)
+	assert(part == "silence" and math.abs(k - 0.5) < 0.01, `{part} {k}`)
+	assert((NightGuard.revealAt(rules, reveal.silence + 0.01)) == "light", "no light")
+	assert(
+		(NightGuard.revealAt(rules, reveal.silence + reveal.light + 0.01)) == "head",
+		"his head doesn't turn"
+	)
+end)
+test("the entrance can be skipped, and nothing else can", function()
+	local fight = new()
+	fight:advance(TICK, { x = 0, z = 36 })
+	assert(fight:skip() and fight.phase.kind == "calm", "can't skip the walk")
+	assert(not fight:skip() and fight.phase.kind == "calm", "skipped the calm")
+	fight:restart()
+	secondsInto(fight, "reveal", function(t)
+		return 7 * t
+	end)
+	assert(fight:skip() and fight.phase.kind == "calm", "can't skip the reveal")
+	untilPhase(fight, "sweep")
+	assert(not fight:skip() and fight.phase.kind == "sweep", "skipped an attack")
+end)
 test("a new fight starts from the beginning", function()
 	local fight = new()
 	toLastStep(fight)
 	fight:restart()
 	assert(
-		fight.phase.kind == "start" and fight.hearts == 3,
-		"expected fight.phase.kind == 'start' and fight.he"
+		fight.phase.kind == "enter" and fight.hearts == 3,
+		"expected fight.phase.kind == 'enter' and fight.he"
 	)
 	assert(
 		fight.progress == 0 and fight.stage == 1,

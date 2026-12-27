@@ -19,9 +19,10 @@ local function remote(name: string): RemoteEvent
 end
 local phaseBegan = remote("GuardPhase")
 local caught = remote("GuardCaught")
+local skip = remote("GuardSkip")
 
 local CENTER = Vector3.new(rules.center.x, rules.center.y, rules.center.z)
-local START = CFrame.new(CENTER + Vector3.new(0, 3.2, rules.arena * 0.6))
+local START = CFrame.new(CENTER + Vector3.new(0, 3.2, rules.arena * 0.85))
 
 local arena = Instance.new("Folder")
 arena.Name = "NightGuardArena"
@@ -107,6 +108,7 @@ local function start(player: Player, entry: Entry, root: BasePart)
 	entry.fight:restart()
 	if workspace:GetAttribute("TestGrab") == true and not entry.tried then
 		entry.fight.stage, entry.fight.progress = 2, rules.marks[2] - 0.04
+		entry.fight:skip()
 	end
 	entry.tried = true
 	publish(player, entry.fight)
@@ -151,6 +153,12 @@ RunService.Heartbeat:Connect(function(dt)
 				start(player, entry, root)
 			end
 		end
+	end
+end)
+skip.OnServerEvent:Connect(function(player)
+	local entry = entries[player]
+	if entry and entry.fight:skip() then
+		show(player, entry)
 	end
 end)
 Players.PlayerRemoving:Connect(function(player)

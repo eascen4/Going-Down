@@ -24,13 +24,17 @@ local OUT = rgb(5, 4, 3)
 -- What the walls need to know about the giant clock: its middle's height and its rim's radius.
 export type Clock = { height: number, radius: number }
 
--- Builds the walls around `center`, and gives back a function that sets how lit they are, from 0 to 1.
-function GuardRoom.new(parent: Instance, center: Vector3, clock: Clock): (number) -> ()
+-- Builds the walls around `center`, and gives back a function that sets how lit they are, from 0 to 1,
+-- and how many storeys from the floor up have their lights on.
+function GuardRoom.new(parent: Instance, center: Vector3, clock: Clock): (number, number?) -> ()
 	local folder = Instance.new("Folder")
 	folder.Name = "Walls"
-	local glows: { { part: BasePart, color: Color3 } } = {}
-	local lights: { { light: PointLight, bright: number } } = {}
-	local level = 1
+	local glows: { { part: BasePart, color: Color3, storey: number } } = {}
+	local lights: { { light: PointLight, bright: number, storey: number } } = {}
+	local level, reached = 1, STOREYS
+	local function shine(storey: number): number
+		return level * math.clamp(reached - storey + 1, 0, 1)
+	end
 
 	local function part(
 		name: string,
@@ -50,10 +54,10 @@ function GuardRoom.new(parent: Instance, center: Vector3, clock: Clock): (number
 		piece.Parent = folder
 		return piece
 	end
-	local function glow(piece: Part)
+	local function glow(piece: Part, storey: number)
 		piece.Material = Enum.Material.Neon
-		table.insert(glows, { part = piece, color = piece.Color })
-		piece.Color = OUT:Lerp(piece.Color, level)
+		table.insert(glows, { part = piece, color = piece.Color, storey = storey })
+		piece.Color = OUT:Lerp(piece.Color, shine(storey))
 	end
 
 	-- The clock covers this much to each side of its middle, between two heights.
@@ -135,7 +139,7 @@ function GuardRoom.new(parent: Instance, center: Vector3, clock: Clock): (number
 				Vector3.new(w - 0.2, 0.4, 0.5),
 				tint(GLOW)
 			)
-			glow(strip)
+			glow(strip, storey)
 		end
 	end
 
@@ -235,11 +239,15 @@ function GuardRoom.new(parent: Instance, center: Vector3, clock: Clock): (number
 						)
 						local bulb = part("Lamp", at, Vector3.new(1.7, 1.7, 1.7), BULB)
 						bulb.Shape = Enum.PartType.Ball
-						glow(bulb)
+						glow(bulb, storey)
 						local light = Instance.new("PointLight")
-						light.Color, light.Range, light.Brightness = WARM, 40, 1.6 * fade * level
+						light.Color, light.Range, light.Brightness =
+							WARM, 40, 1.6 * fade * shine(storey)
 						light.Parent = bulb
-						table.insert(lights, { light = light, bright = 1.6 * fade })
+						table.insert(
+							lights,
+							{ light = light, bright = 1.6 * fade, storey = storey }
+						)
 					end
 				end
 			end
@@ -250,13 +258,13 @@ function GuardRoom.new(parent: Instance, center: Vector3, clock: Clock): (number
 	folder.Parent = parent
 	task.spawn(build)
 
-	return function(value: number)
-		level = value
+	return function(value: number, storeys: number?)
+		level, reached = value, storeys or STOREYS
 		for _, item in glows do
-			item.part.Color = OUT:Lerp(item.color, value)
+			item.part.Color = OUT:Lerp(item.color, shine(item.storey))
 		end
 		for _, item in lights do
-			item.light.Brightness = item.bright * value
+			item.light.Brightness = item.bright * shine(item.storey)
 		end
 	end
 end

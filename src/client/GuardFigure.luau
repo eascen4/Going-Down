@@ -21,6 +21,8 @@ export type Pose = {
 	lamp: Vector3?,
 	-- How far his head lies to one side, in radians.
 	tilt: number,
+	-- How far his head is turned from his body, instead of watching.
+	head: number?,
 	-- What he looks at.
 	watching: Vector3,
 	clock: number,
@@ -166,10 +168,15 @@ function GuardFigure.new(parent: Instance)
 		local look = top:PointToObjectSpace(pose.watching)
 		local yaw = math.clamp(math.atan2(-look.X, -look.Z), -1.5, 1.5)
 		local pitch = math.clamp(math.atan2(look.Y, math.sqrt(look.X ^ 2 + look.Z ^ 2)), -0.7, 0.5)
-		turned = turned:Lerp(
-			CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, pose.tilt),
-			1 - math.exp(-dt * 4.4)
-		)
+		if pose.head then
+			-- In his entrance it turns farther than a head can.
+			turned = CFrame.Angles(0, pose.head, 0) * CFrame.Angles(0, 0, pose.tilt)
+		else
+			turned = turned:Lerp(
+				CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, pose.tilt),
+				1 - math.exp(-dt * 4.4)
+			)
+		end
 		set.Neck = CFrame.new():Lerp(turned, 0.35)
 		set.Head = set.Neck:Inverse() * turned
 

@@ -446,11 +446,46 @@ end
 local timeText, heartText = label(0.07, 34, CREAM), label(0.13, 30, DANGER)
 local hint = label(0.76, 24, CREAM)
 heartText.RichText = true
+-- Leaves out the entrance: a click, a tap, or B on a controller.
+local skipRequest = Storage:WaitForChild("GuardSkip") :: RemoteEvent
+local skipButton = Instance.new("TextButton")
+skipButton.Name = "Skip"
+skipButton.AnchorPoint = Vector2.new(1, 1)
+skipButton.Position = UDim2.new(1, -20, 1, -20)
+skipButton.Size = UDim2.fromOffset(84, 44)
+skipButton.BackgroundTransparency = 1
+skipButton.Font = Enum.Font.GothamBold
+skipButton.Text = "Skip"
+skipButton.TextSize = 18
+skipButton.TextColor3 = CREAM
+skipButton.TextTransparency = 0.35
+skipButton.ZIndex = 4
+skipButton.Visible = false
+skipButton.Parent = gui
+local skipping = Instance.new("InputContext")
+skipping.Name = "NightGuardEntrance"
+skipping.Enabled = false
+do
+	local action = Instance.new("InputAction")
+	action.Name = "Skip"
+	action.Type = Enum.InputActionType.Bool
+	action.Parent = skipping
+	local press, controller = Instance.new("InputBinding"), Instance.new("InputBinding")
+	press.UIButton = skipButton
+	controller.KeyCode = Enum.KeyCode.ButtonB
+	press.Parent, controller.Parent = action, action
+	action.Pressed:Connect(function()
+		skipRequest:FireServer()
+	end)
+	skipping.Parent = gui
+end
 
 -- What the server says -------------------------------------------------------------------------------
 local phase: NightGuard.Phase? = nil
 local startedAt = 0
 local hurt = 0
+-- The view has to be turned toward the giant clock, once the player stands there.
+local facing = false
 local HINTS = {
 	calm = "Fix the punch clock",
 	sweep = "Hide behind a pillar",
@@ -466,7 +501,6 @@ local function enter()
 	task.delay(0.5, function()
 		player.CameraMinZoomDistance = 0.5
 	end)
-	Lighting.Ambient, Lighting.OutdoorAmbient = rgb(112, 122, 134), rgb(112, 122, 134)
 	-- The other floors' buttons and boards stay out of the way.
 	task.spawn(function()
 		while true do
@@ -490,6 +524,11 @@ began.OnClientEvent:Connect(function(newPhase: NightGuard.Phase, started: number
 	phase, startedAt = newPhase, started
 	if fresh then
 		hint.Text = HINTS[newPhase.kind] or ""
+		local entrance = newPhase.kind == "enter" or newPhase.kind == "reveal"
+		skipButton.Visible, skipping.Enabled = entrance, entrance
+		if newPhase.kind == "enter" then
+			facing = true
+		end
 		if newPhase.kind == "lost" then
 			GuardMusic.fade(rules.music.lost)
 		elseif newPhase.kind == "sweep" or newPhase.kind == "circle" then
@@ -620,6 +659,9 @@ end
 local camera = workspace.CurrentCamera :: Camera
 -- 1 while the lights work, 0 in the dark.
 local power, shownPower = 1, 1
+-- The giant clock can be lit before the rest, and the doors light up storey by storey.
+local clockPower: number?, storeys: number? = nil, nil
+local shownClock, shownStoreys = 1, math.huge
 local held: Humanoid? = nil
 local hidden = false
 local walk, leap, jumpHeight, view = 16, 50, 7.2, 70
@@ -636,10 +678,18 @@ local lamps: { [PointLight]: number } = {}
 local AMBIENT = rgb(112, 122, 134)
 
 local function setPower(value: number)
-	if value == shownPower then
+	local face, reached = clockPower or value, storeys or math.huge
+	-- Every frame, because floor two's dimming also sets this when the player comes from there.
+	-- Before the giant clock has lit up, nothing out there may show.
+	local ambient = (if storeys and face == 0 then rgb(0, 0, 0) else rgb(5, 6, 8)):Lerp(
+		AMBIENT,
+		value
+	)
+	Lighting.Ambient, Lighting.OutdoorAmbient = ambient, ambient
+	if value == shownPower and face == shownClock and reached == shownStoreys then
 		return
 	end
-	shownPower = value
+	shownPower, shownClock, shownStoreys = value, face, reached
 	for _, lamp in workspace.Terrain:GetChildren() do
 		local light = if lamp.Name == "GuardLamp"
 			then lamp:FindFirstChildOfClass("PointLight")
@@ -649,10 +699,8 @@ local function setPower(value: number)
 			light.Brightness = lamps[light] * value
 		end
 	end
-	clockFace.Color = rgb(4, 3, 2):Lerp(FACE_LIT, value)
-	lightRoom(value)
-	local ambient = rgb(5, 6, 8):Lerp(AMBIENT, value)
-	Lighting.Ambient, Lighting.OutdoorAmbient = ambient, ambient
+	clockFace.Color = rgb(4, 3, 2):Lerp(FACE_LIT, face)
+	lightRoom(if storeys then 1 else value, storeys)
 end
 -- The scene takes the camera and holds the player still. Nothing can hurt them during it.
 local function hold(on: boolean, toward: Vector3?)
@@ -676,7 +724,113 @@ local function hold(on: boolean, toward: Vector3?)
 				CFrame.lookAt(root.Position - flat.Unit * 16 + Vector3.new(0, 9, 0), root.Position)
 		end
 	end
-	timeText.Visible, heartText.Visible, hint.Visible = not on, not on, not on
+	local plain = not on and not skipButton.Visible
+	timeText.Visible, heartText.Visible, hint.Visible = plain, plain, plain
+end
+
+-- His entrance ---------------------------------------------------------------------------------------
+-- Just enough light on the player to see their own feet.
+local footlight = Instance.new("PointLight")
+footlight.Color, footlight.Range, footlight.Brightness = rgb(150, 175, 215), 13, 0
+local footlightAt = Instance.new("Attachment")
+footlightAt.Parent = workspace.Terrain
+footlight.Parent = footlightAt
+local slowed: Humanoid? = nil
+local usualSpeed = 16
+local function slowDown(on: boolean, humanoid: Humanoid?)
+	if on and humanoid and slowed ~= humanoid then
+		slowed, usualSpeed = humanoid, humanoid.WalkSpeed
+		humanoid.WalkSpeed = rules.enter.walkSpeed
+	elseif not on and slowed then
+		slowed.WalkSpeed = usualSpeed
+		slowed = nil
+	end
+end
+local ticks = -1
+-- How far his head has turned, which way, and how much it leans.
+type Reveal = { head: number, tilt: number, part: NightGuard.Showing }
+local side = 1
+local function playEnter(t: number, root: BasePart?)
+	power, clockPower, storeys = 0, 0, 0
+	local humanoid = root and (root.Parent :: Instance):FindFirstChildOfClass("Humanoid")
+	hold(false)
+	slowDown(true, humanoid)
+	if root then
+		if facing then
+			facing = false
+			camera.CFrame = CFrame.lookAt(root.Position + Vector3.new(0, 5, 18), root.Position)
+		end
+		footlightAt.WorldPosition = root.Position + Vector3.new(0, 5, 0)
+		footlight.Brightness = 0.9 * smooth(0.4, 2, t)
+	end
+	-- The giant clock, ticking somewhere in the dark. A stand-in sound.
+	local count = math.floor(t / rules.enter.tick)
+	if count ~= ticks then
+		ticks = count
+		if count > 0 then
+			Sounds.play("ring", if count % 2 == 0 then 0.5 else 0.44, 1.1)
+		end
+	end
+end
+local function playReveal(now: NightGuard.Phase, t: number, root: BasePart?): Reveal
+	local part, k = NightGuard.revealAt(rules, t)
+	local him = ground(NightGuard.guardAt(rules, now, t))
+	local you = if root then root.Position else CENTER
+	slowDown(false)
+	hold(true)
+	footlight.Brightness = 0
+	ticks = -1
+	local reveal: Reveal = { head = 0, tilt = 0, part = part }
+	if cue("silence", true) then
+		-- His head turns the same way his body will.
+		side = if you.X >= him.X then -1 else 1
+	end
+	-- Behind the player, low, with him small in front of the giant clock.
+	local toward = ((him - you) * Vector3.new(1, 0, 1)).Unit
+	local from = you - toward * (11 - 2 * math.min(t / 5, 1)) + toward:Cross(Vector3.yAxis) * 7
+	from = Vector3.new(from.X, CENTER.Y + 4.4, from.Z)
+	local look, wide = him + Vector3.new(0, 25, 0), 74
+	if part == "silence" then
+		power, clockPower, storeys = 0, 0, 0
+	elseif part == "light" then
+		local on = k * rules.reveal.light
+		if cue("light", true) then
+			Sounds.play("beam", 0.55, 1)
+			jolt = 0.25
+		end
+		clockPower = if on < 0.07
+			then 0.5
+			elseif on < 0.16 then 0.08
+			elseif on < 0.24 then 0.7
+			elseif on < 0.32 then 0.2
+			else 1
+		-- Then the doors, from the floor up, each storey with a clunk.
+		local lit = math.clamp((on - 1) / 0.26, 0, 6)
+		storeys = math.floor(lit)
+		for storey = 1, 4 do
+			if cue(`storey {storey}`, storeys >= storey) then
+				Sounds.play("ring", 0.62 + storey * 0.05, 0.9)
+			end
+		end
+		power = 0.6 * smooth(1, 2.4, on)
+	else
+		clockPower, storeys = 1, 6
+		power = 0.6 + 0.4 * (if part == "look" then k else 0)
+		local turned = if part == "head" then smooth(0.1, 0.92, k) else 1
+		if part == "head" and cue("head", k > 0.1) then
+			Sounds.play("guardBreath")
+		end
+		local eye = him + Vector3.new(-side * 1.6, 12.6, 15.5 - 3 * smooth(0, 1, (t - 4) / 4.1))
+		from, look, wide = eye, him + Vector3.new(0, 14, 0), 40
+		local across = eye - him
+		-- All the way around, until his blank face is on you.
+		local whole = math.pi - math.abs(math.atan2(across.X, across.Z)) - 0.02
+		reveal.head = side * whole * turned
+		reveal.tilt = side * (0.05 + 0.25 * smooth(0.6, 1, turned))
+	end
+	camera.CFrame = CFrame.lookAt(from, look)
+	camera.FieldOfView = wide
+	return reveal
 end
 
 -- From where the punch clock stood to where he holds it, out to his side.
@@ -839,10 +993,19 @@ RunService.PreRender:Connect(function(dt)
 
 	drawPillars(now, t)
 	local take: Take? = nil
+	local reveal: Reveal? = nil
+	clockPower, storeys = nil, nil
 	if now.kind == "turn" then
 		take = playTake(now, t)
+	elseif now.kind == "enter" then
+		table.clear(cues)
+		playEnter(t, root)
+	elseif now.kind == "reveal" then
+		reveal = playReveal(now, t, root)
 	else
-		hold(false)
+		slowDown(false)
+		footlight.Brightness = 0
+		hold(false, ground(guard))
 		table.clear(cues)
 		power = 1
 		blinding.BackgroundTransparency = 1
@@ -856,7 +1019,7 @@ RunService.PreRender:Connect(function(dt)
 	jolt *= math.exp(-dt * 7)
 	if character and (held or hidden) then
 		-- The player's own character stays out of the picture.
-		hidden = held ~= nil
+		hidden = held ~= nil and (take ~= nil or (reveal ~= nil and reveal.part ~= "light"))
 		for _, piece in character:GetDescendants() do
 			if piece:IsA("BasePart") then
 				piece.LocalTransparencyModifier = if hidden then 1 else 0
@@ -884,6 +1047,8 @@ RunService.PreRender:Connect(function(dt)
 	aiming += ((if attacking then 1 else 0) - aiming) * math.min(1, dt * 5)
 	if take and take.seen == 1 then
 		yaw, aiming = math.pi, take.aiming
+	elseif now.kind == "enter" or now.kind == "reveal" then
+		yaw, aiming = 0, 0 -- his back to the player, looking at the giant clock
 	end
 	local body = CFrame.new(place) * CFrame.Angles(0, yaw, 0)
 	figure.pose({
@@ -897,13 +1062,14 @@ RunService.PreRender:Connect(function(dt)
 		lamp = if take and take.reaching > 0
 			then ground(now.spot) + Vector3.new(-3.2, 9.6, -0.6)
 			else nil,
-		tilt = if take and take.reaching > 0 then 0.42 else 0.16,
+		tilt = if reveal then reveal.tilt elseif take and take.reaching > 0 then 0.42 else 0.16,
+		head = if reveal then reveal.head elseif now.kind == "enter" then 0 else nil,
 		watching = target + Vector3.new(0, 1.5, 0),
 		clock = os.clock(),
 	})
 
 	rim.Brightness = 1.6 * shownPower
-	rimSpot.WorldPosition = (body * CFrame.new(3, 17, -9)).Position
+	rimSpot.WorldPosition = (body * CFrame.new(3, 17, if reveal then 9 else -9)).Position
 
 	-- His light.
 	local warning = beam.warning or 0
@@ -972,8 +1138,8 @@ RunService.PreRender:Connect(function(dt)
 	local dark = 0
 	if now.kind == "lost" then
 		dark = smooth(rules.lostSeconds - 1.3, rules.lostSeconds - 0.3, t)
-	elseif now.kind == "start" then
-		dark = 1 - smooth(0.2, 1.6, t)
+	elseif now.kind == "enter" then
+		dark = 1 - smooth(0.3, 1.6, t)
 	elseif now.kind == "won" then
 		dark = smooth(rules.wonSeconds - 1.3, rules.wonSeconds - 0.3, t)
 	end

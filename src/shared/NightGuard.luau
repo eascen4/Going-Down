@@ -7,7 +7,7 @@ local Balance = require("./Balance")
 export type Spot = { x: number, z: number }
 -- `broken` is when in the phase it broke.
 export type Pillar = { x: number, z: number, broken: number? }
-export type Kind = "start" | "calm" | "sweep" | "turn" | "circle" | "won" | "lost"
+export type Kind = "enter" | "reveal" | "calm" | "sweep" | "turn" | "circle" | "won" | "lost"
 export type Phase = {
 	kind: Kind,
 	seconds: number,
@@ -55,6 +55,19 @@ function NightGuard.turnAt(rules: Rules, t: number): (Part, number)
 	end
 	return "blind", 1
 end
+-- The same for the scene in which he first appears.
+export type Showing = "silence" | "light" | "head" | "look"
+local SHOWINGS: { Showing } = { "silence", "light", "head", "look" }
+function NightGuard.revealAt(rules: Rules, t: number): (Showing, number)
+	local seconds = rules.reveal :: { [string]: number }
+	for _, part in SHOWINGS do
+		if t < seconds[part] then
+			return part, share(t / seconds[part])
+		end
+		t -= seconds[part]
+	end
+	return "look", 1
+end
 
 -- Which sweep or lap this is, from 1, when it starts and when it ends.
 local function round(phase: Phase, t: number): (number, number, number)
@@ -72,7 +85,7 @@ end
 
 -- The music for this moment: its name in Sounds, or nil for silence.
 function NightGuard.trackAt(_rules: Rules, phase: Phase, t: number): string?
-	if phase.kind == "start" or phase.kind == "calm" then
+	if phase.kind == "calm" then
 		return "calm"
 	elseif phase.kind == "sweep" then
 		return if phase.breaks then "breaking" else "sweep"
@@ -270,7 +283,7 @@ function NightGuard.new(rules: Rules, random: typeof(math.random))
 	local NORTH = -math.pi / 2
 
 	local fight = {
-		phase = phaseOf("start", rules.startSeconds, NORTH),
+		phase = phaseOf("enter", rules.enter.most, NORTH),
 		elapsed = 0,
 		-- 1: one sweep. 2: pillars break. 3: he circles.
 		stage = 1,
@@ -279,6 +292,8 @@ function NightGuard.new(rules: Rules, random: typeof(math.random))
 		working = false,
 	}
 	local mercy, seen, taken = 0, 0, false
+	-- Where the player came in.
+	local door: Spot? = nil
 	-- The pillar that is hiding the player from this sweep.
 	local shield: number? = nil
 
@@ -340,6 +355,11 @@ function NightGuard.new(rules: Rules, random: typeof(math.random))
 	local function following(): Phase
 		local phase = fight.phase
 		local from = angleAt(rules, phase, phase.seconds)
+		if phase.kind == "enter" then
+			local reveal = rules.reveal
+			local seconds = reveal.silence + reveal.light + reveal.head + reveal.look
+			return phaseOf("reveal", seconds, NORTH)
+		end
 		if phase.done then
 			fight.stage += 1
 		end
@@ -365,8 +385,18 @@ function NightGuard.new(rules: Rules, random: typeof(math.random))
 	function fight:restart()
 		fight.stage, fight.hearts, fight.progress = 1, rules.hearts, 0
 		fight.working = false
-		mercy, taken = 0, false
-		begin(phaseOf("start", rules.startSeconds, NORTH))
+		mercy, taken, door = 0, false, nil
+		begin(phaseOf("enter", rules.enter.most, NORTH))
+	end
+	-- Leaves out the rest of his entrance. Says whether there was any.
+	function fight:skip(): boolean
+		if fight.phase.kind == "enter" then
+			begin(following())
+		elseif fight.phase.kind ~= "reveal" then
+			return false
+		end
+		begin(following())
+		return true
 	end
 
 	-- `at` is the player, or nil while they can't be seen or work.
@@ -379,7 +409,14 @@ function NightGuard.new(rules: Rules, random: typeof(math.random))
 		if phase.kind == "won" or phase.kind == "lost" then
 			return news
 		end
-		if fight.elapsed >= phase.seconds then
+		local over = phase.seconds
+		if phase.kind == "enter" and at then
+			local from = door or at
+			door = from
+			local gone = math.sqrt((at.x - from.x) ^ 2 + (at.z - from.z) ^ 2)
+			over = if gone >= rules.enter.steps then rules.enter.least else over
+		end
+		if fight.elapsed >= over then
 			begin(following())
 			phase = fight.phase
 			news.changed = true
