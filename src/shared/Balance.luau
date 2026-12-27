@@ -148,9 +148,9 @@ return table.freeze({
 	-- The generator room, straight below floor one. The odds and boosts are a first try.
 	floorTwo = {
 		-- Where cranking counts: the marked line around the generator, at the player's middle.
-		zone = { x = 0, y = -37, z = -3, halfX = 10.5, halfZ = 8, corner = 5 },
+		zone = { x = 0, y = -37, z = -9, halfX = 10.5, halfZ = 8, corner = 5 },
 		-- Inside the walls, from the floor to the ceiling. The board sells anywhere in here.
-		room = { halfX = 18, back = -26, front = 20, bottom = -40, top = -20 },
+		room = { halfX = 22.5, back = -38, front = 20, bottom = -40, top = -18 },
 		firstFindSeconds = 3,
 		-- Repairing the elevator again, to go one deeper. Paid with floor one's coins.
 		repairCost = 250000,

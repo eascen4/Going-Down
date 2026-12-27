@@ -156,6 +156,11 @@ test("Rarer bulbs changes the bulbs' odds, not the coins' luck", function()
 	assert(seen[2] < seen[1], "plain bulbs are as common as before")
 end)
 
+test("The generator stands in the middle of the room", function()
+	local room, zone = rules.room, rules.zone
+	assert(zone.x == 0 and zone.z == (room.back + room.front) / 2, "off center")
+end)
+
 test("The board sells only fairly, and only inside the room", function()
 	local room = fixed(0)
 	local cost = rules.upgrades[1].costs[1]
@@ -171,7 +176,7 @@ test("The board sells only fairly, and only inside the room", function()
 	assert(not try(cost, 1, 0, -37, 25), "sold inside the elevator")
 	assert(not try(cost, 1, 25, -37, 5), "sold through the wall")
 	assert(not room:buyAt(rich(), "coins", 1, 0, -37, 5), "sold floor one's upgrade")
-	assert(try(cost, 1, 17, -37, -25), "refused in the far corner")
+	assert(try(cost, 1, 22, -37, -37), "refused in the far corner")
 	assert(not try(cost, 1, 0, -37, 5), "a stale click charged twice")
 	for level = 2, #rules.upgrades[1].costs do
 		assert(room:buyAt(rich(), "crank", level, 0, -37, 5), "refused a later level")
