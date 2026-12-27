@@ -2,6 +2,7 @@
 -- and Daily Sounds (DS).
 local Players = game:GetService("Players")
 local SoundService = game:GetService("SoundService")
+local TweenService = game:GetService("TweenService")
 local player = Players.LocalPlayer
 
 type Clip = {
@@ -15,7 +16,10 @@ type Clip = {
 	fight: boolean?,
 	-- Load on the first visit and cut off even the ringing tails when travelling.
 	badgeRoom: boolean?,
+	-- Turned off by the music button.
 	music: boolean?,
+	-- Background music, only loaded on a floor that plays it. Its loudness is in Balance.music.
+	floors: boolean?,
 	-- Comes from the Night Guard himself.
 	his: boolean?,
 }
@@ -53,6 +57,15 @@ local clips: { [string]: Clip } = {
 	tine = { asset = 128798577754501, volume = 0.1, voices = 9, badgeRoom = true },
 	draw = { asset = 132424715975212, volume = 0.155, voices = 1, badgeRoom = true },
 	sigh = { asset = 88998541887077, volume = 0.089, voices = 2, badgeRoom = true },
+	-- Layer one's background music, made for this game: a tone to loop, and all of a floor's phrases in
+	-- one recording.
+	["tone-1"] = { asset = 133780421051651, volume = 1, voices = 1, music = true, floors = true },
+	["tone-2"] = { asset = 113139840835230, volume = 1, voices = 1, music = true, floors = true },
+	["tone-4"] = { asset = 112697246552281, volume = 1, voices = 1, music = true, floors = true },
+	["phrases-1"] = { asset = 118025950400920, volume = 1, voices = 2, music = true, floors = true },
+	["phrases-2"] = { asset = 98986245385065, volume = 1, voices = 1, music = true, floors = true },
+	["phrases-3"] = { asset = 117653467986257, volume = 1, voices = 1, music = true, floors = true },
+	["phrases-4"] = { asset = 140292643582533, volume = 1, voices = 1, music = true, floors = true },
 	-- The Night Guard's fight, made for this game. Volumes as in the preview the user approved.
 	calm = { asset = 115714697219148, volume = 1, voices = 1, fight = true, music = true },
 	sweep = { asset = 76560344009547, volume = 1, voices = 1, fight = true, music = true },
@@ -96,6 +109,12 @@ local function wire(from: Instance, to: Instance)
 	link.Parent = from
 end
 
+-- All music passes through here, so it can be silenced without stopping: the fight is timed to its music.
+local musicOutput = Instance.new("AudioFader")
+musicOutput.Name = "Music"
+musicOutput.Parent = folder
+wire(musicOutput, output)
+
 local voices: { [string]: { AudioPlayer } } = {}
 local nextVoice: { [string]: number } = {}
 local function load(name: string, clip: Clip, speaker: Instance?)
@@ -106,12 +125,12 @@ local function load(name: string, clip: Clip, speaker: Instance?)
 		voice.Name = name
 		voice.Asset = `rbxassetid://{clip.takes and clip.takes[index - 1] or clip.asset}`
 		voice.Parent = folder
-		wire(voice, speaker or output)
+		wire(voice, speaker or (if clip.music then musicOutput else output))
 		table.insert(voices[name], voice)
 	end
 end
 for name, clip in clips do
-	if not clip.fight and not clip.badgeRoom then
+	if not clip.fight and not clip.badgeRoom and not clip.floors then
 		load(name, clip)
 	end
 end
@@ -180,8 +199,17 @@ function Sounds.stop(name: string)
 end
 
 -- For whoever plays it by the mixer's time.
-function Sounds.voice(name: string): AudioPlayer
-	return voices[name][1]
+function Sounds.voice(name: string, index: number?): AudioPlayer
+	if not voices[name] and clips[name].floors then
+		load(name, clips[name])
+	end
+	return voices[name][index or 1]
+end
+
+-- The music button: all music fades out or back in, and nothing else.
+function Sounds.music(on: boolean, seconds: number)
+	local goal = { Volume = if on then 1 else 0 }
+	TweenService:Create(musicOutput, TweenInfo.new(seconds), goal):Play()
 end
 
 function Sounds.play(name: string, pitch: number?, loudness: number?)

@@ -465,6 +465,16 @@ local function moveView(up: boolean, jolt: number, zoom: number, dt: number)
 	end
 end
 
+-- While the names slide and the notes after the blow ring, the background music steps back.
+local RING = 1.6
+local rolling = false
+local function setRolling(now: boolean)
+	if now ~= rolling then
+		rolling = now
+		player:SetAttribute("Rolling", now)
+	end
+end
+
 local dealt = false
 RunService.PreRender:Connect(function(dt)
 	local here = player:GetAttribute("Floor") == 4
@@ -473,10 +483,12 @@ RunService.PreRender:Connect(function(dt)
 		and not player:GetAttribute("Loading")
 	Sounds.badgeRoom(audible)
 	if not here and not slide and not menu.Visible and risen == 0 then
+		setRolling(false)
 		show.update(os.clock(), dt, false)
 		return
 	end
 	local now = os.clock()
+	setRolling(slide ~= nil or (landedAt > 0 and now - landedAt < RING))
 	local at = onPlate()
 	local open = at ~= nil and player:GetAttribute("OpenMenu") == nil
 	if open ~= menu.Visible then

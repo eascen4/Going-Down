@@ -26,6 +26,8 @@ export type Data = {
 	four: { badges: { [string]: number }, worn: string? }?,
 	-- When it was saved, in seconds. Missing in saves from before the sweeper earned while away.
 	savedAt: number?,
+	-- The music button. Missing in saves from before it, and while the music is on.
+	musicOff: boolean?,
 }
 
 local function whole(n: any, min: number, max: number): boolean
@@ -42,6 +44,7 @@ function Saves.valid(d: any): boolean
 		or (d.size == 0) ~= (d.pile == 0)
 		or type(d.repaired) ~= "boolean"
 		or type(d.pending) ~= "boolean"
+		or (d.musicOff ~= nil and type(d.musicOff) ~= "boolean")
 		or (d.savedAt ~= nil and not whole(d.savedAt, 0, 2 ^ 53 - 1))
 		or not whole(d.at, 1, 4)
 		or not whole(d.highest, 1, 4)
@@ -176,6 +179,7 @@ function Saves.new(data: Data?)
 		sweeper = Sweeper.new(Balance.sweeper, floor),
 		trip = trip,
 		pending = if data then data.pending else false,
+		musicOff = data ~= nil and data.musicOff == true,
 	}
 	Saves.share(state)
 	return state
@@ -266,6 +270,7 @@ function Saves.snapshot(state: typeof(Saves.new()), now: number?): Data
 		},
 		four = { badges = badges, worn = state.badges.worn },
 		savedAt = now,
+		musicOff = if state.musicOff then true else nil,
 	}
 end
 

@@ -214,6 +214,14 @@ remote("ViewFinished").OnServerEvent:Connect(function(player)
 	end
 end)
 
+-- The music button. The choice is saved with the rest.
+remote("MusicOff").OnServerEvent:Connect(function(player, off: unknown)
+	local session = sessions[player]
+	if session and type(off) == "boolean" then
+		session.state.musicOff = off
+	end
+end)
+
 local function join(player: Player)
 	if shuttingDown then
 		return
@@ -230,6 +238,7 @@ local function join(player: Player)
 	local away = if store.data then Saves.payAway(state, store.data, os.time()) else 0
 	local session = { store = store, state = state, ready = false, finished = false }
 	sessions[player] = session
+	player:SetAttribute("MusicOff", state.musicOff)
 	local returning = store.data ~= nil or testCoins ~= nil
 	task.spawn(function()
 		while sessions[player] == session do

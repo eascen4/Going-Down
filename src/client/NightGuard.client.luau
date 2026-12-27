@@ -624,7 +624,7 @@ local function enter()
 			player:SetAttribute("InScene", true)
 			for _, other in (player.PlayerGui :: Instance):GetChildren() do
 				if other:IsA("ScreenGui") and other ~= gui and other.Name ~= "TouchGui" then
-					other.Enabled = other.Name == "LoadingCurtain"
+					other.Enabled = other.Name == "LoadingCurtain" or other.Name == "Music"
 				end
 			end
 			task.wait(0.5)

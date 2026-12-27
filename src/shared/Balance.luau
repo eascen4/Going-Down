@@ -54,9 +54,86 @@ local function inBoardRange(x: number, y: number, z: number): boolean
 	return x >= -19 and x <= right and onFloorOne(y) and z >= -30 and z <= 20
 end
 
+-- Where each phrase of the background music starts in its floor's recording, and how long it lasts, as
+-- `pack.py` beside the recordings prints. The hints of the bosses' waltz are at the end.
+type Clip = { at: number, seconds: number }
+local phrases: { { phrases: { Clip }, hint: Clip? } } = {
+	{
+		phrases = {
+			{ at = 0.25, seconds = 8.83 },
+			{ at = 10.75, seconds = 9.03 },
+			{ at = 21.5, seconds = 9.48 },
+			{ at = 32.5, seconds = 9.15 },
+			{ at = 43.25, seconds = 8.63 },
+			{ at = 53.5, seconds = 9.08 },
+			{ at = 64.25, seconds = 8.94 },
+			{ at = 74.75, seconds = 8.68 },
+		},
+	},
+	{
+		phrases = {
+			{ at = 0.25, seconds = 9.06 },
+			{ at = 11, seconds = 9.43 },
+			{ at = 22, seconds = 9.92 },
+			{ at = 33.5, seconds = 9.56 },
+			{ at = 44.75, seconds = 8.86 },
+			{ at = 55.25, seconds = 8.63 },
+			{ at = 65.5, seconds = 9.34 },
+			{ at = 76.5, seconds = 7.99 },
+		},
+		hint = { at = 86, seconds = 10.57 },
+	},
+	{
+		phrases = {
+			{ at = 0.25, seconds = 8.83 },
+			{ at = 10.75, seconds = 9.03 },
+			{ at = 21.5, seconds = 9.48 },
+			{ at = 32.5, seconds = 9.15 },
+			{ at = 43.25, seconds = 8.63 },
+			{ at = 53.5, seconds = 9.08 },
+			{ at = 64.25, seconds = 8.94 },
+			{ at = 74.75, seconds = 8.68 },
+		},
+		hint = { at = 85, seconds = 12.58 },
+	},
+	{
+		phrases = {
+			{ at = 0.25, seconds = 8.83 },
+			{ at = 10.75, seconds = 9.03 },
+			{ at = 21.5, seconds = 9.48 },
+			{ at = 32.5, seconds = 9.15 },
+			{ at = 43.25, seconds = 8.63 },
+			{ at = 53.5, seconds = 9.08 },
+			{ at = 64.25, seconds = 8.94 },
+			{ at = 74.75, seconds = 8.68 },
+		},
+		hint = { at = 85, seconds = 14.51 },
+	},
+}
+
 return table.freeze({
 	-- `mostCoins` is the most heaps a floor ever held. Never lower it: older saves would be refused.
 	saves = { interval = 30, lease = 120, attempts = 4, retry = 2, mostCoins = 110 },
+	-- The background music of layer one: a tone that never stops, and phrases over it. Times in seconds.
+	-- What decides from these is Tune.luau.
+	music = {
+		-- How loud next to the other sounds: as in the preview with the badge rolls.
+		volume = 0.65,
+		-- After the doors open or a scene ends: only the room, then the tone, then the first phrase.
+		wait = 3,
+		first = 1.3,
+		fadeIn = 1.5,
+		fadeOut = 1.65,
+		-- From the end of a phrase's recording to the next one. The end is so soft that it sounds like 10.
+		rest = { 7, 8 },
+		-- After how many phrases a hint of the bosses' waltz comes.
+		hintEvery = { 8, 12 },
+		-- Once the ghost sweeps, a second piano repeats every so many phrases, late and faint.
+		answer = { floor = 1, every = { 4, 6 }, delay = 5.65, level = 0.34 },
+		-- Quieter while a badge is rolled.
+		rolling = { level = 0.35, down = 0.22, up = 1.1 },
+		floors = phrases,
+	},
 	upgrades = upgrades,
 	boards = {
 		{ name = "Collection", items = { upgrades[1], upgrades[2], upgrades[3] } },

@@ -68,6 +68,16 @@ assert(not Session.write(nextRecord, "a", nil, 10001, true), "stale writer")
 local released = Session.write(nextRecord, "b", nil, 10002, true)
 assert(released and released.data == data and Session.claim(released, "c", 10003), "release")
 assert(not Session.claim({ version = 99 }, "a", 0), "unknown version")
+-- The music button's choice survives a visit, and saves from before it start with music.
+local choosing = Saves.new(Saves.snapshot(arrived))
+assert(not choosing.musicOff, "music starts on")
+choosing.musicOff = true
+local chosen = Saves.snapshot(choosing)
+assert(Saves.valid(chosen) and Saves.new(chosen).musicOff, "music choice kept")
+chosen.musicOff = nil
+assert(Saves.valid(chosen) and not Saves.new(chosen).musicOff, "older save")
+chosen.musicOff = "yes" :: any
+assert(not Saves.valid(chosen), "strange music choice")
 data.cash = -1
 assert(not Session.claim(released, "a", 10004), "invalid cash")
 print("Save round trips, interruptions, pile value, and session ownership passed")
