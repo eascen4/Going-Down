@@ -66,11 +66,11 @@ for turn = 0, 3 do
 	local lamp = Instance.new("Attachment")
 	lamp.Name = "GuardLamp" -- the player's device puts these out in a scene
 	lamp.WorldPosition = CENTER
-		+ CFrame.Angles(0, turn * math.pi / 2 + 0.7, 0):VectorToWorldSpace(Vector3.new(33, 14, 0))
+		+ CFrame.Angles(0, turn * math.pi / 2 + 0.7, 0):VectorToWorldSpace(Vector3.new(33, 16, 0))
 	local light = Instance.new("PointLight")
-	light.Color = Color3.fromRGB(167, 202, 236)
+	light.Color = Color3.fromRGB(130, 188, 234)
 	light.Range = 60
-	light.Brightness = 0.16
+	light.Brightness = 0.05
 	light.Parent = lamp
 	lamp.Parent = workspace.Terrain
 end

@@ -421,10 +421,9 @@ local function placePieces(dt: number)
 end
 -- Just outside the case, to rake across the dial, open door and gears as it tilts.
 local glowAt = Instance.new("Attachment")
-glowAt.Position = Vector3.new(-0.9, 1.2, -3.7)
 glowAt.Parent = case
+local GLOW = rgb(255, 197, 116)
 local glow = Instance.new("PointLight")
-glow.Color = rgb(255, 197, 116)
 glow.Parent = glowAt
 local sparks = Instance.new("ParticleEmitter")
 sparks.Color = ColorSequence.new(rgb(255, 214, 130))
@@ -770,7 +769,9 @@ local function cue(name: string, due: boolean): boolean
 	return true
 end
 local lamps: { [PointLight]: number } = {}
-local AMBIENT = rgb(42, 37, 40)
+-- Most of the floor light is even. Strong pools from the four lamps swallow the safe
+-- shadow on low graphics settings, especially when he circles.
+local AMBIENT = rgb(101, 111, 132)
 local ambient, outdoor = Lighting.Ambient, Lighting.OutdoorAmbient
 local reflections = Lighting.EnvironmentSpecularScale
 local inArena = false
@@ -838,6 +839,14 @@ footlight.Color, footlight.Range, footlight.Brightness = rgb(150, 175, 215), 13,
 local footlightAt = Instance.new("Attachment")
 footlightAt.Parent = workspace.Terrain
 footlight.Parent = footlightAt
+-- In the fight a light from behind picks the player out of the dark. It is level and narrow, so it
+-- passes over the floor and the safe shadow stays dark.
+local backlight = Instance.new("SpotLight")
+backlight.Face, backlight.Angle, backlight.Range = Enum.NormalId.Front, 70, 8
+backlight.Color, backlight.Brightness, backlight.Shadows = rgb(190, 205, 235), 0, false
+local backlightAt = Instance.new("Attachment")
+backlightAt.Parent = workspace.Terrain
+backlight.Parent = backlightAt
 local slowed: Humanoid? = nil
 local usualSpeed = 16
 local function slowDown(on: boolean, humanoid: Humanoid?)
@@ -1051,6 +1060,7 @@ local function drawMachine(
 	t: number,
 	dt: number,
 	guard: NightGuard.Spot,
+	shining: boolean,
 	take: Take?
 )
 	local progress = tonumber(player:GetAttribute("GuardProgress")) or 0
@@ -1069,7 +1079,6 @@ local function drawMachine(
 	lightColumn(ready, dt)
 	ring.Visible = ready
 	glow.Enabled = at ~= nil or taken ~= nil
-	glow.Range = if take then 8 else 12
 	if at then
 		-- Its back to him, or its face to the camera in the scene.
 		local face = if take
@@ -1087,6 +1096,22 @@ local function drawMachine(
 		machine:PivotTo(BELOW)
 	end
 	placePieces(dt)
+	if take then
+		-- Amber while it stands there alone. It turns white just before his hand comes into view,
+		-- because in amber light his navy sleeve looks green.
+		local dark = rules.turn.dark
+		glowAt.Position = Vector3.new(-0.9, 1.2, -3.7)
+		glow.Color = GLOW:Lerp(rgb(255, 215, 215), smooth(dark, dark + 0.5, t))
+		glow.Range = 7
+	elseif at then
+		-- The case has a dial on either side. Light the side the player sees. While his light is
+		-- on, stay so close to the case that the shadow it stands in is as dark as the rest.
+		local toward = (camera.CFrame.Position - case.Position).Unit
+		glowAt.WorldPosition = case.Position
+			+ toward * (if shining then 2.6 else 3.8)
+			+ Vector3.yAxis * (if shining then 1.6 else 1)
+		glow.Color, glow.Range = GLOW, if shining then 5.5 else 10
+	end
 end
 
 RunService.PreRender:Connect(function(dt)
@@ -1121,7 +1146,13 @@ RunService.PreRender:Connect(function(dt)
 		blinding.BackgroundTransparency = 1
 	end
 	setPower(power)
-	drawMachine(now, t, dt, guard, take)
+	backlight.Brightness = if root and not held and now.kind ~= "enter" then 1.4 * power else 0
+	if root then
+		local back = camera.CFrame.RightVector:Cross(Vector3.yAxis)
+		backlightAt.WorldCFrame =
+			CFrame.lookAlong(root.Position + back * 4.6 - Vector3.yAxis * 1.3, -back)
+	end
+	drawMachine(now, t, dt, guard, beam.on, take)
 	if jolt > 0.01 then
 		local shake = jolt * 0.35
 		camera.CFrame *= CFrame.new((math.random() - 0.5) * shake, (math.random() - 0.5) * shake, 0)
@@ -1187,7 +1218,7 @@ RunService.PreRender:Connect(function(dt)
 	local warning = beam.warning or 0
 	hurt = math.max(hurt - dt * 1.1, 0)
 	local color = LIGHT:Lerp(DANGER, hurt)
-	local clear = if beam.on then 0.52 elseif warning > 0 then 0.97 - 0.12 * warning else 1
+	local clear = if beam.on then 0.38 elseif warning > 0 then 0.97 - 0.12 * warning else 1
 	drawLight(now, t, guard, beam, color, clear)
 	local lit = if take and blinding.BackgroundTransparency < 0.9 then 1 else warning
 	figure.lens.Color = if beam.on

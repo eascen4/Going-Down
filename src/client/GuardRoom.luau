@@ -62,7 +62,7 @@ function GuardRoom.new(parent: Instance, center: Vector3, clock: Clock): (number
 		piece:PivotTo(at)
 		local surface = piece:FindFirstChildOfClass("SurfaceAppearance")
 		if surface then
-			glow(surface, OUT:Lerp(WHITE, 0.82 * FADE[storey]), storey)
+			glow(surface, OUT:Lerp(WHITE, 0.59 * FADE[storey]), storey)
 		end
 		piece.Parent = folder
 		return piece
@@ -156,7 +156,7 @@ function GuardRoom.new(parent: Instance, center: Vector3, clock: Clock): (number
 						local bulb = put("LampBulb", at, storey)
 						glow(bulb, BULB, storey)
 						local light = Instance.new("PointLight")
-						local bright = 0.4 * fade
+						local bright = 0.5 * fade
 						light.Color, light.Range, light.Brightness =
 							WARM, 32, bright * shine(storey)
 						light.Parent = bulb
