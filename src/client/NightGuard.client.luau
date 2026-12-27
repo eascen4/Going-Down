@@ -16,6 +16,7 @@ local GuardFigure = require(script.Parent:WaitForChild("GuardFigure"))
 local GuardShot = require(script.Parent:WaitForChild("GuardShot"))
 local GuardEntrance = require(script.Parent:WaitForChild("GuardEntrance"))
 local GuardEnding = require(script.Parent:WaitForChild("GuardEnding"))
+local GuardGlow = require(script.Parent:WaitForChild("GuardGlow"))
 local clockShot = GuardShot.new(require(script.Parent:WaitForChild("ClockShot")))
 local GuardRoom = require(script.Parent:WaitForChild("GuardRoom"))
 local RepairWrench = require(script.Parent:WaitForChild("RepairWrench"))
@@ -53,7 +54,7 @@ end
 local FACE = CFrame.new(CENTER + Vector3.new(0, 62, -170))
 -- How strongly the dial shines when it is fully lit.
 local FACE_LIT = 1
-local function build(): (MeshPart, MeshPart, (number) -> ())
+local function build(): (MeshPart, MeshPart, (number, number?) -> ())
 	local template = Storage:WaitForChild("GiantClock")
 	local function put(name: string): MeshPart
 		local piece = template:WaitForChild(name):Clone() :: MeshPart
@@ -73,7 +74,8 @@ local function build(): (MeshPart, MeshPart, (number) -> ())
 	highlight.Color, highlight.Range = rgb(255, 222, 187), 15
 	highlight.Parent = at
 	local dial = put("Dial"):FindFirstChildOfClass("SurfaceAppearance") :: SurfaceAppearance
-	local function light(level: number)
+	-- `warmth` takes the green out of the dial's cream when it is dimmed.
+	local function light(level: number, warmth: number?)
 		bezel.Color = Color3.new():Lerp(rgb(87, 73, 51), math.min(level, 1))
 		pin.Color = Color3.new():Lerp(rgb(228, 61, 32), math.min(level, 1))
 		highlight.Brightness = 0.88 * level
@@ -81,7 +83,8 @@ local function build(): (MeshPart, MeshPart, (number) -> ())
 		-- show behind him as he pulls the clock loose, before the room comes back.
 		local dialPower = math.sqrt(level)
 		local tint = math.min(dialPower, 1)
-		dial.Color = Color3.new(tint, tint, tint)
+		local warm = warmth or 0
+		dial.Color = Color3.new(tint, tint * (1 - 0.07 * warm), tint * (1 - 0.1 * warm))
 		dial.EmissiveStrength = FACE_LIT * dialPower
 	end
 	light(1)
@@ -780,6 +783,10 @@ local camera = workspace.CurrentCamera :: Camera
 local power, shownPower = 1, 1
 -- The giant clock can be lit before the rest, and the doors light up storey by storey.
 local clockPower: number?, storeys: number? = nil, nil
+-- In the ending the lamps on the walls are dimmer, and the dark slowly turns warm.
+type Mood = { walls: number, warmth: number }
+local EVEN: Mood = { walls = 1, warmth = 0 }
+local mood, shownMood = EVEN, EVEN
 local shownClock, shownStoreys = 1, math.huge
 local held: Humanoid? = nil
 local hidden = false
@@ -797,7 +804,7 @@ end
 local lamps: { [PointLight]: number } = {}
 -- Most of the floor light is even. Strong pools from the four lamps swallow the safe
 -- shadow on low graphics settings, especially when he circles.
-local AMBIENT = rgb(101, 111, 132)
+local AMBIENT, SAFE = rgb(101, 111, 132), rgb(140, 110, 82)
 local ambient, outdoor = Lighting.Ambient, Lighting.OutdoorAmbient
 local reflections = Lighting.EnvironmentSpecularScale
 local inArena = false
@@ -807,7 +814,7 @@ local function setPower(value: number)
 	-- Keep the hotel's light outside the arena. Floor two also updates Ambient during travel.
 	if (camera.CFrame.Position - CENTER).Magnitude < 190 then
 		inArena = true
-		local fill = Color3.new():Lerp(AMBIENT, value)
+		local fill = Color3.new():Lerp(AMBIENT:Lerp(SAFE, mood.warmth), value)
 		Lighting.Ambient, Lighting.OutdoorAmbient = fill, fill
 		-- A reflection of the sky would trace the balconies in blue even in a blackout.
 		Lighting.EnvironmentSpecularScale = reflections * value
@@ -816,10 +823,16 @@ local function setPower(value: number)
 		Lighting.Ambient, Lighting.OutdoorAmbient = ambient, outdoor
 		Lighting.EnvironmentSpecularScale = reflections
 	end
-	if value == shownPower and face == shownClock and reached == shownStoreys then
+	if
+		value == shownPower
+		and face == shownClock
+		and reached == shownStoreys
+		and mood.walls == shownMood.walls
+		and mood.warmth == shownMood.warmth
+	then
 		return
 	end
-	shownPower, shownClock, shownStoreys = value, face, reached
+	shownPower, shownClock, shownStoreys, shownMood = value, face, reached, mood
 	for _, lamp in workspace.Terrain:GetChildren() do
 		local light = if lamp.Name == "GuardLamp"
 			then lamp:FindFirstChildOfClass("PointLight")
@@ -829,8 +842,8 @@ local function setPower(value: number)
 			light.Brightness = lamps[light] * value
 		end
 	end
-	lightClock(face)
-	lightRoom(if storeys then 1 else value, storeys)
+	lightClock(face, mood.warmth)
+	lightRoom(if storeys then mood.walls else value, storeys)
 end
 -- Gives the camera back to the player exactly where a scene left it.
 local settling, away, released = 0, 0, false
@@ -920,53 +933,39 @@ end
 -- Animated in Blender. The player's double, the restocker, the office and the light are GuardEnding's.
 local ending = GuardEnding.new(folder, CENTER, office, openWall)
 local LINE = "I won't forget this."
+local spreadGlow = GuardGlow.new(gui, FACE.Position, 62)
 local function playEnding(t: number, character: Model?): GuardEnding.Moment
+	if cue("hush", true) then
+		-- The recording goes on with the last lap's music by itself.
+		GuardMusic.fade(rules.music.last)
+		Sounds.hush()
+	end
 	if character and cue("double", true) then
 		ending.start(character)
-		GuardMusic.fade(0.5)
-		Sounds.hush()
 	end
 	hold(true)
 	local moment = ending.show(t, figure.where)
-	power, clockPower, storeys = moment.power, moment.clock, 6
+	power, clockPower, storeys, mood = moment.power, moment.clock, 6, moment
 	if held then
 		camera.CFrame = moment.camera
 		camera.FieldOfView = moment.view
 	end
+	spreadGlow(moment.haze)
 	blinding.BackgroundTransparency = 1 - moment.white
 	local since = t - ending.marks.line
 	spoken.Text = if since > 0 and t < ending.marks.nod - 1 then LINE else ""
 	spoken.MaxVisibleGraphemes = math.floor(since / 0.05)
 
-	-- Stand-in sounds, until the scene has its own recording. Someone who joins late misses what is past.
+	if cue("recording", not player:GetAttribute("Loading")) then
+		-- One recording for the whole scene, in step with it, also for someone who joins late.
+		Sounds.join("ending", t)
+	end
 	local marks = ending.marks
-	local function now(name: string, at: number): boolean
-		return cue(name, t >= at) and t < at + 0.5
-	end
-	if now("land", marks.land) then
-		Sounds.play("jam", 1.3, 0.4)
-	end
-	if now("rush", marks.rush) then
-		Sounds.play("glide", 1.3)
-	end
-	if now("strike", marks.strike) then
-		GuardMusic.finish("six")
+	if cue("strike", t >= marks.strike) and t < marks.strike + 0.5 then
 		jolt = 0.5
 	end
-	if now("stamp", marks.stamp) then
-		Sounds.play("snap", 0.7)
+	if cue("stamp", t >= marks.stamp) and t < marks.stamp + 0.5 then
 		jolt = 0.15
-	end
-	if now("cap", marks.cap) then
-		Sounds.play("thump", 1.2, 0.3)
-	end
-	for index, at in ending.steps do
-		if now(`step {index}`, at) then
-			Sounds.play("step", 0.75)
-		end
-	end
-	if now("unlock", marks.unlock) then
-		Sounds.play("unlock", 1, 0.6)
 	end
 	return moment
 end
@@ -1142,7 +1141,7 @@ RunService.PreRender:Connect(function(dt)
 	local take: Take? = nil
 	local moment: GuardEntrance.Moment? = nil
 	local finale: GuardEnding.Moment? = nil
-	clockPower, storeys = nil, nil
+	clockPower, storeys, mood = nil, nil, EVEN
 	if math.abs(startedAt - cuesFor) > 0.25 then
 		cuesFor = startedAt
 		table.clear(cues)
@@ -1150,6 +1149,8 @@ RunService.PreRender:Connect(function(dt)
 	if now.kind ~= "won" and ending.stop() then
 		spoken.Text = ""
 		blinding.BackgroundTransparency = 1
+		spreadGlow(0)
+		Sounds.stop("ending")
 	end
 	if now.kind == "turn" then
 		take = playTake(now, t)
