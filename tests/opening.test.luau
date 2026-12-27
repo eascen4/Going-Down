@@ -2,32 +2,38 @@
 local Balance = require("../src/shared/Balance")
 local Opening = require("../src/shared/Opening")
 local Progress = require("../src/first/Progress")
-local T = Balance.opening
+local film = require("../src/client/shots/Opening")
+local T, M = Balance.opening, film.marks
 
 -- Each moment follows the one before it.
 local order = {
-	T.doorsOpen,
-	T.lampsDie,
-	T.deskDies,
-	T.doorsClose,
-	T.drop,
-	T.worse,
-	T.bump,
-	T.jam,
-	T.arrive,
-	T.weakLight,
-	T.reopen,
-	T.machine,
+	M.doors,
+	M.open,
+	M.lamp1,
+	M.lamp5,
+	M.close,
+	M.shut,
+	M.drop,
+	M.worse,
+	M.bump,
+	M.jam,
+	M.black,
+	M.arrive,
+	M.light,
+	M.reopen,
+	M.machine,
+	M.shake,
+	M.stepBack,
 }
 for i = 2, #order do
 	assert(order[i] > order[i - 1], `Moment {i} comes too early`)
 end
 
 -- The player gets a few seconds of the lobby, and its doors have shut before the drop.
-assert(T.lampsDie - (T.doorsOpen + T.doorsOpenSeconds) >= 2, "No time to look at the lobby")
-assert(T.drop >= T.doorsClose + T.doorsCloseSeconds, "The car drops with its doors open")
--- Roblox fades lamps in over about a second once they come into view.
-assert(T.reopen - T.arrive >= 1.5, "Floor one's lamps would fade in as the doors open")
+assert(M.lamp1 - M.open >= 2, "No time to look at the lobby")
+assert(M.drop >= M.shut, "The car drops with its doors open")
+-- Roblox fades lamps in over about a second once they come into view, which is as soon as it is black.
+assert(M.reopen - M.black >= 1.3, "Floor one's lamps would fade in as the doors open")
 assert(T.machine <= 20, "The opening keeps the player waiting too long")
 
 -- The machine waits for the player's scene to start, however long loading took.

@@ -1,18 +1,27 @@
 local Balance = require("../src/shared/Balance")
 local FloorOne = require("../src/shared/FloorOne")
+local film = require("../src/client/shots/RepairFirst")
 local T = Balance.repair
+local hold: number, seconds: number = T.hold, Balance.rideSeconds
+local M: { [string]: number } = film.marks
 local floor = FloorOne.new(Balance, math.random)
 floor.cash = Balance.repairCost
 assert(floor:pressElevator(), "funded repair rejected")
-floor:advance(T.firstPerson)
+local cut: number = M.firstPerson
+floor:advance(cut)
 assert(floor.riding and floor.floor == 1, "arrived at the first-person cut, before descent")
-assert(T.shake == 3 and T.firstPerson == 5 and T.descent == 7, "repair beats changed")
-assert(
-	T.shake < T.stand and T.stand < T.upright and T.upright < T.ding and T.ding < T.firstPerson,
-	"reaction out of order"
-)
-assert(T.hold > 0 and Balance.rideSeconds == 11, "hold or total duration changed")
-floor:advance(5.99)
+-- The film the user approved on 27 December 2026.
+assert(M.clunk == 3 and M.firstPerson == 5.8 and M.descent == 7.65, "repair beats changed")
+local last = 0
+for _, mark in
+	{ "clunk", "wrenchOff", "rise", "motor", "ding", "firstPerson", "doors", "shut", "descent" }
+do
+	assert(last < M[mark], `reaction out of order at {mark}`)
+	last = M[mark]
+end
+assert(last < seconds, "the car arrives before it leaves")
+assert(hold > 0 and seconds == 11, "hold or total duration changed")
+floor:advance(seconds - cut - 0.01)
 assert(floor.riding and not floor:pressElevator(), "accepted a repeat during braking")
 floor:advance(0.02)
 assert(not floor.riding and floor.floor == 2 and floor.cash == 0, "arrival or payment incorrect")

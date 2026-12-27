@@ -58,13 +58,15 @@ end
 
 local Machine = { body = model:WaitForChild("Cabinet") :: BasePart }
 local FRAMES = #whole.weak - 1
-local started, rattle, power = 0, 0, 0
+local started, rattle, power, share = 0, 0, 0, 1
+local REST, STEADY = { 0, 0, 0, 0, 0, 0, 1 }, { 1 }
 local resting = true
 
 local moving: { BasePart }, places: { CFrame } = {}, {}
 local function draw(frame: number)
 	local function now(weak: Moves.Track, strong: Moves.Track): { number }
-		return Moves.mix(Moves.at(weak, frame), Moves.at(strong, frame), power)
+		local row = Moves.mix(Moves.at(weak, frame), Moves.at(strong, frame), power)
+		return if share < 1 then Moves.mix(if #row == 1 then STEADY else REST, row, share) else row
 	end
 	local function placed(group: Group): CFrame
 		local at = now(group.weak, group.strong)
@@ -89,7 +91,13 @@ end
 
 -- Rattles for `seconds`, then kicks as the coins leave. Strength runs from 0 to 1.
 function Machine.shake(seconds: number, strength: number)
-	started, rattle, power = os.clock(), seconds, strength
+	started, rattle, power, share = os.clock(), seconds, strength, 1
+	resting = false
+end
+
+-- A part of the weakest shake, at its own speed, with nothing falling out.
+function Machine.shiver(part: number)
+	started, rattle, power, share = os.clock(), shake.kick, 0, part
 	resting = false
 end
 

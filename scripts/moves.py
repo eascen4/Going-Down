@@ -204,6 +204,25 @@ def flutter():
 }""", {"fps": data["fps"], "things": things}
 
 
+def elevator_doors():
+    """How far shut each leaf is, from 0 to 1, and the needle's degrees from where it rests."""
+    import math
+    doors = load("elevator/anim-doors.json")
+    rows, marks = doors["tracks"], doors["marks"]
+    needle = rows["DialArrow"][round(marks["needle"] * doors["fps"]):]
+    return "The elevator's doors shutting, and the needle over them swinging on to floor four.", """{
+	fps: number,
+	left: string,
+	right: string,
+	needle: string,
+}""", {
+        "fps": doors["fps"],
+        "left": track(shorter([row[0] / 3.25 for row in rows["DoorLeft"]])),
+        "right": track(shorter([row[0] / -3.25 for row in rows["DoorRight"]])),
+        "needle": track([math.degrees(2 * math.atan2(row[5], row[6])) for row in needle]),
+    }
+
+
 def body(name):
     """One movement of the whole body. A turn is only its x y z: its w is never negative and follows from them."""
     def make():
@@ -265,6 +284,7 @@ MAKE = {
     "ChuteFlaps": chute_flaps,
     "LampSwing": lamp_swing,
     "Flutter": flutter,
+    "ElevatorDoors": elevator_doors,
     **{"body/" + "".join(word.capitalize() for word in name.split("-")): body(name) for name in ABOUT},
 }
 for name in sys.argv[1:] or MAKE:

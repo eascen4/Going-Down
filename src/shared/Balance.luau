@@ -84,26 +84,11 @@ return table.freeze({
 	-- How much farther than the reach the server accepts, to allow for lag.
 	pickupSlack = 8,
 
-	-- The opening, in seconds after the loading screen has turned black and starts to clear.
+	-- The opening is a film (client/shots/Opening), in seconds after the loading screen has turned black
+	-- and starts to clear. Only what the server has to know stands here.
 	opening = {
-		doorsOpen = 1.2,
-		-- Two tries, then dragged open.
-		doorsOpenSeconds = 3.2,
-		lampsDie = 7,
-		lampGap = 0.45,
-		deskDies = 8.9,
-		doorsClose = 9.5,
-		doorsCloseSeconds = 1.4,
-		drop = 11,
-		worse = 12,
-		bump = 13,
-		jam = 14.2,
-		-- In the dark the view moves down to floor one's car, whose lamps then need time to light.
-		arrive = 14.8,
-		weakLight = 15.9,
-		reopen = 16.5,
-		-- The vending machine starts; its first coins fall firstShakeSeconds later.
-		machine = 18.2,
+		-- The vending machine starts; its first coins fall firstShakeSeconds later, as in the film.
+		machine = 18.4,
 		-- How long the server waits for a device to report that its opening is playing.
 		reportLimit = 30,
 	},
@@ -536,95 +521,27 @@ return table.freeze({
 		away = { most = 7200, least = 60, coinsASecond = 3.9 },
 	},
 
-	-- The gate opening, in seconds from the payment.
+	-- The gate opening is a film as well (client/shots/Gate). In seconds from the payment: the film,
+	-- half a second in the dark while everything goes back, and the light returning.
 	gate = {
-		-- Each view of the scene and the second it starts, from the payment.
-		-- The key goes in and turns.
-		keyIn = 0.7,
-		keyTurns = 1.7,
-		-- The gate opens and the player walks through.
-		door = 2.8,
-		opens = 2.9,
-		opensSeconds = 1.5,
-		walks = 3.9,
-		-- From the side, between two rows: into the hall, and a look around.
-		side = 5,
-		arrives = 7.1,
-		-- Looking back at the player, small in front of the way out.
-		facing = 8.8,
-		-- Into the dark. The lamp goes, then the hall, one stretch after another.
-		dark = 11.4,
-		steps = 12.4,
-		lampDies = 13.2,
-		stretches = { 14.4, 15.3, 16.1, 16.8 },
-		-- Silence, then one light, and it is there.
-		silence = 16.8,
-		there = 18.1,
-		flinch = 18.55,
-		-- It walks past.
-		passes = 19.9,
-		-- Through the shut gate, to the elevator.
-		leaves = 22.6,
-		shuts = 23.2,
-		shutsSeconds = 0.5,
-		ding = 28.6,
-		doors = 29.1,
-		doorsSeconds = 1.6,
-		black = 31.1,
-		seconds = 32.2,
-		-- Studs a second: slow, but not creeping.
-		pace = 7,
+		seconds = 36.2,
 		-- Where the player stands afterwards, in front of the gate.
 		stand = { x = 0, y = -77, z = -28.5 },
 	},
 
-	-- Reaching floor two for the first time, in seconds after the ride: the bell, the doors sliding
-	-- open on the dark, a look at it, and the step back into the body.
-	arrival = {
-		bell = 0.3,
-		doors = 0.8,
-		doorsSeconds = 1.8,
-		stepBack = 3.6,
-		stepBackSeconds = 1.4,
-	},
-
-	-- Seconds from successful payment, including the repair and the ride.
+	-- The repairs are films (client/shots/RepairFirst and RepairLater). Seconds from the payment until
+	-- the next floor, which are the films' own, so these can't change without them.
 	rideSeconds = 11,
 	repair = {
 		hold = 1,
 		holdTolerance = 0.12,
-		workPeriod = 0.72,
-		shake = 3,
-		joltSeconds = 0.48,
-		stand = 3.25,
-		upright = 4.32,
-		ding = 4.45,
-		firstPerson = 5,
-		descent = 7,
-		brakeSeconds = 0.75,
 	},
-
-	-- The second repair is a quick refit: the same scene, from the payment to the end of the ride in
-	-- about five seconds, and a shorter arrival.
-	laterRepair = {
-		rideSeconds = 5,
-		workPeriod = 0.5,
-		shake = 1,
-		joltSeconds = 0.4,
-		stand = 1.15,
-		upright = 1.95,
-		ding = 2.05,
-		firstPerson = 2.4,
-		descent = 3.2,
-		brakeSeconds = 0.5,
-	},
-	laterArrival = {
-		bell = 0.15,
-		doors = 0.4,
-		doorsSeconds = 1.2,
-		stepBack = 1.7,
-		stepBackSeconds = 1,
-	},
+	-- The second repair is a quick refit in about five seconds.
+	laterRepair = { rideSeconds = 5 },
+	-- When the film's last picture on the next floor comes, in seconds after the ride, and how long the
+	-- step back into the normal view takes from there.
+	arrival = { stepBack = 3.6, stepBackSeconds = 1.4 },
+	laterArrival = { stepBack = 1.7, stepBackSeconds = 1 },
 
 	-- The Night Guard's fight. Distances in studs from the middle of the arena, times in seconds.
 	-- The arena sits far below the other floors.

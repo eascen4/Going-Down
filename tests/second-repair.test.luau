@@ -2,9 +2,10 @@
 local Balance = require("../src/shared/Balance")
 local FloorTwo = require("../src/shared/FloorTwo")
 local Saves = require("../src/shared/Saves")
+local film = require("../src/client/shots/RepairLater")
 
 local two = Balance.floorTwo
-local T, R = Balance.repair, Balance.laterRepair
+local T, R, M = Balance.repair, Balance.laterRepair, film.marks
 local failures = 0
 local function test(name: string, check: () -> ())
 	local ok, message = pcall(check)
@@ -55,12 +56,11 @@ end)
 
 test("The scene takes about five seconds, in the first one's order", function()
 	assert(R.rideSeconds >= 4.5 and R.rideSeconds <= 5.5, "not about five seconds")
-	assert(
-		R.shake < R.stand and R.stand < R.upright and R.upright < R.ding,
-		"reaction out of order"
-	)
-	assert(R.ding < R.firstPerson and R.firstPerson < R.descent, "descends before the cut")
-	assert(R.descent < R.rideSeconds, "no descent")
+	-- In the film the user approved on 27 December 2026 the bell comes while the player stands up: it
+	-- is why they look at the doors.
+	assert(M.clunk < M.rise and M.rise < M.ding and M.ding < M.upright, "reaction out of order")
+	assert(M.upright < M.firstPerson and M.firstPerson < M.doors, "leaves before the cut")
+	assert(M.shut < M.descent and M.descent < R.rideSeconds, "no descent")
 end)
 
 test("Floor three opens only by riding there", function()

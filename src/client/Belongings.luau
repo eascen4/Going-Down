@@ -9,8 +9,6 @@ local Flutter = require(script.Parent:WaitForChild("moves"):WaitForChild("Flutte
 local rgb = Color3.fromRGB
 local FLOOR = Balance.floorThree.room.bottom
 local LIMIT = 170 -- parts in the air at once
-local Material, Shape = Enum.Material, Enum.PartType
-local SIDE = CFrame.Angles(0, math.rad(90), 0)
 
 type Thing = {
 	parts: { BasePart },
@@ -202,40 +200,6 @@ function Belongings.looseKey(): ({ BasePart }, { CFrame })
 	local parts, offsets = PickupModels.make(KEYS[math.random(#KEYS)])
 	for _, part in parts do
 		part.Parent = folder
-	end
-	return parts, offsets
-end
-
-type Piece = { size: Vector3, at: CFrame, color: Color3, shape: Enum.PartType? }
-local function v(x: number, y: number, z: number): Vector3
-	return Vector3.new(x, y, z)
-end
-local KEY = rgb(236, 176, 74)
--- The key in the gate's scene: a ring, a shaft and two teeth. Lies along X.
-function Belongings.key(): ({ BasePart }, { CFrame })
-	local parts: { BasePart }, offsets: { CFrame } = {}, {}
-	local pieces: { Piece } = {
-		{ size = v(0.14, 0.62, 0.62), at = SIDE, color = KEY, shape = Shape.Cylinder },
-		{ size = v(0.17, 0.3, 0.3), at = SIDE, color = rgb(70, 40, 12), shape = Shape.Cylinder },
-		{ size = v(0.95, 0.15, 0.13), at = CFrame.new(0.72, 0, 0), color = KEY },
-		{ size = v(0.13, 0.3, 0.12), at = CFrame.new(0.9, -0.2, 0), color = KEY },
-		{ size = v(0.13, 0.36, 0.12), at = CFrame.new(1.12, -0.23, 0), color = KEY },
-	}
-	for index, piece in pieces do
-		local part = Instance.new("Part")
-		part.Size = piece.size
-		part.Color = piece.color
-		part.Shape = piece.shape or Shape.Block
-		-- Bright enough to follow in the dark corners.
-		part.Material = if index == 2 then Material.SmoothPlastic else Material.Neon
-		part.Anchored = true
-		part.CanCollide = false
-		part.CanTouch = false
-		part.CanQuery = false
-		part.CastShadow = false
-		part.Parent = folder
-		table.insert(parts, part)
-		table.insert(offsets, piece.at)
 	end
 	return parts, offsets
 end
