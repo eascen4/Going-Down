@@ -46,32 +46,29 @@ end
 -- The giant clock ------------------------------------------------------------------------------------
 -- Its hands show how far the repair is: 5:45 at the start, 6:00 when it is done.
 local FACE = CFrame.new(CENTER + Vector3.new(0, 62, -170))
-local FACE_LIT = rgb(150, 98, 40)
-local function build(): (Part, Part, Part)
-	local face = block("ClockFace", Vector3.new(2, 116, 116), FACE_LIT)
-	face.Shape = Enum.PartType.Cylinder
-	face.Material = Enum.Material.Neon
-	face.CFrame = FACE * CFrame.Angles(0, math.pi / 2, 0)
-	local rim = block("ClockRim", Vector3.new(1.6, 126, 126), rgb(48, 38, 24))
-	rim.Shape = Enum.PartType.Cylinder
-	rim.CFrame = FACE * CFrame.new(0, 0, -1) * CFrame.Angles(0, math.pi / 2, 0)
-	for hour = 1, 12 do
-		local tick = block("Tick", Vector3.new(2.6, 9, 1), rgb(40, 30, 16))
-		tick.CFrame = FACE * CFrame.Angles(0, 0, -math.rad(hour * 30)) * CFrame.new(0, 50, 1.2)
+-- How strongly the dial shines when it is fully lit.
+local FACE_LIT = 1
+local function build(): (MeshPart, MeshPart, SurfaceAppearance)
+	local template = Storage:WaitForChild("GiantClock")
+	local function put(name: string): MeshPart
+		local piece = template:WaitForChild(name):Clone() :: MeshPart
+		piece:PivotTo(FACE)
+		piece.Parent = folder
+		return piece
 	end
-	local hour = block("HourHand", Vector3.new(4, 30, 1), rgb(30, 22, 12))
-	local minute = block("MinuteHand", Vector3.new(2.6, 46, 1), rgb(30, 22, 12))
-	return hour, minute, face
+	put("Rim")
+	put("Marks")
+	put("Pin")
+	local dial = put("Dial"):FindFirstChildOfClass("SurfaceAppearance") :: SurfaceAppearance
+	return put("HourHand"), put("MinuteHand"), dial
 end
 local hourHand, minuteHand, clockFace = build()
 -- The walls end at the clock's rim.
 local lightRoom = GuardRoom.new(folder, CENTER, { height = 62, radius = 64 })
 local shownProgress = 0
 local function turnClock(progress: number)
-	local function set(hand: Part, degrees: number)
-		hand.CFrame = FACE
-			* CFrame.Angles(0, 0, -math.rad(degrees))
-			* CFrame.new(0, hand.Size.Y / 2 - 3, 1.8)
+	local function set(hand: MeshPart, degrees: number)
+		hand:PivotTo(FACE * CFrame.Angles(0, 0, -math.rad(degrees)))
 	end
 	set(hourHand, (5.75 + 0.25 * progress) * 30)
 	set(minuteHand, 270 + 90 * progress)
@@ -699,7 +696,8 @@ local function setPower(value: number)
 			light.Brightness = lamps[light] * value
 		end
 	end
-	clockFace.Color = rgb(4, 3, 2):Lerp(FACE_LIT, face)
+	clockFace.Color = rgb(4, 3, 2):Lerp(rgb(255, 255, 255), face)
+	clockFace.EmissiveStrength = FACE_LIT * face
 	lightRoom(if storeys then 1 else value, storeys)
 end
 -- The scene takes the camera and holds the player still. Nothing can hurt them during it.
