@@ -15,6 +15,8 @@ type Clip = {
 	echo: boolean?,
 	-- Only loaded once the Night Guard's fight asks for it.
 	fight: boolean?,
+	-- Load on the first visit and cut off even the ringing tails when travelling.
+	badgeRoom: boolean?,
 	music: boolean?,
 	-- Comes from the Night Guard himself.
 	his: boolean?,
@@ -50,6 +52,16 @@ local clips: { [string]: Clip } = {
 	creak = { asset = 9116644054, volume = 0.3, voices = 1 }, -- PSE Metal Hatch Squeak Open Quickly Close 2
 	rain = { asset = 9112854469, volume = 0.3, voices = 1 }, -- PSE Rain On Water 1
 	thunder = { asset = 9120018411, volume = 0.9, voices = 2, seconds = 6 }, -- PSE Thunder Distant Rumble 1
+	-- The badge press. One plucked steel tine plays the whole reward.
+	flywheel = { asset = 122725226458989, volume = 0.019, voices = 1, badgeRoom = true },
+	filament = { asset = 107736515720118, volume = 0.009, voices = 1, badgeRoom = true },
+	pawl = { asset = 129429947648875, volume = 0.1, voices = 4, badgeRoom = true },
+	badge = { asset = 80950583404224, volume = 0.092, voices = 2, badgeRoom = true },
+	stamp = { asset = 114680233592161, volume = 1, voices = 1, badgeRoom = true },
+	ironRoom = { asset = 84015157833725, volume = 0.34, voices = 3, badgeRoom = true },
+	tine = { asset = 128798577754501, volume = 0.1, voices = 9, badgeRoom = true },
+	draw = { asset = 132424715975212, volume = 0.155, voices = 1, badgeRoom = true },
+	sigh = { asset = 88998541887077, volume = 0.089, voices = 2, badgeRoom = true },
 	-- The Night Guard's fight, made for this game. Volumes as in the preview the user approved.
 	calm = { asset = 115714697219148, volume = 1, voices = 1, fight = true, music = true },
 	sweep = { asset = 76560344009547, volume = 1, voices = 1, fight = true, music = true },
@@ -113,12 +125,45 @@ local function load(name: string, clip: Clip, speaker: Instance?)
 	end
 end
 for name, clip in clips do
-	if not clip.fight then
+	if not clip.fight and not clip.badgeRoom then
 		load(name, clip)
 	end
 end
 
 local Sounds = {}
+
+local inBadgeRoom = false
+function Sounds.badgeRoom(here: boolean)
+	if inBadgeRoom == here then
+		return
+	end
+	inBadgeRoom = here
+	for name, clip in clips do
+		if clip.badgeRoom then
+			if not voices[name] then
+				load(name, clip)
+			end
+			if not here then
+				for _, voice in voices[name] do
+					voice:Stop()
+				end
+			elseif name == "flywheel" or name == "filament" then
+				local voice = voices[name][1]
+				voice.Looping = true
+				voice.Volume = clip.volume
+				voice:Play()
+			end
+		end
+	end
+end
+
+function Sounds.flywheel(speed: number)
+	if inBadgeRoom then
+		local voice = voices.flywheel[1]
+		voice.Volume = clips.flywheel.volume + 0.102 * speed
+		voice.PlaybackSpeed = 0.57 + 0.5 * speed
+	end
+end
 
 -- The Night Guard's fight. What he makes himself comes from where he is.
 function Sounds.fight(him: BasePart)
@@ -148,10 +193,10 @@ function Sounds.voice(name: string): AudioPlayer
 end
 
 function Sounds.play(name: string, pitch: number?, loudness: number?)
-	if player:GetAttribute("Loading") then
-		return -- nothing sounds behind the loading screen
-	end
 	local clip = clips[name]
+	if player:GetAttribute("Loading") or (clip.badgeRoom and not inBadgeRoom) then
+		return
+	end
 	nextVoice[name] = nextVoice[name] % clip.voices + 1
 	local voice = voices[name][nextVoice[name]]
 	local volume = clip.volume * (loudness or 1)
