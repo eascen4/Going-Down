@@ -61,16 +61,16 @@ for hour = 1, 12 do
 	lay(if hour % 2 == 0 then "SectorA" else "SectorB", hour * math.pi / 6)
 end
 disc("Outside", 200, -0.5, Color3.fromRGB(44, 52, 58))
--- Cold light from high above, so the floor and the pillars can be read.
+-- Low enough to catch the wood and brass on the sides of the pillars.
 for turn = 0, 3 do
 	local lamp = Instance.new("Attachment")
 	lamp.Name = "GuardLamp" -- the player's device puts these out in a scene
 	lamp.WorldPosition = CENTER
-		+ CFrame.Angles(0, turn * math.pi / 2 + 0.7, 0):VectorToWorldSpace(Vector3.new(26, 30, 0))
+		+ CFrame.Angles(0, turn * math.pi / 2 + 0.7, 0):VectorToWorldSpace(Vector3.new(33, 14, 0))
 	local light = Instance.new("PointLight")
-	light.Color = Color3.fromRGB(150, 180, 215)
+	light.Color = Color3.fromRGB(167, 202, 236)
 	light.Range = 60
-	light.Brightness = 0.75
+	light.Brightness = 0.16
 	light.Parent = lamp
 	lamp.Parent = workspace.Terrain
 end

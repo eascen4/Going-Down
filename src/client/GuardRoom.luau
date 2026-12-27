@@ -29,7 +29,7 @@ local PIECES = {
 	"LampArm",
 	"LampBulb",
 }
-local WHITE, OUT = rgb(255, 255, 255), rgb(5, 4, 3)
+local WHITE, OUT = rgb(255, 255, 255), Color3.new()
 
 -- What the walls need to know about the giant clock: its middle's height and its rim's radius.
 export type Clock = { height: number, radius: number }
@@ -39,12 +39,18 @@ export type Clock = { height: number, radius: number }
 function GuardRoom.new(parent: Instance, center: Vector3, clock: Clock): (number, number?) -> ()
 	local folder = Instance.new("Folder")
 	folder.Name = "Walls"
-	local glows: { { part: MeshPart, color: Color3, storey: number } } = {}
+	local glows: { { part: MeshPart | SurfaceAppearance, color: Color3, storey: number } } = {}
 	local lights: { { light: PointLight, bright: number, storey: number } } = {}
 	local pieces: { [string]: MeshPart } = {}
 	local level, reached = 1, STOREYS
 	local function shine(storey: number): number
 		return level * math.clamp(reached - storey + 1, 0, 1)
+	end
+	-- At low graphics levels the light on a distant wall can linger for seconds. Take the
+	-- wall itself to black with its lamps, including pieces still being built in the dark.
+	local function glow(piece: MeshPart | SurfaceAppearance, color: Color3, storey: number)
+		table.insert(glows, { part = piece, color = color, storey = storey })
+		piece.Color = OUT:Lerp(color, shine(storey))
 	end
 
 	-- Puts down one piece, stretched to `width` studs if given, as dark as its storey.
@@ -56,14 +62,10 @@ function GuardRoom.new(parent: Instance, center: Vector3, clock: Clock): (number
 		piece:PivotTo(at)
 		local surface = piece:FindFirstChildOfClass("SurfaceAppearance")
 		if surface then
-			surface.Color = OUT:Lerp(WHITE, FADE[storey])
+			glow(surface, OUT:Lerp(WHITE, 0.82 * FADE[storey]), storey)
 		end
 		piece.Parent = folder
 		return piece
-	end
-	local function glow(piece: MeshPart, color: Color3, storey: number)
-		table.insert(glows, { part = piece, color = color, storey = storey })
-		piece.Color = OUT:Lerp(color, shine(storey))
 	end
 
 	-- The clock covers this much to each side of its middle, between two heights.
@@ -154,13 +156,11 @@ function GuardRoom.new(parent: Instance, center: Vector3, clock: Clock): (number
 						local bulb = put("LampBulb", at, storey)
 						glow(bulb, BULB, storey)
 						local light = Instance.new("PointLight")
+						local bright = 0.4 * fade
 						light.Color, light.Range, light.Brightness =
-							WARM, 40, 1.6 * fade * shine(storey)
+							WARM, 32, bright * shine(storey)
 						light.Parent = bulb
-						table.insert(
-							lights,
-							{ light = light, bright = 1.6 * fade, storey = storey }
-						)
+						table.insert(lights, { light = light, bright = bright, storey = storey })
 					end
 				end
 			end
@@ -172,6 +172,9 @@ function GuardRoom.new(parent: Instance, center: Vector3, clock: Clock): (number
 	task.spawn(build)
 
 	return function(value: number, storeys: number?)
+		if level == value and reached == (storeys or STOREYS) then
+			return
+		end
 		level, reached = value, storeys or STOREYS
 		for _, item in glows do
 			item.part.Color = OUT:Lerp(item.color, shine(item.storey))
