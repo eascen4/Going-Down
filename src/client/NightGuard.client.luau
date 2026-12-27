@@ -862,15 +862,21 @@ local function playTake(now: NightGuard.Phase, t: number): Take
 		Sounds.join("blackout", t)
 	end
 
+	-- After the dark the lights come back slowly, the giant clock a little ahead of the room.
+	local turn = rules.turn
+	local back = t - turn.dark - turn.reach
+	power = smooth(0.4, turn.rip + turn.loom + turn.blind, back)
+	clockPower = smooth(0, turn.rip + turn.loom, back)
+
 	if part == "dark" then
 		-- The lights stutter and die. Then only the punch clock is left.
 		power = if k < 0.06 then 0.25 elseif k < 0.12 then 0.9 elseif k < 0.18 then 0.15 else 0
+		clockPower = power
 		take.seen = 0
 		hold(k > 0.3)
 		from, look = base + Vector3.new(4.4, 3.6, 12 - 2 * k), base + Vector3.new(0, 3, 0)
 	elseif part == "reach" then
 		-- A long hand comes down out of the dark, stops, and closes over it.
-		power = 0
 		hold(true)
 		local down = 0.62 * smooth(0.12, 0.5, k) + 0.38 * smooth(0.72, 0.86, k)
 		local creep = Vector3.new(math.sin(t * 7) * 0.05, math.sin(t * 9) * 0.04, 0)
@@ -885,9 +891,8 @@ local function playTake(now: NightGuard.Phase, t: number): Take
 			base + Vector3.new(3.4 - k, 3.2, 10 - 2.6 * k), base + Vector3.new(0, 3.9 + 0.6 * k, 0)
 		wide = 46
 	elseif part == "rip" then
-		-- The giant clock flares up behind him as he tears it loose.
+		-- The giant clock begins to glow behind him as he tears it loose.
 		hold(true)
-		power = if k < 0.3 and math.floor(t * 22) % 2 == 0 then 0.15 else 1
 		local strain, loose = smooth(0, 0.42, k), smooth(0.46, 0.72, k)
 		local shiver = Vector3.new(math.random() - 0.5, math.random() * 0.4, math.random() - 0.5)
 			* (0.35 * strain * (1 - loose))
@@ -907,7 +912,6 @@ local function playTake(now: NightGuard.Phase, t: number): Take
 	else
 		-- He stands over you with it, head on one side, and lifts his flashlight.
 		hold(part == "loom", ground(NightGuard.guardAt(rules, now, t)))
-		power = 1
 		take.hand = grip + HELD
 		take.reaching, take.closing = 1, 1
 		take.aiming = if part == "loom" then smooth(0.42, 0.72, k) else 1 - k
