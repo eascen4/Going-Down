@@ -83,13 +83,21 @@ function RepairRide.play(ride: Ride, started: number)
 		})
 	end)
 
-	local motor = Sounds.motor()
-	local function hum(t: number): number
-		local gone = math.clamp((t - M.motor) / 0.5, 0, 1)
-		local down = math.clamp(math.min(t - M.descent, M.arrive - t) / (M.arrive - M.brake), 0, 1)
-		return if t < M.arrive then 0.16 * gone + 0.26 * down else 0
+	-- The work starts in shadow on floor two. A warm reflection off the doorway picks up
+	-- the wrench and the player's face until the cut to first person.
+	local fill =
+		ScenePieces.lamp(set, Vector3.new(3, 7, 15) + offset, Color3.fromRGB(255, 216, 171), 17)
+	local track = if M.glance then "firstFilm" else "laterFilm"
+	local sound = Sounds.film(track)
+	local grade = ScenePieces.grade()
+	-- Match the car light across the cut. As the doors open, let the light spill onto
+	-- the landing again, then finish the transition when the camera pulls back.
+	local cabin = 0.29
+	local function restoreLight(k: number)
+		grade(1 - k)
+		Cars.setPower(to, cabin + (1 - cabin) * k)
 	end
-
+	restoreLight(0)
 	local view = RunService.PreRender:Connect(function()
 		local t = elapsed()
 		local row = at(t)
@@ -115,14 +123,19 @@ function RepairRide.play(ride: Ride, started: number)
 
 		Cars.setDoors(from, row.doors[1])
 		Cars.setDoors(to, row.doorsNext[1])
-		Cars.setPower(from, row.power[1])
+		if t >= M.open then
+			restoreLight(0.5 * (1 - row.doorsNext[1]))
+		end
+		local outside = t < M.firstPerson
+		fill.Brightness = if outside then (if M.glance then 0.28 else 0.85) else 0
+		Cars.setPower(from, row.power[1] * (if outside then 0.62 else cabin))
 		Cars.setNeedle(from, row.needle[1])
 		Cars.setInner(from, from.rest + row.needle[1] * Cars.STEP / 24)
 		local swing = row.chandelier[1] * 0.45
 		Cars.sway(from, row.cabin[1], swing, swing * 0.4)
 		hatch.set(row.cabin[1], row.nut[1])
 		passing.set(row.passing[1], row.passingLight[1] * math.sin(row.passing[1] % 1 * math.pi))
-		dial.Brightness = if M.needle and t >= 4.46 and t < 5.06 and M.glance then 0.55 else 0
+		dial.Brightness = if M.needle and t >= 4.46 and t < 5.06 and M.glance then 0.42 else 0
 
 		if row.wrenchSeen[1] == 1 then
 			wrench:PivotTo(Film.place(row, "wrench") + offset)
@@ -135,37 +148,12 @@ function RepairRide.play(ride: Ride, started: number)
 			local shown = row.shown[1]
 			body.show(if shown == 1 then "all" elseif shown == 2 then "arm" else "none")
 		end
-		motor.Volume = hum(t)
 	end)
 
-	local function sound(
-		moment: number?,
-		name: string,
-		pitch: number?,
-		loudness: number?
-	): Shot.Beat
-		return {
-			at = moment or math.huge,
-			act = function()
-				Sounds.play(name, pitch, loudness)
-			end,
-		}
-	end
-	-- Today's sounds, at the film's moments. The rest waits for the final ones.
-	local first = M.glance ~= nil
-	local step = Shot.beats({
-		sound(M.clunk, "jam", 0.8, if first then 0.7 else 0.35),
-		sound(M.rattle, "rattle", 0.85, if first then 0.6 else 0.4),
-		sound(if first then M.motor else nil, "jam", 0.9, 0.3),
-		sound(M.ding, "bell"),
-		sound(M.doors, "rattle", 0.7, 0.35),
-		sound(M.bell, "bell"),
-		sound(M.open, "rattle", 0.7, 0.35),
-	})
 	local parked = false
 	repeat
 		local t = elapsed()
-		step(t)
+		sound(t)
 		-- Out of sight, back to where the server has the character, until it moves on.
 		if t >= last and not parked then
 			parked = true
@@ -180,13 +168,17 @@ function RepairRide.play(ride: Ride, started: number)
 
 	view:Disconnect()
 	posing:Disconnect()
-	motor:Destroy()
+	Sounds.stop(track)
 	set:Destroy()
 	wrench:Destroy()
 	Cars.reset(from)
 	-- The repaired elevator stands open on both floors from now on.
 	Cars.setDoors(from, 0)
 	Cars.setDoors(to, 0)
+
+	return function(k: number)
+		restoreLight(0.5 + 0.5 * k)
+	end
 end
 
 return RepairRide
