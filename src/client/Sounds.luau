@@ -1,4 +1,4 @@
--- All sounds. They come from the Creator Store, free to use on Roblox: Pro Sound Effects (PSE)
+-- All sounds. Most come from the Creator Store, free to use on Roblox: Pro Sound Effects (PSE)
 -- and Daily Sounds (DS).
 local Players = game:GetService("Players")
 local SoundService = game:GetService("SoundService")
@@ -11,6 +11,10 @@ type Clip = {
 	seconds: number?,
 	-- Rings on, as in a long hall.
 	echo: boolean?,
+	-- Only loaded once the Night Guard's fight asks for it.
+	fight: boolean?,
+	-- Comes from the Night Guard himself.
+	his: boolean?,
 }
 local clips: { [string]: Clip } = {
 	coin = { asset = 130378474223829, volume = 0.17, voices = 6 }, -- DS Coin Pickup
@@ -42,6 +46,26 @@ local clips: { [string]: Clip } = {
 	creak = { asset = 9116644054, volume = 0.3, voices = 1 }, -- PSE Metal Hatch Squeak Open Quickly Close 2
 	rain = { asset = 9112854469, volume = 0.3, voices = 1 }, -- PSE Rain On Water 1
 	thunder = { asset = 9120018411, volume = 0.9, voices = 2, seconds = 6 }, -- PSE Thunder Distant Rumble 1
+	-- The Night Guard's fight, made for this game. Volumes as in the preview the user approved.
+	calm = { asset = 115714697219148, volume = 1, voices = 1, fight = true },
+	sweep = { asset = 76560344009547, volume = 1, voices = 1, fight = true },
+	breaking = { asset = 81782582460852, volume = 1, voices = 1, fight = true },
+	["lap-1"] = { asset = 133289077783760, volume = 1, voices = 1, fight = true },
+	["lap-2"] = { asset = 133175392370824, volume = 1, voices = 1, fight = true },
+	["lap-3"] = { asset = 138105118716138, volume = 1, voices = 1, fight = true },
+	six = { asset = 128108243100131, volume = 1, voices = 1, fight = true },
+	blackout = { asset = 116300121248030, volume = 1, voices = 1, fight = true },
+	marks = { asset = 134317664120009, volume = 0.89, voices = 1, fight = true },
+	ring = { asset = 118288959016645, volume = 0.89, voices = 5, fight = true },
+	warning = { asset = 84944161648531, volume = 0.89, voices = 2, fight = true },
+	beam = { asset = 73838492812453, volume = 1, voices = 1, fight = true },
+	caught = { asset = 90293955906132, volume = 1, voices = 1, fight = true },
+	split = { asset = 100528855771481, volume = 0.89, voices = 2, fight = true },
+	wrench = { asset = 109427846382331, volume = 0.56, voices = 2, fight = true },
+	snap = { asset = 71086020256619, volume = 1, voices = 2, fight = true },
+	rise = { asset = 77044703948383, volume = 0.94, voices = 2, fight = true },
+	guardBreath = { asset = 94165832572334, volume = 1, voices = 1, fight = true, his = true },
+	glide = { asset = 76920332870255, volume = 0.89, voices = 2, fight = true, his = true },
 }
 local HUM = 9112823813 -- PSE Light Bulb Buzz 2
 
@@ -66,7 +90,7 @@ wire(hall, output)
 
 local voices: { [string]: { AudioPlayer } } = {}
 local nextVoice: { [string]: number } = {}
-for name, clip in clips do
+local function load(name: string, clip: Clip, speaker: Instance?)
 	voices[name] = {}
 	nextVoice[name] = 0
 	for _ = 1, clip.voices do
@@ -74,12 +98,39 @@ for name, clip in clips do
 		voice.Name = name
 		voice.Asset = `rbxassetid://{clip.asset}`
 		voice.Parent = folder
-		wire(voice, if clip.echo then hall else output)
+		wire(voice, speaker or (if clip.echo then hall else output))
 		table.insert(voices[name], voice)
+	end
+end
+for name, clip in clips do
+	if not clip.fight then
+		load(name, clip)
 	end
 end
 
 local Sounds = {}
+
+-- The Night Guard's fight. What he makes himself comes from where he is.
+function Sounds.fight(him: BasePart)
+	local speaker = Instance.new("AudioEmitter")
+	speaker:SetDistanceAttenuation({ [0] = 1, [40] = 1, [120] = 0.45 })
+	speaker.Parent = him
+	for name, clip in clips do
+		if clip.fight then
+			load(name, clip, if clip.his then speaker else nil)
+		end
+	end
+end
+-- Cuts off everything in the fight.
+function Sounds.hush()
+	for name, clip in clips do
+		if clip.fight then
+			for _, voice in voices[name] do
+				voice:Stop()
+			end
+		end
+	end
+end
 
 function Sounds.play(name: string, pitch: number?, loudness: number?)
 	if player:GetAttribute("Loading") then
@@ -111,6 +162,12 @@ function Sounds.play(name: string, pitch: number?, loudness: number?)
 			end
 		end)
 	end
+end
+
+-- Starts it this many seconds in, to join a scene that has already begun.
+function Sounds.join(name: string, seconds: number)
+	Sounds.play(name)
+	voices[name][nextVoice[name]].TimePosition = seconds
 end
 
 -- Coins picked up in a row walk up and down a five-note scale, so a sweep sounds like a tune
@@ -171,6 +228,7 @@ function Sounds.loop(name: string): AudioPlayer
 	local voice = voices[name][1]
 	voice.Looping = true
 	voice.Volume = 0
+	voice.TimePosition = 0
 	voice:Play()
 	return voice
 end

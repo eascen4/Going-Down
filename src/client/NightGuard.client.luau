@@ -10,6 +10,7 @@ if workspace:GetAttribute("TestBoss") ~= true then
 end
 local Balance = require(Storage:WaitForChild("Shared"):WaitForChild("Balance"))
 local NightGuard = require(Storage.Shared:WaitForChild("NightGuard"))
+local GuardMusic = require(script.Parent:WaitForChild("GuardMusic"))
 local GuardFigure = require(script.Parent:WaitForChild("GuardFigure"))
 local RepairWrench = require(script.Parent:WaitForChild("RepairWrench"))
 local rig = require(script.Parent:WaitForChild("Rig"))
@@ -187,6 +188,7 @@ end
 
 -- Him ------------------------------------------------------------------------------------------------
 local figure = GuardFigure.new(folder)
+Sounds.fight(figure.lens)
 local spot = Instance.new("SpotLight")
 spot.Face = Enum.NormalId.Front
 spot.Range = 60
@@ -418,7 +420,6 @@ heartText.RichText = true
 local phase: NightGuard.Phase? = nil
 local startedAt = 0
 local hurt = 0
-local drone: AudioPlayer? = nil
 local HINTS = {
 	calm = "Fix the punch clock",
 	sweep = "Hide behind a pillar",
@@ -428,7 +429,6 @@ local HINTS = {
 }
 local function enter()
 	gui.Enabled = true
-	drone = Sounds.loop("drone")
 	-- Start zoomed out, then give the zoom back.
 	player.CameraMaxZoomDistance = 26
 	player.CameraMinZoomDistance = 18
@@ -460,33 +460,27 @@ began.OnClientEvent:Connect(function(newPhase: NightGuard.Phase, started: number
 	if fresh then
 		hint.Text = HINTS[newPhase.kind] or ""
 		if newPhase.kind == "sweep" or newPhase.kind == "circle" then
-			Sounds.play("land", 0.55, 2)
-			Sounds.play("jam", 0.5, 0.4)
+			Sounds.play("marks")
 		elseif newPhase.kind == "won" then
-			for strike = 0, 2 do
-				task.delay(strike * 1.4, Sounds.play, "bell", 0.5, 1.4)
-			end
-		elseif newPhase.kind == "lost" then
-			Sounds.play("gate", 0.6, 1)
+			GuardMusic.cut()
+			Sounds.play("six")
 		end
 	end
 	for index, pillar in newPhase.pillars do
 		if pillar.broken then
 			if old and old.pillars[index] and not old.pillars[index].broken then
 				shatter(pillar, 14, 2.6)
-				Sounds.play("crack", 0.7, 1)
+				Sounds.play("split")
+				GuardMusic.duck(3.1, 1.1)
 			end
 		end
-	end
-	if newPhase.done and not (old and old.done) then
-		Sounds.play("bell", 0.8, 0.8)
 	end
 end)
 local caught = Storage:WaitForChild("GuardCaught") :: RemoteEvent
 caught.OnClientEvent:Connect(function()
 	hurt = 1
-	Sounds.play("jam", 0.6, 1)
-	Sounds.play("breath", 0.8, 1)
+	Sounds.play("caught")
+	GuardMusic.duck(4.3, 0.8)
 end)
 
 -- The player's wrench --------------------------------------------------------------------------------
@@ -517,14 +511,14 @@ RunService.PreSimulation:Connect(function(dt)
 	local rest = smooth(0.52, SWING, swing)
 	if working and swing > 0.45 and not struck then
 		struck = true
-		Sounds.play("press", 0.9 + math.random() * 0.2, 0.6)
-		Sounds.play("clink", 0.6 + math.random() * 0.15, 0.7)
+		Sounds.play("wrench", 0.96 + math.random() * 0.08)
 		-- The hit sets the punch clock right as far as the repair has come.
 		hitAt = os.clock()
 		mended = tonumber(player:GetAttribute("GuardProgress")) or 0
 		local now = math.floor(mended * FIXES + 1e-3)
 		if now > fixes then
-			Sounds.play("lock", 1.3, 0.9)
+			Sounds.play("snap")
+			GuardMusic.duck(1.4, 0.4)
 		end
 		sparks:Emit(if now > fixes then 26 else 9)
 		fixes = now
@@ -543,7 +537,11 @@ end)
 local yaw = 0
 local before = ground({ x = 0, z = -rules.ring })
 local drift = Vector3.zero
-local aiming, wasOn = 0, false
+local aiming, wasOn, warned = 0, false, false
+-- When he may breathe and brush past again.
+local breathes, brushes = 0, 0
+-- The pillar the punch clock came up behind, 0 in the open, or nil while it is gone.
+local standing: number? = nil
 
 local jolt = 0 -- shakes the camera, and settles by itself
 local ringsUp = 0
@@ -577,8 +575,7 @@ local function drawPillars(now: NightGuard.Phase, t: number)
 	end
 	if most > ringsUp then
 		-- Every ring lands with a tick, tock.
-		Sounds.play("press", if most % 2 == 1 then 1.5 else 1.2, 0.8)
-		Sounds.play("land", 0.6, 0.9)
+		Sounds.play("ring")
 		jolt = math.max(jolt, 0.22)
 		for index in now.pillars do
 			stacks[index].dust:Emit(9)
@@ -669,14 +666,17 @@ local function playTake(now: NightGuard.Phase, t: number): Take
 	local take: Take = { hand = grip, reaching = 0, bending = 0, aiming = 0, clock = nil, seen = 1 }
 	local from, look, wide = base, base, 50
 	blinding.BackgroundTransparency = 1
+	if cue("scene", true) then
+		-- One recording for the whole scene, in step with it.
+		GuardMusic.cut()
+		Sounds.hush()
+		Sounds.join("blackout", t)
+	end
 
 	if part == "dark" then
 		-- The lights stutter and die. Then only the punch clock is left.
 		power = if k < 0.06 then 0.25 elseif k < 0.12 then 0.9 elseif k < 0.18 then 0.15 else 0
 		take.seen = 0
-		if cue(part, true) then
-			Sounds.play("out", 0.6, 1.3)
-		end
 		hold(k > 0.3)
 		from, look = base + Vector3.new(4.4, 3.6, 12 - 2 * k), base + Vector3.new(0, 3, 0)
 	elseif part == "reach" then
@@ -688,11 +688,8 @@ local function playTake(now: NightGuard.Phase, t: number): Take
 		take.hand = grip + Vector3.new(1.2, 5.2, -0.8) * (1 - down) + creep
 		take.reaching = 1
 		take.bending = 0.32 * smooth(0, 0.8, k)
-		if cue(part, true) then
-			Sounds.play("breath", 0.55, 1)
-		elseif cue("clamp", k > 0.84) then
+		if cue("clamp", k > 0.84) then
 			jolt = 0.12
-			Sounds.play("clink", 0.5, 1.4)
 		end
 		from, look =
 			base + Vector3.new(3.4 - k, 3.2, 10 - 2.6 * k), base + Vector3.new(0, 3.9 + 0.6 * k, 0)
@@ -709,13 +706,8 @@ local function playTake(now: NightGuard.Phase, t: number): Take
 		take.bending = 0.32 + 0.2 * strain - 0.52 * loose
 		take.clock = CFrame.new(take.hand - Vector3.new(0, TOP + 0.7, 0))
 			* CFrame.Angles(shiver.X * 0.3, 0, shiver.Z * 0.4 - 0.25 * loose * (1 - k))
-		if cue(part, true) then
-			Sounds.play("jam", 0.45, 1.3)
-			Sounds.play("gate", 0.5, 1)
-		elseif cue("loose", k > 0.46) then
+		if cue("loose", k > 0.46) then
 			jolt = 1.1
-			Sounds.play("crack", 0.6, 1.2)
-			Sounds.play("jam", 0.7, 1.2)
 			sparks:Emit(60)
 			shatter(now.spot, 16, 1.1)
 		end
@@ -732,18 +724,12 @@ local function playTake(now: NightGuard.Phase, t: number): Take
 			take.reaching = 0
 			take.seen = 0
 			blinding.BackgroundTransparency = smooth(0.15, 1, k)
-			if cue(part, true) then
-				Sounds.play("chill", 0.7, 1.8)
-			end
 		else
 			take.clock = CFrame.new(take.hand - Vector3.new(0, TOP + 0.7, 0))
 				* CFrame.Angles(0, 0, math.sin(t * 2.4) * 0.06)
 			blinding.BackgroundTransparency = 1 - smooth(0.88, 0.98, k)
-			if cue(part, true) then
-				Sounds.play("breath", 0.45, 1.3)
-			elseif cue("torch", k > 0.88) then
+			if cue("torch", k > 0.88) then
 				jolt = 0.3
-				Sounds.play("out", 0.7, 1.4)
 			end
 		end
 		from = base + Vector3.new(-0.6 + k, 4 + k, 14 - 3 * k)
@@ -770,6 +756,11 @@ local function drawMachine(
 		mended, fixes = progress, math.floor(progress * FIXES + 1e-3)
 	end
 	local at = NightGuard.machineAt(rules, now, t)
+	local stands = if at then at.pillar or 0 else nil
+	if stands and stands ~= standing and now.kind ~= "turn" then
+		Sounds.play("rise")
+	end
+	standing = stands
 	local taken = take and take.clock
 	local ready = at ~= nil and at.up >= 1 and not now.done and now.kind ~= "turn"
 	column.Transparency = if ready then 0.55 else 1
@@ -891,9 +882,30 @@ RunService.PreRender:Connect(function(dt)
 	shaft.Width1 = math.min(2 * math.tan(beam.half) * 70, 40)
 	shaftTo.WorldPosition = place + Vector3.new(math.cos(beam.aim) * 70, 1, math.sin(beam.aim) * 70)
 	if beam.on and not wasOn then
-		Sounds.play("out", 0.7, 1.2)
+		Sounds.play("beam")
+		GuardMusic.duck(2.6, 0.5)
 	end
 	wasOn = beam.on
+	if beam.warning and not warned then
+		Sounds.play("warning")
+		GuardMusic.duck(2.4, 1.2)
+	end
+	warned = beam.warning ~= nil
+
+	-- The music, and what he makes himself.
+	GuardMusic.play(NightGuard.trackAt(rules, now, t))
+	GuardMusic.step(dt)
+	local clock = os.clock()
+	if now.kind == "calm" or now.kind == "circle" or now.kind == "sweep" then
+		if drift.Magnitude > 6 and clock > brushes then
+			brushes = clock + 3.4 + math.random()
+			Sounds.play("glide")
+		end
+		if clock > breathes and not warned then
+			breathes = clock + 8 + math.random() * 4
+			Sounds.play("guardBreath")
+		end
+	end
 
 	-- The clock and the screen.
 	local progress = tonumber(player:GetAttribute("GuardProgress")) or 0
@@ -914,9 +926,6 @@ RunService.PreRender:Connect(function(dt)
 		dark = smooth(rules.wonSeconds - 1.3, rules.wonSeconds - 0.3, t)
 	end
 	black.BackgroundTransparency = 1 - dark
-	if drone then
-		drone.Volume = (if attacking then 0.5 else 0.25) * shownPower
-	end
 
 	-- The wrench in the hand.
 	local hand = character
