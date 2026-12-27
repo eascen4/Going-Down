@@ -70,6 +70,18 @@ local function round(phase: Phase, t: number): (number, number, number)
 	return index + 1, starts, starts + phase.each
 end
 
+-- The music for this moment: its name in Sounds, or nil for silence.
+function NightGuard.trackAt(_rules: Rules, phase: Phase, t: number): string?
+	if phase.kind == "start" or phase.kind == "calm" then
+		return "calm"
+	elseif phase.kind == "sweep" then
+		return if phase.breaks then "breaking" else "sweep"
+	elseif phase.kind == "circle" then
+		return `lap-{(round(phase, t))}`
+	end
+	return nil
+end
+
 local function angleAt(rules: Rules, phase: Phase, t: number): number
 	if phase.kind == "calm" then
 		return phase.from + (phase.to - phase.from) * smooth(t / (phase.seconds * 0.75))

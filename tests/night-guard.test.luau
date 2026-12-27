@@ -352,6 +352,34 @@ test("the last step lasts into his third and fastest lap, even without a mistake
 	end
 end)
 
+test("the music follows the fight, faster with each lap, and dies with the lights", function()
+	local fight = new()
+	local order = {}
+	for _ = 1, 20000 do
+		local track = NightGuard.trackAt(rules, fight.phase, fight.elapsed) or "silence"
+		if track ~= order[#order] then
+			table.insert(order, track)
+		end
+		if fight.phase.kind == "won" then
+			break
+		end
+		fight:advance(TICK, worker(fight))
+	end
+	local heard = table.concat(order, " ")
+	assert(string.find(heard, "^calm sweep calm") ~= nil, heard)
+	assert(string.find(heard, "breaking", 1, true) ~= nil, heard)
+	assert(string.find(heard, "silence lap%-1 lap%-2 lap%-3 silence$") ~= nil, heard)
+end)
+
+test("a lap's music starts as the lap before it ends", function()
+	local fight = new()
+	toLastStep(fight)
+	local circle = rules.circle
+	local first = circle.warn + circle.seconds
+	assert(NightGuard.trackAt(rules, fight.phase, first - 0.1) == "lap-1", "too early")
+	assert(NightGuard.trackAt(rules, fight.phase, first + 0.1) == "lap-2", "too late")
+end)
+
 test("a new fight starts from the beginning", function()
 	local fight = new()
 	toLastStep(fight)
