@@ -461,5 +461,17 @@ test("a new fight starts from the beginning", function()
 		"expected fight.progress == 0 and fight.stage == 1"
 	)
 end)
+-- The animation and its sound are fixed recordings, so the scene's timing can't change without them.
+test("the scene from Blender lasts until his flashlight blinds you", function()
+	local shot = require("../src/client/ClockShot")
+	local turn = rules.turn
+	local lasts = (shot.frames - 1) / shot.fps
+	assert(
+		math.abs(lasts - (turn.dark + turn.reach + turn.rip + turn.loom)) < 1e-6,
+		`it lasts {lasts} seconds`
+	)
+	local second = shot.cuts[1] / shot.fps
+	assert(second < turn.dark and second > turn.dark - 0.05, `it first cuts at {second}`)
+end)
 
 assert(failures == 0, `{failures} failed`)
