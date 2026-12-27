@@ -67,7 +67,7 @@ An incremental game on Roblox with a story. You ride an old hotel's elevator dow
   - The new opening, both elevator repairs, the gate scene and the elevator doors' motion are built, and the user approved them in Play (27 December 2026). `scripts/shots.py` packs the approved films into `src/client/shots/`, so change the film, not the numbers. All of it is in the saved place since version 47, with the gate scene's broom and key in `ReplicatedStorage.SceneProps`, which `scripts/scene-props.luau` made.
     - Left to the agent: a small dial inside every elevator over the doors, with the needle's rest on each floor; the lock's bolt slides back when the key turns; the player stands a little left of the lock as they push the new gate, because its lock plate is where the film's hand was; close views go up for tall avatars. The gate scene takes 36 seconds.
     - Stand-ins for Astra: all of its sounds and the light.
-  - **Sound of the gate scene: nearly silent** (user, 27 December 2026, over a low hum that builds, or the waltz slow and broken): only the player's steps, the key, and the broom somewhere in the dark, then a very loud slam. Astra made the final sound and light of the opening, both repairs and the gate scene, and the user approved them in Play (27 December 2026). Each scene is one recording. Still missing: a spark crackle at the jam in the opening.
+  - **Sound of the gate scene: nearly silent** (user, 27 December 2026, over a low hum that builds, or the waltz slow and broken): only the player's steps, the key, and the broom somewhere in the dark, then a very loud slam. Astra made the final sound and light of the opening, both repairs and the gate scene, and the user approved them in Play (27 December 2026). Each scene is one recording.
 - **Background music** (user, 27 December 2026): the game is a little too silent, because only the boss fights have music. The rest of the game gets background music too, different in each layer. What it sounds like is being settled in its own thread.
 - **Fast travel between floors** (being settled, 21 December 2026):
   - Icon buttons on the left side of the screen, in the middle. One, Teleport, opens a menu of floors to travel to. The user's references are *Depth Incremental*'s side buttons and Teleport menu.
@@ -117,7 +117,7 @@ An incremental game on Roblox with a story. You ride an old hotel's elevator dow
 
 Ask the user before building any of these:
 
-- **Sound still to settle:** the exact motor and phone sounds in the opening. The opening uses the test's sounds; the user approved the scene without naming them.
+- **Sound still to settle:** the spark crackle at the jam in the opening. Astra chose its motor and phone sounds, and the user approved them (27 December 2026).
 - **Bulbs:** how much coin value and luck each adds. First-try numbers are in `Balance.floorTwo` for the user to judge in Play. The rarest sockets stay visibly dark.
 - All names, prices, sizes, timings, and wording, except floor one's, which the user left to the agent.
 
