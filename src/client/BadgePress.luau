@@ -143,11 +143,6 @@ function BadgePress.new(room: Instance)
 	local winding: Stroke? = nil
 	local struck: Stroke? = nil
 	local spin, turned = 0, 0
-	-- The wheel hums as it turns. A stand-in, like every sound here.
-	local hum = Sounds.motor()
-	function press.quiet()
-		hum.Volume = 0
-	end
 	local gaze = Vector2.zero -- up and to the side, in radians
 
 	-- The names start sliding and stop at `stops`; the next roll can come after `seconds`.
@@ -253,7 +248,7 @@ function BadgePress.new(room: Instance)
 		end
 		if k >= 1 and not at.caught then
 			at.caught = true
-			Sounds.play("clink", 1.5 - 0.4 * at.strength, 0.5)
+			Sounds.play("badge", 0.9 + 0.1 * math.random())
 		end
 	end
 
@@ -288,8 +283,7 @@ function BadgePress.new(room: Instance)
 			spin = math.min(spin, 3)
 		end
 		spin += (goal - spin) * (1 - math.exp(-dt * (if winding then 2.6 else 0.9)))
-		hum.Volume = 0.3 * math.clamp(spin / 13, 0, 1)
-		hum.PlaybackSpeed = 0.4 + 0.05 * spin
+		Sounds.flywheel(math.clamp(spin / 13, 0, 1))
 		if spin > 0.02 then
 			turned += spin * dt
 			for _, item in wheel do
