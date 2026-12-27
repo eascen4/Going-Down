@@ -7,10 +7,10 @@ local Moments = {}
 
 -- In the order of the game.
 Moments.list = {
-	{ key = "new", name = "New player" },
-	{ key = "repair", name = "Elevator repair" },
+	{ key = "new", name = "New player, opening" },
+	{ key = "repair", name = "First repair" },
 	{ key = "dark", name = "Floor two, dark" },
-	{ key = "bulbs", name = "Floor two, finished" },
+	{ key = "bulbs", name = "Second repair" },
 	{ key = "luggage", name = "Floor three" },
 	{ key = "gate", name = "The gate" },
 	{ key = "away", name = "Back after 2 hours" },
