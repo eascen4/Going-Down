@@ -128,7 +128,92 @@ def bulb_loops():
     }
 
 
-MAKE = {"MachineShake": machine_shake, "BulbPop": bulb_pop, "BulbLoops": bulb_loops}
+def shorter(rows):
+    """Without the still frames at the end, except one."""
+    end = len(rows)
+    while end > 1 and rows[end - 2] == rows[-1]:
+        end -= 1
+    return rows[:end]
+
+
+def case_hits():
+    hit = load("luggage/anim-hit.json")
+    return "How a case on floor three takes a blow: five of them, 0.7 seconds apart. The blow pushes towards -Z.", """{
+	fps: number,
+	tracks: { [string]: string },
+}""", {"fps": hit["fps"], "tracks": {k: track(hit[k]["track"]) for k in ("suitcase", "trunk")}}
+
+
+def case_bursts():
+    data = {}
+    for kind, name in (("suitcase", "burst"), ("trunk", "trunk-burst")):
+        burst = load(f"luggage/anim-{name}.json")
+        marks = burst["marks"]
+        data[kind] = {
+            "fps": burst["fps"],
+            "opens": marks["pieces_model"] - marks["burst"],
+            "spill": marks["spill"],
+            "middle": burst["middle"],
+            "pieces": {n: track(shorter(rows)) for n, rows in burst["pieces"].items()},
+        }
+    return "How a case breaks: seconds from the last blow until its pieces come apart and its things spill, and every piece's flight.", """{
+	[string]: {
+		fps: number,
+		opens: number,
+		spill: number,
+		middle: { [string]: { number } },
+		pieces: { [string]: string },
+	},
+}""", data
+
+
+def chute_flaps():
+    """Only the first case through, fading into stillness before the second one of the recording."""
+    flaps = load("luggage-room/anim-flaps.json")
+    first, last, fade = 24, 88, 24
+    table = {}
+    for name, rows in flaps["objects"].items():
+        if name.startswith("Flap"):
+            out = []
+            for i in range(first, last + 1):
+                k = min(1, (last - i) / fade)
+                q = [v * k for v in rows[i][3:6]]
+                out.append([v * k for v in rows[i][:3]] + q + [(1 - sum(v * v for v in q)) ** .5])
+            table[name] = out
+    return "The chute's rubber flaps when a case comes through, each about the rod it hangs from.", """{
+	fps: number,
+	tracks: { [string]: string },
+}""", {"fps": flaps["fps"], "tracks": tracks(table)}
+
+
+def lamp_swing():
+    lamp = load("luggage-room/anim-lamp.json")
+    start = round(lamp["marks"]["blow"] * lamp["fps"])
+    return "The hanging lamp after a trunk bursts: the cable about its hook, and the shade about the loop below it.", """{
+	fps: number,
+	tracks: { [string]: string },
+}""", {"fps": lamp["fps"], "tracks": {n: track(rows[start:]) for n, rows in lamp["objects"].items()}}
+
+
+def flutter():
+    data = load("pickups/anim-flutter.json")
+    things = {n.capitalize(): {"lands": t["lands"], "parts": tracks(t["parts"])} for n, t in data["things"].items()}
+    return "Clothes and letters fluttering down from a burst case, part by part, from the floor under it.", """{
+	fps: number,
+	things: { [string]: { lands: number, parts: { [string]: string } } },
+}""", {"fps": data["fps"], "things": things}
+
+
+MAKE = {
+    "MachineShake": machine_shake,
+    "BulbPop": bulb_pop,
+    "BulbLoops": bulb_loops,
+    "CaseHits": case_hits,
+    "CaseBursts": case_bursts,
+    "ChuteFlaps": chute_flaps,
+    "LampSwing": lamp_swing,
+    "Flutter": flutter,
+}
 for name in sys.argv[1:] or MAKE:
     about, shape, data = MAKE[name]()
     text = f"-- {about}\n-- Made by scripts/moves.py from the model's own recording; don't edit by hand.\nlocal data: {shape} = {lua(data)}\nreturn data\n"
