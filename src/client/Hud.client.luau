@@ -129,7 +129,7 @@ end)
 -- Keys stay out of sight until the lost luggage.
 local function showKeys()
 	local owned = tonumber(player:GetAttribute("Keys")) or 0
-	keys.Visible = player:GetAttribute("Floor") == 3 or owned > 0
+	keys.Visible = ((player:GetAttribute("Floor") :: number?) or 1) >= 3 or owned > 0
 end
 player:GetAttributeChangedSignal("Floor"):Connect(showKeys)
 player:GetAttributeChangedSignal("Keys"):Connect(showKeys)

@@ -53,6 +53,23 @@ local function swing(open: number)
 	gate:PivotTo(hinge * CFrame.Angles(0, math.rad(102) * open, 0) * gateRest)
 end
 
+-- The dial over the elevator's doors. Its needle rests on the lowest floor the car can reach.
+local dial = room:WaitForChild("Elevator")
+local needle = dial:WaitForChild("DialArrow") :: BasePart
+local hub = CFrame.new((dial:WaitForChild("DialHub") :: BasePart).Position)
+local needleRest = hub:ToObjectSpace(needle.CFrame)
+local function setNeedle(lower: number)
+	needle.CFrame = hub * CFrame.Angles(0, 0, math.rad(22.8) * lower) * needleRest
+end
+
+-- Whether floor four is open: the server sends the car back some seconds after the scene.
+local comeBack = false
+local function checkCar()
+	comeBack = ((player:GetAttribute("Highest") :: number?) or 1) >= 4
+end
+player:GetAttributeChangedSignal("Highest"):Connect(checkCar)
+checkCar()
+
 -- Where things happen -------------------------------------------------------------------------------
 local START, AISLE, DEEP = -19.5, -37, -42
 local BESIDE = above(2, 0, -42.6)
@@ -528,7 +545,8 @@ local function play(started: number)
 	buzz:Destroy()
 	figure.destroy()
 	swing(0)
-	setDoors(0)
+	-- It took the elevator. The doors stay shut until the car comes back.
+	setDoors(if comeBack then 0 else 1)
 	setLights(fills, 1)
 	setLights(warm, 1)
 	set:Destroy()
@@ -554,6 +572,21 @@ local function play(started: number)
 		screen.Enabled = true
 	end
 	player:SetAttribute("InScene", false)
+
+	-- A few seconds in the dark, then a bell, and the car is back: empty, its needle one floor lower.
+	while not comeBack do
+		RunService.PreRender:Wait()
+	end
+	Sounds.play("bell")
+	task.wait(0.7)
+	Sounds.play("doors", 0.9, 0.8)
+	local opened = os.clock()
+	repeat
+		local k = smooth(0, 1.6, os.clock() - opened)
+		setDoors(1 - k)
+		setNeedle(k)
+		RunService.PreRender:Wait()
+	until k >= 1
 end
 
 -- Once it has left, the lamp stays out.
@@ -567,3 +600,7 @@ returned()
 player:GetAttributeChangedSignal("GatePaid"):Connect(function()
 	play(player:GetAttribute("GatePaid") :: number)
 end)
+-- Whoever has been through this finds the needle where it stopped.
+if comeBack then
+	setNeedle(1)
+end

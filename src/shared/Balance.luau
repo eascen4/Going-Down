@@ -125,6 +125,11 @@ return table.freeze({
 			picture = "",
 			arrive = { x = 0, y = -77, z = 15 },
 		},
+		{
+			name = "Floor Four",
+			picture = "",
+			arrive = { x = 0, y = -117, z = 15 },
+		},
 	},
 
 	-- Fast travel, in seconds after choosing a floor: the brass doors slide shut, stay shut and open.
@@ -265,7 +270,9 @@ return table.freeze({
 		bigShare = 0.2,
 		bigSize = 1.5,
 		-- Both start once the first trunk has burst.
-		goldenShare = 0.05,
+		-- Times luck, which is about 3 by then.
+		goldenShare = 0.017,
+		goldenMost = 0.5,
 		trunkSeconds = 25,
 		-- Models in ReplicatedStorage.Luggage. About two in three are ordinary suitcases.
 		suitcases = {
@@ -306,6 +313,202 @@ return table.freeze({
 				costs = { 35, 120, 500 },
 			},
 		} :: { Upgrade },
+	},
+
+	-- The badge machine, straight below floor three. Positions are the player's middle.
+	floorFour = {
+		room = { halfX = 23, back = -29, front = 20, bottom = -120, top = -100 },
+		-- The round plate on top of the steps, where rolling counts.
+		plate = { x = 0, y = -115.2, z = -17.5, radius = 3.6 },
+		-- Coins. Cheap, so Auto can stay on: about what the sweeper brings in at the fastest rolls.
+		rollCost = 250,
+		-- For each different badge ever found.
+		luckPerKind = 0.02,
+		-- How long after the gate scene the elevator comes back by itself.
+		elevatorSeconds = 4,
+		upgradeBoard = "Badge Machine",
+		-- Paid in keys.
+		upgrades = {
+			{
+				-- Multiplies luck, for badges only.
+				key = "badgeLuck",
+				name = "Badge luck",
+				values = { 1, 1.5, 2, 2.75, 3.5 },
+				costs = { 600, 2000, 5000, 12000 },
+			},
+			{
+				-- Seconds a roll takes.
+				key = "rolls",
+				name = "Faster rolls",
+				values = { 2.5, 2, 1.5, 1.1, 0.8 },
+				costs = { 500, 1500, 4000, 9000 },
+			},
+		} :: { Upgrade },
+		-- From common to rarest, with the odds before luck, used as Luck.luau describes. The others
+		-- multiply while the badge is worn. The fifth or so is where most players are when they
+		-- reach the Night Guard; the last ones need the luck of many layers.
+		badges = {
+			{
+				key = "trainee",
+				name = "Trainee",
+				oneIn = 1,
+				luck = 1.05,
+				coins = 1.1,
+				keys = 1,
+			},
+			{
+				key = "porter",
+				name = "Porter",
+				oneIn = 4,
+				luck = 1.1,
+				coins = 1,
+				keys = 1.25,
+			},
+			{
+				key = "sweeper",
+				name = "Sweeper",
+				oneIn = 12,
+				luck = 1.15,
+				coins = 1.25,
+				keys = 1,
+			},
+			{
+				key = "bellhop",
+				name = "Bellhop",
+				oneIn = 60,
+				luck = 1.2,
+				coins = 1,
+				keys = 1.6,
+			},
+			{
+				key = "housekeeper",
+				name = "Housekeeper",
+				oneIn = 400,
+				luck = 1.3,
+				coins = 1.6,
+				keys = 1,
+			},
+			{
+				key = "luggageHandler",
+				name = "Luggage Handler",
+				oneIn = 8000,
+				luck = 1.4,
+				coins = 1,
+				keys = 2.2,
+			},
+			{
+				key = "doorman",
+				name = "Doorman",
+				oneIn = 30000,
+				luck = 1.5,
+				coins = 2,
+				keys = 1,
+			},
+			{
+				key = "phoneOperator",
+				name = "Phone Operator",
+				oneIn = 100000,
+				luck = 1.6,
+				coins = 1,
+				keys = 2.8,
+			},
+			{
+				key = "headPorter",
+				name = "Head Porter",
+				oneIn = 400000,
+				luck = 1.8,
+				coins = 2.5,
+				keys = 2.5,
+			},
+			{
+				key = "nightManager",
+				name = "Night Manager",
+				oneIn = 1.5e6,
+				luck = 2,
+				coins = 3,
+				keys = 3,
+			},
+			{
+				key = "nightPorter",
+				name = "Night Porter",
+				oneIn = 5e6,
+				luck = 2.3,
+				coins = 3.5,
+				keys = 3.5,
+			},
+			{
+				key = "lampLighter",
+				name = "Lamp Lighter",
+				oneIn = 2e7,
+				luck = 2.6,
+				coins = 4,
+				keys = 4,
+			},
+			{
+				key = "keyKeeper",
+				name = "Key Keeper",
+				oneIn = 7.5e7,
+				luck = 3,
+				coins = 4,
+				keys = 7,
+			},
+			{
+				key = "floor13Porter",
+				name = "Floor 13 Porter",
+				oneIn = 2.5e8,
+				luck = 3.5,
+				coins = 6,
+				keys = 6,
+			},
+			{
+				key = "nobodysBellhop",
+				name = "Nobody's Bellhop",
+				oneIn = 1e9,
+				luck = 4,
+				coins = 8,
+				keys = 8,
+			},
+			{
+				key = "roomZero",
+				name = "Room Zero",
+				oneIn = 4e9,
+				luck = 5,
+				coins = 11,
+				keys = 11,
+			},
+			{
+				key = "wrongFloor",
+				name = "Wrong Floor",
+				oneIn = 1.5e10,
+				luck = 6,
+				coins = 15,
+				keys = 15,
+			},
+			{
+				key = "notOnFile",
+				name = "Not On File",
+				oneIn = 5e10,
+				luck = 8,
+				coins = 20,
+				keys = 20,
+			},
+			{
+				key = "neverClockedOut",
+				name = "Never Clocked Out",
+				oneIn = 2e11,
+				luck = 10,
+				coins = 30,
+				keys = 30,
+			},
+			{
+				key = "stillHere",
+				name = "Still Here",
+				oneIn = 1e12,
+				luck = 15,
+				coins = 50,
+				keys = 50,
+			},
+		},
 	},
 
 	-- The sweeper on floor one. `load` and the speeds set its income: about a third of sweeping by hand.

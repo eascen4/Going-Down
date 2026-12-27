@@ -5,6 +5,7 @@ local Storage = game:GetService("ReplicatedStorage")
 local Balance = require(Storage:WaitForChild("Shared"):WaitForChild("Balance"))
 local FloorTwo = require(Storage.Shared:WaitForChild("FloorTwo"))
 local Luck = require(Storage.Shared:WaitForChild("Luck"))
+local BadgeBook = require(script.Parent:WaitForChild("BadgeBook"))
 local player = Players.LocalPlayer
 local rules = Balance.floorTwo
 local room = workspace:WaitForChild("FloorTwo")
@@ -84,7 +85,7 @@ for index, bulb in rules.bulbs do
 		-- The odds as they are now, so luck and Rarer bulbs show here.
 		local rare = rules.upgrades[2]
 		local level = tonumber(player:GetAttribute(rare.key)) or 1
-		local luck = FloorTwo.boost(rules, count, "luck") * rare.values[level]
+		local luck = FloorTwo.boost(rules, count, "luck") * BadgeBook.luck() * rare.values[level]
 		odds.Text = Luck.odds(FloorTwo.chances(rules, luck)[index])
 	end)
 end

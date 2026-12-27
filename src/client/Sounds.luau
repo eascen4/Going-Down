@@ -24,6 +24,7 @@ local clips: { [string]: Clip } = {
 	clink = { asset = 9125445715, volume = 0.16, voices = 2 }, -- PSE Coins Drop 3 Inch Medallions 11
 	rattle = { asset = 9116797024, volume = 0.4, voices = 2, seconds = 0.8 }, -- PSE Metal Rattle Thick Shake 2
 	press = { asset = 9120103801, volume = 0.6, voices = 1 }, -- PSE Toggle Switch Metal Industrial 32
+	tick = { asset = 9120103801, volume = 0.6, voices = 4 }, -- the same, for many in a row
 	deny = { asset = 91501650514390, volume = 0.12, voices = 1 }, -- DS Error Buzz
 	bell = { asset = 9114132512, volume = 0.7, voices = 1 }, -- PSE Door Chime 10
 	-- The lost luggage.

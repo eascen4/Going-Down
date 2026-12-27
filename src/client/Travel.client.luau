@@ -9,74 +9,22 @@ local UserInputService = game:GetService("UserInputService")
 local Balance = require(Storage:WaitForChild("Shared"):WaitForChild("Balance"))
 local FloorTwo = require(Storage.Shared:WaitForChild("FloorTwo"))
 local Rules = require(Storage.Shared:WaitForChild("Travel"))
+local BadgeBook = require(script.Parent:WaitForChild("BadgeBook"))
+local Kit = require(script.Parent:WaitForChild("Kit"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
 local ask = Storage:WaitForChild("Travel") :: RemoteFunction
 local player = Players.LocalPlayer
 local T = Balance.travel
 
 local rgb = Color3.fromRGB
-local INK, WOOD, CREAM = rgb(18, 12, 8), rgb(20, 17, 15), rgb(240, 226, 198)
-local BRASS, BRASS_LIT, BRASS_DARK = rgb(160, 124, 73), rgb(207, 169, 104), rgb(94, 66, 28)
-local RED, RED_DARK, AMBER = rgb(84, 34, 29), rgb(53, 21, 18), rgb(208, 161, 92)
+local INK, CREAM = Kit.INK, Kit.CREAM
+local BRASS, BRASS_LIT, BRASS_DARK = Kit.BRASS, rgb(207, 169, 104), rgb(94, 66, 28)
+local RED, AMBER = Kit.RED, Kit.AMBER
 -- The doors, and small accents: the red of the machine and the blue-green of the walls.
 local DOOR_TOP, DOOR_BOTTOM = rgb(128, 36, 31), rgb(70, 18, 18)
 local DOOR_LINE, TEAL, TEAL_DARK = rgb(48, 11, 12), rgb(38, 98, 96), rgb(17, 42, 44)
-local BOLD = Enum.Font.GothamBold
-
-local function screen(name: string, order: number, insets: Enum.ScreenInsets): ScreenGui
-	local gui = Instance.new("ScreenGui")
-	gui.Name = name
-	gui.DisplayOrder = order
-	gui.ScreenInsets = insets
-	gui.ResetOnSpawn = false
-	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	gui.Parent = player:WaitForChild("PlayerGui")
-	return gui
-end
-
--- Later boxes in the same parent draw on top of earlier ones.
-local function box(parent: Instance, color: Color3, position: UDim2, size: UDim2): Frame
-	local item = Instance.new("Frame")
-	item.BorderSizePixel = 0
-	item.BackgroundColor3 = color
-	item.Position = position
-	item.Size = size
-	item.Parent = parent
-	return item
-end
-
-local function round(parent: Instance, radius: UDim)
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = radius
-	corner.Parent = parent
-end
-
-local function outline(parent: Instance, color: Color3, thickness: number): UIStroke
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = color
-	stroke.Thickness = thickness
-	stroke.Parent = parent
-	return stroke
-end
-
-local function shade(parent: Instance, top: Color3, bottom: Color3)
-	local gradient = Instance.new("UIGradient")
-	gradient.Color = ColorSequence.new(top, bottom)
-	gradient.Rotation = 90
-	gradient.Parent = parent
-end
-
-local function write(parent: Instance, text: string, size: number, color: Color3): TextLabel
-	local label = Instance.new("TextLabel")
-	label.BackgroundTransparency = 1
-	label.Font = BOLD
-	label.Text = text
-	label.TextSize = size
-	label.TextColor3 = color
-	label.Parent = parent
-	outline(label, INK, 2)
-	return label
-end
+local screen, box, round = Kit.screen, Kit.box, Kit.round
+local outline, shade, write = Kit.outline, Kit.shade, Kit.write
 
 -- The elevator with its floor dial, on a square of 60 units: dark outline, brass arch, red panel.
 local function elevatorIcon(parent: Instance): Frame
@@ -119,72 +67,14 @@ end
 
 -- The button ----------------------------------------------------------------------------------
 local gui = screen("Travel", 5, Enum.ScreenInsets.DeviceSafeInsets)
-local side = Instance.new("TextButton")
-side.Name = "Teleport"
-side.Text = ""
-side.BackgroundTransparency = 1
-side.AnchorPoint = Vector2.new(0, 0.5)
-side.Position = UDim2.new(0, 10, 0.5, 0)
-side.Size = UDim2.fromOffset(84, 88)
-side.Visible = false
-side.Parent = gui
-local sideScale = Instance.new("UIScale")
-sideScale.Parent = side
-local sideIcon = box(side, INK, UDim2.fromOffset(10, 0), UDim2.fromOffset(64, 64))
-sideIcon.BackgroundTransparency = 1
+local side, sideScale, sideIcon = Kit.sideButton(gui, "Teleport", "T")
 elevatorIcon(sideIcon)
-local sideName = write(side, "Teleport", 16, CREAM)
-sideName.Position = UDim2.fromOffset(0, 66)
-sideName.Size = UDim2.new(1, 0, 0, 20)
--- The key to press, only while a keyboard is in use.
-local hint = box(side, WOOD, UDim2.fromOffset(60, -4), UDim2.fromOffset(22, 22))
-round(hint, UDim.new(0, 5))
-outline(hint, BRASS, 1.5)
-local hintKey = write(hint, "T", 14, CREAM)
-hintKey.Size = UDim2.fromScale(1, 1)
 
 -- The menu ------------------------------------------------------------------------------------
 -- Wide enough for the open floors, and at least two.
 local menuWidth, HEIGHT = 660, 420
-local menu = box(gui, WOOD, UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(menuWidth, HEIGHT))
-menu.Name = "Menu"
-menu.AnchorPoint = Vector2.new(0.5, 0.5)
-menu.Active = true -- clicks don't reach the boards behind it
-menu.Visible = false
-round(menu, UDim.new(0, 8))
-outline(menu, rgb(134, 104, 63), 3)
-local menuScale = Instance.new("UIScale")
-menuScale.Parent = menu
-local inner = box(menu, WOOD, UDim2.fromOffset(7, 7), UDim2.new(1, -14, 1, -14))
-round(inner, UDim.new(0, 5))
-outline(inner, rgb(74, 57, 36), 1.5)
-
-local header = box(menu, Color3.new(1, 1, 1), UDim2.fromOffset(0, 0), UDim2.new(1, 0, 0, 78))
-round(header, UDim.new(0, 8))
-shade(header, rgb(76, 31, 27), RED_DARK)
-outline(header, BRASS, 3)
-local badge = box(header, INK, UDim2.fromOffset(14, 5), UDim2.fromOffset(68, 68))
-badge.BackgroundTransparency = 1
+local menu, menuScale, badge, close = Kit.window(gui, "Teleport", menuWidth, HEIGHT)
 elevatorIcon(badge)
-local title = write(header, "Teleport", 36, CREAM)
-title.Position = UDim2.fromOffset(98, 0)
-title.Size = UDim2.new(1, -190, 1, 0)
-title.TextXAlignment = Enum.TextXAlignment.Left
-local close = Instance.new("TextButton")
-close.Name = "Close"
-close.AnchorPoint = Vector2.new(1, 0.5)
-close.Position = UDim2.new(1, -16, 0.5, 0)
-close.Size = UDim2.fromOffset(48, 48)
-close.BackgroundColor3 = WOOD
-close.Text = ""
-close.Parent = header
-round(close, UDim.new(0.5, 0))
-outline(close, BRASS, 2).ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-for _, angle in { 45, -45 } do
-	local bar = box(close, CREAM, UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(22, 3.5))
-	bar.AnchorPoint = Vector2.new(0.5, 0.5)
-	bar.Rotation = angle
-end
 
 local layer = write(menu, "Layer One", 20, rgb(183, 152, 106))
 layer.Position = UDim2.fromOffset(28, 92)
@@ -263,6 +153,9 @@ local function percent(number: number): number
 			return tonumber(player:GetAttribute("bulb_" .. key)) or 0
 		end)
 	end
+	if number == 4 then
+		return math.floor(100 * BadgeBook.kinds() / #Balance.floorFour.badges)
+	end
 	return Rules.percent(
 		if number == 3 then Balance.floorThree.upgrades else Balance.upgrades,
 		function(key)
@@ -292,30 +185,36 @@ end
 -- Opening and closing ---------------------------------------------------------------------------
 local busy = false
 local fit = 1
-local function grow(scale: UIScale, from: number, to: number, seconds: number)
-	scale.Scale = from
-	local info = TweenInfo.new(seconds, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-	TweenService:Create(scale, info, { Scale = to }):Play()
-end
-
 local function setMenu(open: boolean)
 	if open == menu.Visible or (open and (busy or not side.Visible)) then
 		return
 	end
 	menu.Visible = open
 	if open then
+		player:SetAttribute("OpenMenu", "Teleport")
 		refresh()
-		grow(menuScale, fit * 0.92, fit, 0.16)
+		Kit.grow(menuScale, fit * 0.92, fit, 0.16)
 		if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
 			GuiService.SelectedObject = cards[if floorNow() == 1 then 2 else 1].button
 		end
-	elseif GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(menu) then
-		GuiService.SelectedObject = nil
+	else
+		if player:GetAttribute("OpenMenu") == "Teleport" then
+			player:SetAttribute("OpenMenu", nil)
+		end
+		if GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(menu) then
+			GuiService.SelectedObject = nil
+		end
 	end
 	Sounds.play("press", if open then 1.3 else 1.1, 0.35)
 end
 side.Activated:Connect(function()
 	setMenu(not menu.Visible)
+end)
+-- One menu at a time.
+player:GetAttributeChangedSignal("OpenMenu"):Connect(function()
+	if player:GetAttribute("OpenMenu") ~= "Teleport" then
+		setMenu(false)
+	end
 end)
 close.Activated:Connect(function()
 	setMenu(false)
@@ -323,33 +222,15 @@ end)
 
 local context = Instance.new("InputContext")
 context.Name = "TravelContext"
-local function action(name: string, keys: { Enum.KeyCode }, run: () -> ())
-	local item = Instance.new("InputAction")
-	item.Name = name
-	item.Type = Enum.InputActionType.Bool
-	for _, key in keys do
-		local binding = Instance.new("InputBinding")
-		binding.KeyCode = key
-		binding.Parent = item
-	end
-	item.Parent = context
-	item.Pressed:Connect(run)
-end
-action("ToggleTeleport", { Enum.KeyCode.T, Enum.KeyCode.ButtonY }, function()
+Kit.action(context, "ToggleTeleport", { Enum.KeyCode.T, Enum.KeyCode.ButtonY }, function()
 	if not UserInputService:GetFocusedTextBox() then
 		setMenu(not menu.Visible)
 	end
 end)
-action("CloseTeleport", { Enum.KeyCode.ButtonB }, function()
+Kit.action(context, "CloseTeleport", { Enum.KeyCode.ButtonB }, function()
 	setMenu(false)
 end)
 context.Parent = Storage
-
-local function showHint()
-	hint.Visible = UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
-end
-UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(showHint)
-showHint()
 
 local function resize()
 	local size = gui.AbsoluteSize
@@ -359,7 +240,13 @@ local function resize()
 end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
 local function widen()
-	menuWidth = 42 + openFloors() * 309
+	-- A fourth card would make the menu too wide for a phone, so they get narrower.
+	local wide = if openFloors() > 3 then 226 else 295
+	menuWidth = 42 + openFloors() * (wide + 14)
+	for number, card in cards do
+		card.button.Position = UDim2.fromOffset(28 + (number - 1) * (wide + 14), 128)
+		card.button.Size = UDim2.fromOffset(wide, 264)
+	end
 	menu.Size = UDim2.fromOffset(menuWidth, HEIGHT)
 	resize()
 end
@@ -390,7 +277,7 @@ task.spawn(function()
 	earned = true
 	showButton()
 	if side.Visible then
-		grow(sideScale, 0, sideScale.Scale, 0.45)
+		Kit.grow(sideScale, 0, sideScale.Scale, 0.45)
 		Sounds.play("bell", 1.25, 0.35)
 	end
 end)

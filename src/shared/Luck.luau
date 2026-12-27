@@ -1,4 +1,4 @@
--- The luck rule for everything found by chance: bulbs now, badges later. Knows nothing about Studio.
+-- The luck rule for everything found by chance: bulbs and badges. Knows nothing about Studio.
 local Luck = {}
 
 -- No kind takes more than this share of what gets to it, so great luck can't hide the common ones.
@@ -23,7 +23,11 @@ function Luck.odds(chance: number): string
 	local exact = 1 / chance
 	local step = 10 ^ math.max(math.floor(math.log10(exact)) - 1, 0)
 	local number = math.round(exact / step) * step
-	if number >= 1e6 then
+	if number >= 1e12 then
+		return `1/{number / 1e12}T`
+	elseif number >= 1e9 then
+		return `1/{number / 1e9}B`
+	elseif number >= 1e6 then
 		return `1/{number / 1e6}M`
 	elseif number >= 1000 then
 		return `1/{number / 1000}K`

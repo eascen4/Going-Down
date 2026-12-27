@@ -7,6 +7,7 @@ local Balance = require(Storage.Shared.Balance)
 local FloorOne = require(Storage.Shared.FloorOne)
 local FloorTwo = require(Storage.Shared.FloorTwo)
 local FloorThree = require(Storage.Shared.FloorThree)
+local FloorFour = require(Storage.Shared.FloorFour)
 local Opening = require(Storage.Shared.Opening)
 local Saves = require(Storage.Shared.Saves)
 local Sweeper = require(Storage.Shared.Sweeper)
@@ -17,7 +18,8 @@ local Travel = require(Storage.Shared.Travel)
 type Floor = typeof(FloorOne.new(Balance, math.random))
 type Generator = typeof(FloorTwo.new(Balance.floorTwo, math.random))
 type Luggage = typeof(FloorThree.new(Balance.floorThree, math.random))
-type Trip = typeof(Travel.new(3))
+type Badges = typeof(FloorFour.new(Balance.floorFour, math.random))
+type Trip = typeof(Travel.new(4))
 
 local function remote(name: string): RemoteEvent
 	local event = Instance.new("RemoteEvent")
@@ -31,6 +33,7 @@ local found = remote("BulbFound")
 local arrived = remote("LuggageArrived")
 local swung = remote("LuggageSwing")
 local sweep = remote("Sweep")
+local rolled = remote("BadgeRolled")
 local openingStarted = remote("OpeningStarted")
 
 local floors: { [Player]: Floor } = {}
@@ -41,7 +44,7 @@ local trips: { [Player]: Trip } = {}
 local testCoins = if Playtest.moment
 	then nil
 	else Opening.testCoins(RunService:IsStudio(), workspace:GetAttribute("TestCoins"))
--- For testing: with TestCoins set, the attribute TestFloor (2 or 3) starts Play on that floor.
+-- For testing: with TestCoins set, the attribute TestFloor (2, 3 or 4) starts Play on that floor.
 local testFloor: any = workspace:GetAttribute("TestFloor")
 -- And TestKeys starts with that many keys.
 local testKeys: any = workspace:GetAttribute("TestKeys")
@@ -75,6 +78,17 @@ local function publishLuggage(player: Player, room: Luggage)
 	for _, upgrade in Balance.floorThree.upgrades do
 		player:SetAttribute(upgrade.key, room:level(upgrade.key))
 	end
+end
+
+local function publishBadges(player: Player, room: Badges)
+	for _, upgrade in Balance.floorFour.upgrades do
+		player:SetAttribute(upgrade.key, room:level(upgrade.key))
+	end
+	for _, badge in Balance.floorFour.badges do
+		player:SetAttribute("badge_" .. badge.key, room:count(badge.key))
+	end
+	player:SetAttribute("Badge", room.worn)
+	player:SetAttribute("AutoRoll", room.auto)
 end
 
 -- Which floor the player is on, and whether the Teleport button may appear.
@@ -247,14 +261,16 @@ local function join(player: Player)
 		room.keys = testKeys
 	end
 	publishLuggage(player, room)
+	publishBadges(player, state.badges)
 	local resting = {}
 	for _, case in room.cases do
 		table.insert(resting, case)
 	end
 	arrived:FireClient(player, resting)
 	if returning then
-		if testCoins and (testFloor == 2 or testFloor == 3) then
+		if testCoins and (testFloor == 2 or testFloor == 3 or testFloor == 4) then
 			Saves.reach(state, testFloor)
+			publishLuggage(player, room)
 		end
 		state.floor.cash = testCoins or state.floor.cash
 		player:SetAttribute("Away", if testCoins then 0 else away)
@@ -429,6 +445,16 @@ unlock.Triggered:Connect(function(player)
 	task.delay(scene.seconds, function()
 		root.Anchored = false
 	end)
+	-- Then the elevator comes back by itself, able to go one floor lower. Whoever leaves before
+	-- that finds it waiting.
+	local session = sessions[player]
+	task.delay(scene.seconds + Balance.floorFour.elevatorSeconds, function()
+		if sessions[player] == session then
+			session.state.trip:open(4)
+			publishTrip(player, session.state.trip)
+			checkpoint(player, false)
+		end
+	end)
 end)
 local function watching(player: Player): boolean
 	return os.clock() < (gateUntil[player] or 0)
@@ -491,7 +517,70 @@ buy.OnServerEvent:Connect(function(player, key, shownLevel)
 			publishGenerator(player, generator)
 		elseif room:buyAt(key, shownLevel, pos.X, pos.Y, pos.Z) then
 			publishLuggage(player, room)
+		else
+			local badges = sessions[player].state.badges
+			if badges:buyAt(room, key, shownLevel, pos.X, pos.Y, pos.Z) then
+				publishLuggage(player, room)
+				publishBadges(player, badges)
+			end
 		end
+	end
+end)
+
+-- Where the player's body is, unless a scene or the doors hold it.
+local function spotOf(player: Player): FloorFour.Spot?
+	local root = rootOf(player)
+	if not root or root.Anchored then
+		return nil
+	end
+	local pos = root.Position
+	return { x = pos.X, y = pos.Y, z = pos.Z }
+end
+
+-- The badge counts at once. The device then shows the names sliding for as long as a roll takes.
+local function showRoll(player: Player, floor: Floor, badges: Badges, roll: FloorFour.Roll)
+	Saves.share(sessions[player].state)
+	player:SetAttribute("Cash", floor.cash)
+	rolled:FireClient(player, roll.badge.key, roll.new, badges:value("rolls"))
+	publishBadges(player, badges)
+	if roll.new and roll.badge.oneIn >= 1000 then
+		checkpoint(player, false) -- too rare to lose to a stopped server
+	end
+end
+
+-- The player's floor and badges, while they are on floor four.
+local function atBadges(player: Player): (Floor?, Badges?)
+	local floor, trip = floors[player], trips[player]
+	if floor and trip and trip.at == 4 and not trip.target then
+		return floor, sessions[player].state.badges
+	end
+	return nil, nil
+end
+remote("RollBadge").OnServerEvent:Connect(function(player)
+	local floor, badges = atBadges(player)
+	local roll = if floor and badges then badges:roll(floor, spotOf(player)) else nil
+	if floor and badges and roll then
+		showRoll(player, floor, badges, roll)
+	end
+end)
+remote("AutoRollBadges").OnServerEvent:Connect(function(player, on: unknown)
+	local _, badges = atBadges(player)
+	if badges then
+		badges:setAuto(on == true, spotOf(player))
+		player:SetAttribute("AutoRoll", badges.auto)
+	end
+end)
+-- Badges can be changed on any floor.
+remote("WearBadge").OnServerEvent:Connect(function(player, key: unknown)
+	local session = sessions[player]
+	if
+		session
+		and floors[player]
+		and typeof(key) == "string"
+		and session.state.badges:wear(key)
+	then
+		Saves.share(session.state)
+		publishBadges(player, session.state.badges)
 	end
 end)
 
@@ -556,7 +645,7 @@ local function reachFloorThree(player: Player, trip: Trip)
 end
 
 local function crank(player: Player, trip: Trip, dt: number)
-	local floor, generator, root = floors[player], generators[player], rootOf(player)
+	local generator, root = generators[player], rootOf(player)
 	if not root or root.Anchored then
 		return
 	end
@@ -566,7 +655,7 @@ local function crank(player: Player, trip: Trip, dt: number)
 	end
 	local finds = generator:crank(dt)
 	if #finds > 0 then
-		floor.coinBoost, floor.luck = generator:coinBoost(), generator:luck()
+		Saves.share(sessions[player].state)
 		publishGenerator(player, generator)
 		local keys, extras = {}, {}
 		for _, find in finds do
@@ -605,6 +694,18 @@ local function sortLuggage(player: Player, room: Luggage, dt: number)
 	end
 end
 
+local function runBadges(player: Player, floor: Floor, dt: number)
+	local badges = sessions[player].state.badges
+	local before = badges.auto
+	local here = trips[player].at == 4 and not trips[player].target
+	for _, roll in badges:advance(dt, floor, if here then spotOf(player) else nil) do
+		showRoll(player, floor, badges, roll)
+	end
+	if badges.auto ~= before then
+		player:SetAttribute("AutoRoll", badges.auto)
+	end
+end
+
 RunService.Heartbeat:Connect(function(dt)
 	for player, floor in floors do
 		local trip = trips[player]
@@ -626,6 +727,7 @@ RunService.Heartbeat:Connect(function(dt)
 		if luggage[player].sweeper and not watching(player) then
 			runSweeper(player, floor, dt)
 		end
+		runBadges(player, floor, dt)
 		if trip.at == 1 and not trip.target then
 			local grown = floor:takeGrown()
 			if #grown > 0 then

@@ -7,6 +7,7 @@ local Sounds = require(script.Parent:WaitForChild("Sounds"))
 local player = Players.LocalPlayer
 local FloorTwo = require(Storage.Shared:WaitForChild("FloorTwo"))
 local FloorThree = require(Storage.Shared:WaitForChild("FloorThree"))
+local FloorFour = require(Storage.Shared:WaitForChild("FloorFour"))
 local floor = workspace:WaitForChild("FloorOne")
 
 local rgb = Color3.fromRGB
@@ -151,6 +152,26 @@ local function icon(parent: Frame, key: string)
 		line(7, 26, 12, 5)
 		line(28, -13, 14, 4)
 		line(28, -13, 4, 14)
+	elseif key == "badgeLuck" then
+		-- A clover.
+		for _, spot in { { -11, -12 }, { 11, -12 }, { -11, 9 }, { 11, 9 } } do
+			local leaf = box(parent, 128 + spot[1] - 10, 246 + spot[2] - 10, 20, 20, dark)
+			Instance.new("UICorner", leaf).CornerRadius = UDim.new(1, 0)
+			local stroke = Instance.new("UIStroke")
+			stroke.Thickness = 3
+			stroke.Color = brass
+			stroke.Parent = leaf
+		end
+		line(8, 26, 4, 18, -25)
+	elseif key == "rolls" then
+		-- A badge, rushing past.
+		line(10, 0, 44, 28)
+		box(parent, 128 + 10 - 19, 246 - 11, 38, 22, dark)
+		line(10, -3, 26, 3)
+		line(10, 4, 18, 3)
+		for _, d in { -9, 0, 9 } do
+			line(-26, d, if d == 0 then 20 else 13, 3)
+		end
 	elseif key == "luggage" then
 		for _, spot in { { -17, 12 }, { 17, 12 }, { 0, -12 } } do
 			line(spot[1], spot[2], 30, 20)
@@ -219,7 +240,7 @@ local function column(
 		local function value(n: number): string
 			if key == "golden" then
 				return `{math.round(n * 100)}%`
-			elseif key == "rare" or key == "worth" then
+			elseif key == "rare" or key == "worth" or key == "badgeLuck" then
 				return `×{n}`
 			end
 			return tostring(n)
@@ -227,7 +248,7 @@ local function column(
 		local nextValue = upgrade.values[level + 1]
 		effect.Text = value(upgrade.values[level])
 			.. (if nextValue then " → " .. value(nextValue) else "")
-			.. (if key == "speed" or key == "crank" then " s" else "")
+			.. (if key == "speed" or key == "crank" or key == "rolls" then " s" else "")
 		button.Text = if cost then `{Format.number(cost)} {money.word}` else "MAX"
 		button.BackgroundColor3 = if ready then amber else rgb(54, 48, 41)
 		button.TextColor3 = if ready then dark else muted
@@ -321,6 +342,17 @@ hang(
 	KEYS
 )
 
+local four = Balance.floorFour
+local press = workspace:WaitForChild("FloorFour"):WaitForChild("UpgradeBoard")
+hang(
+	press:WaitForChild("Panel") :: BasePart,
+	{ name = four.upgradeBoard, items = four.upgrades },
+	function(x, y, z)
+		return FloorFour.inRoom(four, x, y, z)
+	end,
+	KEYS
+)
+
 -- A sign with one big price: how close you are, and a bell once you can pay. The prompt beside it,
 -- made by the server, takes the payment.
 local function priceSign(
@@ -397,7 +429,8 @@ end)
 repairSign(workspace:WaitForChild("FloorTwo"), two.repairCost, "IT WON'T GO ANY LOWER", function()
 	return player:GetAttribute("CanTravel") == true
 end, function()
-	return player:GetAttribute("LaterRepairStarted") ~= nil or player:GetAttribute("Highest") == 3
+	return player:GetAttribute("LaterRepairStarted") ~= nil
+		or ((player:GetAttribute("Highest") :: number?) or 1) >= 3
 end)
 
 local cellar = workspace:WaitForChild("FloorThree")
