@@ -10,7 +10,7 @@ for _, moment in Moments.list do
 	assert(moment.name ~= "", `{moment.key} has no name`)
 	listed[moment.key] = true
 end
-for _, key in { "new", "repair", "dark", "bulbs", "luggage", "gate", "away", "boss" } do
+for _, key in { "new", "repair", "dark", "bulbs", "luggage", "gate", "away", "badges", "boss" } do
 	assert(listed[key], `{key} is missing from the panel`)
 end
 assert(Moments.save("nonsense", NOW) == nil, "an unknown moment")

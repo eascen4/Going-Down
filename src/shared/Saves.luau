@@ -2,6 +2,7 @@ local Balance = require("./Balance")
 local FloorOne = require("./FloorOne")
 local FloorTwo = require("./FloorTwo")
 local FloorThree = require("./FloorThree")
+local FloorFour = require("./FloorFour")
 local Sweeper = require("./Sweeper")
 local Travel = require("./Travel")
 local Saves = {}
@@ -21,6 +22,8 @@ export type Data = {
 	-- left during the ride: it plays again, free.
 	-- Its `sweeper` is missing in saves from before the gate opened.
 	three: { keys: number, opened: boolean, paid: boolean, sweeper: boolean? }?,
+	-- Missing in saves from before floor four.
+	four: { badges: { [string]: number }, worn: string? }?,
 	-- When it was saved, in seconds. Missing in saves from before the sweeper earned while away.
 	savedAt: number?,
 }
@@ -40,8 +43,8 @@ function Saves.valid(d: any): boolean
 		or type(d.repaired) ~= "boolean"
 		or type(d.pending) ~= "boolean"
 		or (d.savedAt ~= nil and not whole(d.savedAt, 0, 2 ^ 53 - 1))
-		or not whole(d.at, 1, 3)
-		or not whole(d.highest, 1, 3)
+		or not whole(d.at, 1, 4)
+		or not whole(d.highest, 1, 4)
 		or type(d.bulbs) ~= "table"
 		or type(d.levels) ~= "table"
 	then
@@ -56,7 +59,7 @@ function Saves.valid(d: any): boolean
 	end
 	local three = d.three
 	if three == nil then
-		if d.highest == 3 then
+		if d.highest >= 3 then
 			return false
 		end
 	else
@@ -66,13 +69,46 @@ function Saves.valid(d: any): boolean
 			or type(three.opened) ~= "boolean"
 			or type(three.paid) ~= "boolean"
 			or (three.sweeper ~= nil and type(three.sweeper) ~= "boolean")
-			or (three.sweeper and d.highest ~= 3)
-			or (d.highest == 3 and not three.paid)
+			or (three.sweeper and d.highest < 3)
+			or (d.highest == 4 and not three.sweeper)
+			or (d.highest >= 3 and not three.paid)
 			or (three.paid and d.highest < 3 and (d.highest ~= 2 or d.at ~= 2))
 		then
 			return false
 		end
 		for _, u in Balance.floorThree.upgrades do
+			if not whole(d.levels[u.key], 1, #u.values) then
+				return false
+			end
+		end
+	end
+	local four = d.four
+	if four == nil then
+		if d.highest == 4 then
+			return false
+		end
+	else
+		if type(four) ~= "table" or type(four.badges) ~= "table" then
+			return false
+		end
+		for key, amount in four.badges do
+			if
+				type(key) ~= "string"
+				or not FloorFour.badge(key)
+				or not whole(amount, 1, 2 ^ 53 - 1)
+			then
+				return false
+			end
+		end
+		-- Whoever has a badge wears one.
+		if next(four.badges) == nil then
+			if four.worn ~= nil then
+				return false
+			end
+		elseif type(four.worn) ~= "string" or not four.badges[four.worn] then
+			return false
+		end
+		for _, u in Balance.floorFour.upgrades do
 			if not whole(d.levels[u.key], 1, #u.values) then
 				return false
 			end
@@ -91,44 +127,68 @@ function Saves.valid(d: any): boolean
 		and (if d.repaired then not d.pending and (found or d.at == 2) else not found and d.at == 1)
 end
 
+-- Passes on what the bulbs and the worn badge do for the other floors. Call it after either changes.
+function Saves.share(state: {
+	floor: typeof(FloorOne.new(Balance, math.random)),
+	generator: typeof(FloorTwo.new(Balance.floorTwo, math.random)),
+	luggage: typeof(FloorThree.new(Balance.floorThree, math.random)),
+	badges: typeof(FloorFour.new(Balance.floorFour, math.random)),
+})
+	local floor, generator, badges = state.floor, state.generator, state.badges
+	local luck = generator:luck() * badges:luck()
+	floor.coinBoost, floor.luck = generator:coinBoost() * badges:boost("coins"), luck
+	generator.badgeLuck, badges.bulbLuck = badges:luck(), generator:luck()
+	state.luggage.luck, state.luggage.keyBoost = luck, badges:boost("keys")
+end
+
 function Saves.new(data: Data?)
 	local floor = FloorOne.new(Balance, math.random)
 	local generator = FloorTwo.new(Balance.floorTwo, math.random)
 	local luggage = FloorThree.new(Balance.floorThree, math.random)
+	local badges = FloorFour.new(Balance.floorFour, math.random)
 	local trip = Travel.new(#Balance.floors)
 	if data then
 		generator:restore(data.levels, data.bulbs)
 		floor:restore(data.levels, data.pile, data.size, data.drops)
 		floor.cash = data.cash
 		floor.floor = if data.repaired then 2 else 1
-		floor.coinBoost, floor.luck = generator:coinBoost(), generator:luck()
 		trip:ride(data.at)
 		trip:open(data.highest)
 		local three = data.three
 		if three then
 			luggage:restore(data.levels, three.keys, three.opened, three.sweeper == true)
-			generator.repaired = data.highest == 3
+			generator.repaired = data.highest >= 3
 			generator.riding = three.paid and not generator.repaired
+			if three.sweeper then
+				-- The elevator comes back after the gate, also for those who paid before floor four.
+				trip:open(4)
+			end
+		end
+		if data.four then
+			badges:restore(data.levels, data.four.badges, data.four.worn)
 		end
 	end
-	return {
+	local state = {
 		floor = floor,
 		generator = generator,
 		luggage = luggage,
+		badges = badges,
 		sweeper = Sweeper.new(Balance.sweeper, floor),
 		trip = trip,
 		pending = if data then data.pending else false,
 	}
+	Saves.share(state)
+	return state
 end
 
--- For test starts: puts a new player on floor two or three with what it takes to get there.
+-- For test starts: puts a new player on floor two, three or four with what it takes to get there.
 function Saves.reach(state: typeof(Saves.new()), number: number)
 	local floor, generator = state.floor, state.generator
 	local levels = {}
 	for _, u in Balance.floorTwo.upgrades do
 		levels[u.key] = generator:level(u.key)
 	end
-	if number == 3 then
+	if number >= 3 then
 		-- Nobody gets here without buying out floor one.
 		local bought = {}
 		for _, u in Balance.upgrades do
@@ -137,9 +197,10 @@ function Saves.reach(state: typeof(Saves.new()), number: number)
 		floor:restore(bought, 0, 0, 0)
 	end
 	generator:restore(levels, { [Balance.floorTwo.bulbs[1].key] = 1 })
-	generator.repaired = number == 3
+	generator.repaired = number >= 3
+	state.luggage.sweeper = number == 4
 	floor.floor = 2
-	floor.coinBoost, floor.luck = generator:coinBoost(), generator:luck()
+	Saves.share(state)
 	state.trip:open(number)
 	state.trip:ride(number)
 end
@@ -171,6 +232,14 @@ function Saves.snapshot(state: typeof(Saves.new()), now: number?): Data
 	for _, b in Balance.floorTwo.bulbs do
 		bulbs[b.key] = generator:count(b.key)
 	end
+	for _, u in Balance.floorFour.upgrades do
+		levels[u.key] = state.badges:level(u.key)
+	end
+	local badges = {}
+	for _, b in Balance.floorFour.badges do
+		local have = state.badges:count(b.key)
+		badges[b.key] = if have > 0 then have else nil
+	end
 	local pile, size, drops = floor:pile()
 	local pushed = state.sweeper
 	if pushed.value > 0 then
@@ -195,6 +264,7 @@ function Saves.snapshot(state: typeof(Saves.new()), now: number?): Data
 			paid = generator.riding or generator.repaired,
 			sweeper = luggage.sweeper,
 		},
+		four = { badges = badges, worn = state.badges.worn },
 		savedAt = now,
 	}
 end

@@ -77,7 +77,8 @@ end
 
 function FloorTwo.new(rules: Rules, random: typeof(math.random))
 	-- `riding` from the payment until floor three; `repaired` from then on.
-	local room = { riding = false, repaired = false }
+	-- `badgeLuck` comes from floor four.
+	local room = { riding = false, repaired = false, badgeLuck = 1 }
 	local rideElapsed = 0
 	local counts: { [string]: number } = {}
 	local untilFind = rules.firstFindSeconds
@@ -164,7 +165,7 @@ function FloorTwo.new(rules: Rules, random: typeof(math.random))
 		while untilFind <= 0 do
 			untilFind += room:value("crank")
 			for _ = 1, room:value("more") do
-				local bulb = room:roll(room:luck() * room:value("rare"))
+				local bulb = room:roll(room:luck() * room.badgeLuck * room:value("rare"))
 				local before = room:count(bulb.key)
 				local counted = before < bulb.limit
 				if counted then

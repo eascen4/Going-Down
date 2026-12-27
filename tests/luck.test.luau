@@ -32,6 +32,8 @@ for chance, text in
 		[1 / 15873] = "1/16K",
 		[1 / 500000] = "1/500K",
 		[1 / 999999] = "1/1M",
+		[1 / 1.5e9] = "1/1.5B",
+		[1 / 1e12] = "1/1T",
 	}
 do
 	assert(Luck.odds(chance) == text, `{Luck.odds(chance)} instead of {text}`)

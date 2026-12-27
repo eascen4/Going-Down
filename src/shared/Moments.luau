@@ -14,6 +14,7 @@ Moments.list = {
 	{ key = "luggage", name = "Floor three" },
 	{ key = "gate", name = "The gate" },
 	{ key = "away", name = "Back after 2 hours" },
+	{ key = "badges", name = "Floor four" },
 	{ key = "boss", name = "Night Guard" },
 }
 
@@ -73,6 +74,10 @@ function Moments.save(key: string, now: number): Saves.Data?
 	if key == "away" then
 		data.at = 1 -- where the sweeper is
 		data.savedAt = now - Balance.sweeper.away.most
+	end
+	if key == "badges" then
+		data.highest, data.at = 4, 4
+		data.cash = 100000
 	end
 	return data
 end

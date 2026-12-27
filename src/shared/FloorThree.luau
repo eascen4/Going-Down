@@ -37,7 +37,9 @@ end
 function FloorThree.new(rules: Rules, random: typeof(math.random))
 	local cases: { [number]: Case } = {}
 	-- `sweeper` once the gate is paid for.
-	local room = { keys = 0, opened = false, sweeper = false, cases = cases }
+	-- `luck` comes from the bulbs and badges, `keyBoost` from the badge being worn.
+	local room =
+		{ keys = 0, opened = false, sweeper = false, luck = 1, keyBoost = 1, cases = cases }
 	local lastId = 0
 	local untilCase, untilTrunk, untilSwing = 0, rules.trunkSeconds, 0
 	local levels: { [string]: number } = {}
@@ -201,7 +203,8 @@ function FloorThree.new(rules: Rules, random: typeof(math.random))
 			case.left = math.max(case.left - room:value("swing"), 0)
 			local hit: Hit = { id = id, kind = case.kind, left = case.left, tough = case.tough }
 			if case.left == 0 then
-				local pay = math.round(rules.kinds[case.kind].keys * room:value("worth"))
+				local pay =
+					math.round(rules.kinds[case.kind].keys * room:value("worth") * room.keyBoost)
 				hit.keys = pay
 				room.keys += pay
 				room.opened = room.opened or case.kind == "trunk"
@@ -227,7 +230,8 @@ function FloorThree.new(rules: Rules, random: typeof(math.random))
 			untilCase = rules.caseSeconds
 			local lead: Case? = nil
 			for index = 0, room:value("luggage") - 1 do
-				local golden = room.opened and random() < rules.goldenShare
+				local golden = room.opened
+					and random() < math.min(rules.goldenShare * room.luck, rules.goldenMost)
 				local landsIn = rules.slideSeconds + index * rules.dropGap
 				local case = add(if golden then "golden" else plain(), landsIn, lead)
 				lead = lead or case
