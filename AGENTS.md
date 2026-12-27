@@ -48,7 +48,7 @@ Assets live outside every project, in `C:/Users/easce/Projects/Roblox/Assets/<pr
 
 ### Making a model
 
-Models that are important or used in many places are made in Blender, by a separate thread with Astra, then sent to Studio (user, 26 December 2026). Don't build them from Studio parts. Simple one-off props you build yourself in Studio.
+Models that are important or used in many places are made in Blender, by a separate thread with Astra, then sent to Studio (user, 26 December 2026). Don't build them from Studio parts. Simple one-off props you build yourself in Studio. If Astra is not available, for example past its usage limit, the newest Opus model does the modeling instead, in the same way (user, 26 December 2026).
 
 1. Settle the look with the user first. Then write `brief.md` in the asset's folder, with the approved picture beside it. `Assets/GoingDown/punch-clock/brief.md` is an example.
 2. Start the thread with `t3_thread_launch`: the newest Astra model, its own worktree from `origin/floor-one-opus`, and `notifyOnCompletion` so its result comes back to you. Give it the full path of the asset's folder, to read the brief and save everything there. Choose the reasoning level by difficulty: medium for a prop, high for anything that moves or that a character holds, higher only for something like a boss.

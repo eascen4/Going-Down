@@ -193,10 +193,10 @@ function GuardFigure.new(parent: Instance)
 					toward = body.UpVector - body.RightVector * 0.6
 				end
 			elseif pose.aiming > 0.001 then
-				-- The elbow goes up and out, and the forearm hangs from it with the light.
-				wrist = pose.lamp or (shoulder * CFrame.new(1.3, -2.6, -4.6)).Position
+				-- The arm stretches out with the light, elbow below the shoulder and to the side.
+				wrist = pose.lamp or (shoulder * CFrame.new(1.1, -2.2, -6.4)).Position
 				held = pose.aiming
-				toward = body.UpVector + body.RightVector * 0.8
+				toward = body.RightVector - body.UpVector * 0.7
 			end
 			if wrist then
 				local elbow = elbowFor(shoulder.Position, wrist, toward)
