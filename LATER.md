@@ -198,7 +198,7 @@ Nothing here is needed for the first build in `BRIEF.md`. Don't build from it un
 - **Floor four, badge machine:** stand on a mat and an old machine stamps a random staff title, shown over your head.
   - It is a rolling game, like the popular ones on Roblox (user, 26 December 2026). Standing on the plate opens a menu where you roll for badges. This replaces a machine that stamps by itself while you stand there.
   - The rarest badge is extremely hard to get. It takes several layers of upgrades before it is realistic, and a player may finish the game without it (user, 26 December 2026).
-  - Reference: the Titles room in *Depth Incremental*, from the user's clip of 26 December 2026; see `references/README.md`. Being settled: the pace of the rarity scale below, how many badges you wear, the exact upgrades, the names and odds, and the look.
+  - Reference: the Titles room in *Depth Incremental*, from the user's clip of 26 December 2026; see `references/README.md`. Being settled: the list of badges, how many you wear, the exact upgrades, the names and odds, and the look.
   - Rolls cost coins and the floor's upgrades cost keys (user, 26 December 2026, over rolls for keys or free rolls). A roll stays cheap, because players will want to leave Auto on.
   - Players choose which badges to put on their character (user, 26 December 2026). Reference: the inventory in the user's second clip; see `references/README.md`.
   - A roll gives one badge, in one row (user, 26 December 2026). More rows are a later Robux offer.
@@ -211,7 +211,9 @@ Nothing here is needed for the first build in `BRIEF.md`. Don't build from it un
 - **Rarity scale for the whole game** (user, 26 December 2026): badges are the rarest, and a player may finish the game without the full list; then bulbs; then golden coins, the most common. Golden coins and bulbs are too common now. A generator room's rarest bulbs should need luck from its own layer and probably the next one. This replaces floor two's bulbs being finished in about 6 to 8 minutes.
   - What the code does now: with every bulb and upgrade, luck is 6.75 and every coin is golden. Luck multiplies the weight of all bulbs but the plainest, so it can never make the Window bulb better than 1 in 89, from 1 in 200 at the start. Fully upgraded, one comes about every 37 seconds.
   - Left to the agent: bulbs and badges use the same new rule, checked from the rarest down, where luck divides a badge's or bulb's "1 in" number. Then luck helps the rarest most, and later layers' luck really counts.
-  - Open: the exact pace. Changing floors one and two is its own piece of work, in its own thread, once the pace is settled. Prices need checking with it, because late coin income drops a lot.
+  - Pace on reaching the Night Guard (user, 26 December 2026, over a gentler and a harsher one): about 1 in 5 coins golden; four kinds of bulb found, the Guard's bulb with some patience, the Window bulb only in layer two; about a quarter of the badge list.
+  - The Window bulb's socket stays dark for a long time, so it must be clear that the player is meant to come back.
+  - Changing floors one and two is its own piece of work, in its own thread. Prices need checking with it, because late coin income drops a lot.
 - **Selling things for Robux** (user, 26 December 2026): the offers in the Titles reference are planned for our badge machine too, but come later, not with the floor's first version. The reference's prices are only examples; ours are open.
   - *A badge pass* like its Title Master (639 Robux there): 1.5 times the badge luck, one more badge worn at once, and 1.5 times faster rolls.
   - *Roll Anywhere* (45 Robux there): Auto keeps rolling on every floor, not only on the plate.
