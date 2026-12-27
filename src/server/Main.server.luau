@@ -35,6 +35,15 @@ local swung = remote("LuggageSwing")
 local sweep = remote("Sweep")
 local rolled = remote("BadgeRolled")
 local openingStarted = remote("OpeningStarted")
+-- What a player's body does, for everyone else's device: who, what, and more about it.
+local bodyMove = remote("BodyMove")
+local function share(player: Player, what: string, ...: any)
+	for _, other in Players:GetPlayers() do
+		if other ~= player then
+			bodyMove:FireClient(other, player, what, ...)
+		end
+	end
+end
 
 local floors: { [Player]: Floor } = {}
 local generators: { [Player]: Generator } = {}
@@ -358,12 +367,14 @@ repair.PromptButtonHoldBegan:Connect(function(player)
 	local floor = floors[player]
 	if floor and atRepair(player) then
 		floor:beginHold(os.clock())
+		share(player, "pay", "FloorOne")
 	end
 end)
 repair.PromptButtonHoldEnded:Connect(function(player)
 	local floor = floors[player]
 	if floor then
 		floor:endHold(os.clock())
+		share(player, "letGo")
 	end
 end)
 repair.Triggered:Connect(function(player)
@@ -378,12 +389,14 @@ later.PromptButtonHoldBegan:Connect(function(player)
 	local generator = generators[player]
 	if generator and atLater(player) then
 		generator:beginHold(os.clock())
+		share(player, "pay", "FloorTwo")
 	end
 end)
 later.PromptButtonHoldEnded:Connect(function(player)
 	local generator = generators[player]
 	if generator then
 		generator:endHold(os.clock())
+		share(player, "letGo")
 	end
 end)
 later.Triggered:Connect(function(player)
@@ -421,12 +434,14 @@ unlock.PromptButtonHoldBegan:Connect(function(player)
 	local room = luggage[player]
 	if room and atGate(player) then
 		room:beginHold(os.clock())
+		share(player, "pay", "Gate")
 	end
 end)
 unlock.PromptButtonHoldEnded:Connect(function(player)
 	local room = luggage[player]
 	if room then
 		room:endHold(os.clock())
+		share(player, "letGo")
 	end
 end)
 unlock.Triggered:Connect(function(player)
@@ -542,6 +557,7 @@ local function showRoll(player: Player, floor: Floor, badges: Badges, roll: Floo
 	Saves.share(sessions[player].state)
 	player:SetAttribute("Cash", floor.cash)
 	rolled:FireClient(player, roll.badge.key, roll.new, badges:value("rolls"))
+	share(player, "roll", roll.badge.key, badges:value("rolls"))
 	publishBadges(player, badges)
 	if roll.new and roll.badge.oneIn >= 1000 then
 		checkpoint(player, false) -- too rare to lose to a stopped server
@@ -690,6 +706,7 @@ local function sortLuggage(player: Player, room: Luggage, dt: number)
 	end
 	if news.swing then
 		swung:FireClient(player, news.swing.hits)
+		share(player, "swing", news.swing.hits)
 		player:SetAttribute("Keys", room.keys)
 	end
 end

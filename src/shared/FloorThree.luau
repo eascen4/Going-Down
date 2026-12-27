@@ -18,7 +18,16 @@ export type Case = {
 	landsIn: number,
 }
 -- `keys` is set when the hit burst it.
-export type Hit = { id: number, kind: Kind, left: number, tough: number, keys: number? }
+export type Hit = {
+	id: number,
+	kind: Kind,
+	left: number,
+	tough: number,
+	keys: number?,
+	-- Where the case stands, for whoever turns to it.
+	x: number,
+	z: number,
+}
 export type Swing = { hits: { Hit } }
 export type Spot = { x: number, y: number, z: number }
 type Rules = typeof(Balance.floorThree)
@@ -201,7 +210,14 @@ function FloorThree.new(rules: Rules, random: typeof(math.random))
 				continue
 			end
 			case.left = math.max(case.left - room:value("swing"), 0)
-			local hit: Hit = { id = id, kind = case.kind, left = case.left, tough = case.tough }
+			local hit: Hit = {
+				id = id,
+				kind = case.kind,
+				left = case.left,
+				tough = case.tough,
+				x = case.x,
+				z = case.z,
+			}
 			if case.left == 0 then
 				local pay =
 					math.round(rules.kinds[case.kind].keys * room:value("worth") * room.keyBoost)

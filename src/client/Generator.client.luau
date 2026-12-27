@@ -5,13 +5,15 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Storage = game:GetService("ReplicatedStorage")
 local Balance = require(Storage:WaitForChild("Shared"):WaitForChild("Balance"))
+local BodyMoves = require(Storage.Shared:WaitForChild("BodyMoves"))
 local BulbFlight = require(Storage.Shared:WaitForChild("BulbFlight"))
 local FloorTwo = require(Storage.Shared:WaitForChild("FloorTwo"))
 local GeneratorMotion = require(Storage.Shared:WaitForChild("GeneratorMotion"))
 local Moves = require(Storage.Shared:WaitForChild("Moves"))
+local Bodies = require(script.Parent:WaitForChild("Bodies"))
 local BulbModel = require(script.Parent:WaitForChild("BulbModel"))
+local Clips = require(script.Parent:WaitForChild("Clips"))
 local pop = require(script.Parent:WaitForChild("moves"):WaitForChild("BulbPop"))
-local rig = require(script.Parent:WaitForChild("Rig"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
 local found = Storage:WaitForChild("BulbFound") :: RemoteEvent
 local player = Players.LocalPlayer
@@ -279,15 +281,19 @@ end)
 -- The handles -----------------------------------------------------------------------------------
 -- Where the body stands from a handle's arm: back from it, and left so the right hand is in line.
 local STAND, LEFT = 1.95, 1.1
-type Handle = { model: Model, grip: BasePart, rest: CFrame, stand: Vector3 }
+type Handle = {
+	rest: CFrame,
+	-- The middle of the grip, from the handle's own middle.
+	grip: Vector3,
+	stand: Vector3,
+}
 local handles: { Handle } = {}
 for _, name in { "CrankFront", "CrankBack", "CrankLeft", "CrankRight" } do
 	local model = machine:WaitForChild(name) :: Model
 	local rest = model:GetPivot()
 	table.insert(handles, {
-		model = model,
-		grip = model:WaitForChild("Grip") :: BasePart,
 		rest = rest,
+		grip = rest:PointToObjectSpace((model:WaitForChild("Grip") :: BasePart).Position),
 		stand = rest.Position - rest.LookVector * STAND - rest.RightVector * LEFT,
 	})
 end
@@ -390,62 +396,55 @@ RunService:BindToRenderStep("CrankWalk", Enum.RenderPriority.Input.Value + 1, fu
 end)
 
 -- The body ----------------------------------------------------------------------------------------
-local actor: Model? = nil
-local bend: ((string, number, number, number, number?) -> ())? = nil
-local reach: IKControl? = nil
-local turned, speed, grip = 0, 0, 0
+local slow, fast = Clips.get("CrankSlow"), Clips.get("CrankFast")
+-- How far the handles have turned, and how fast they do, in radians.
+local turned, turning, speed = 0, 0, 0
+-- The seconds between bulbs of someone else who cranks here, while there is one.
+local otherWait: number? = nil
+local crank = rules.upgrades[1]
 
--- Keeps the right hand on the handle while it goes round.
-local function holdWith(character: Model): IKControl?
-	local humanoid = character:FindFirstChildOfClass("Humanoid")
-	local torso, hand =
-		character:FindFirstChild("UpperTorso"), character:FindFirstChild("RightHand")
-	if not humanoid or not torso or not hand then
-		return nil
-	end
-	local control = Instance.new("IKControl")
-	control.Name = "CrankHand"
-	control.Type = Enum.IKControlType.Position
-	control.ChainRoot = torso
-	control.EndEffector = hand:FindFirstChild("RightGripAttachment") or hand
-	control.SmoothTime = 0
-	control.Weight = 0
-	control.Parent = humanoid
-	return control
+-- Where a handle's grip will be when this frame is drawn: the handles turn after the bodies.
+local function gripAt(handle: Handle, dt: number): Vector3
+	return handle.rest * CFrame.Angles(0, 0, -(turned + turning * dt)) * handle.grip
 end
 
-RunService.PreSimulation:Connect(function(dt)
-	local character = player.Character
-	local root = rootNow()
-	local target = nearest
-	local close = target ~= nil
-		and root ~= nil
-		and flat(target.stand - root.Position).Magnitude < 1.4
-	grip = math.clamp(grip + (if close then dt else -dt) * 5, 0, 1)
-	if reach then
-		reach.Weight = grip
-		if target then
-			reach.Target = target.grip
+Bodies.add("crank", 30, function(who, dt)
+	local at = who.root.Position
+	if who.floor ~= 2 or not FloorTwo.inZone(rules, at.X, at.Y, at.Z) then
+		return nil
+	end
+	local target = if who.own then nearest else nil
+	if not who.own and who.speed < 2 then
+		for _, handle in handles do
+			if flat(handle.stand - at).Magnitude < 1.4 then
+				target = handle
+			end
 		end
 	end
-	if not character or not root or grip == 0 then
-		return
+	if not target or flat(target.stand - at).Magnitude >= 1.4 then
+		return nil
 	end
-	if target and close then
+	local level = tonumber(who.player:GetAttribute(crank.key)) or 1
+	local due = crank.values[level] or crank.values[1]
+	if who.own then
 		-- Face the machine.
-		local look = CFrame.lookAt(root.Position, root.Position + flat(target.rest.LookVector))
-		root.CFrame = root.CFrame:Lerp(look, math.min(1, dt * 10))
+		local look = CFrame.lookAt(at, at + flat(target.rest.LookVector))
+		who.root.CFrame = who.root.CFrame:Lerp(look, math.min(1, dt * 10))
+	else
+		otherWait = due
 	end
-	if actor ~= character then
-		actor, bend, reach = character, rig(character), holdWith(character)
+	local angle = turned + turning * dt
+	local function poseOf(clip: Clips.Clip): Clips.Pose
+		return Clips.pose(clip, BodyMoves.crankFrame(clip.handle, clip.turns, angle), true)
 	end
-	if bend then
-		-- The other hand steadies the body, and the head follows the work.
-		local up = math.cos(turned)
-		bend("LeftShoulder", 34 + 6 * up, 0, -10, grip)
-		bend("LeftElbow", 38, 0, 0, grip)
-		bend("Neck", -6 + 5 * up, 0, 0, grip)
-	end
+	return {
+		key = "crank",
+		blend = 0.25,
+		pose = Clips.mix(poseOf(slow), poseOf(fast), BodyMoves.crankPace(due)),
+		lower = 1,
+		upper = 1,
+		right = { at = gripAt(target, dt), amount = 1 },
+	}
 end)
 
 -- Every frame: the handles, the needle, the marked line, the sound and the dark -------------------
@@ -454,20 +453,35 @@ local lastTurn = 0
 local bright = Lighting.Ambient
 local DARK = rgb(38, 45, 48)
 local depth, lineLit = 0, 0
+local others = 0
 RunService.PreRender:Connect(function(dt)
 	speed += ((if inZone then 1 else 0) - speed) * math.min(1, dt * (if inZone then 3 else 1.6))
 	if inZone then
 		sinceFind = math.min(sinceFind + dt, wait)
 	end
-	if speed > 0.01 or not motion:resting() then
+	-- When someone else cranks, you see the machine turn under their hands, without its sound.
+	local shared = otherWait
+	otherWait = nil
+	others += ((if shared then 1 else 0) - others) * math.min(1, dt * (if shared then 3 else 1.6))
+	turning = 0
+	if speed > 0.01 or others > 0.01 or not motion:resting() then
 		-- A faster crank turns faster.
-		local pose = motion:step(dt, speed, sinceFind / wait, findSeconds())
+		local mine = inZone or not shared
+		local pose = motion:step(
+			dt,
+			math.max(speed, others),
+			if mine then sinceFind / wait else 0,
+			if mine then findSeconds() else shared :: number
+		)
+		turning = (pose.turn - turned) / math.max(dt, 0.001)
 		turned = pose.turn
 		drawMachine(pose)
 		local turn = math.floor(turned / math.pi)
 		if turn > lastTurn then
 			lastTurn = turn
-			Sounds.play("press", 0.5 + 0.1 * (turn % 2), 0.18 * speed)
+			if speed > 0.01 then
+				Sounds.play("press", 0.5 + 0.1 * (turn % 2), 0.18 * speed)
+			end
 		end
 	end
 

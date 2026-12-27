@@ -6,12 +6,15 @@ local RunService = game:GetService("RunService")
 local Storage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local Balance = require(Storage:WaitForChild("Shared"):WaitForChild("Balance"))
+local BodyMoves = require(Storage.Shared:WaitForChild("BodyMoves"))
 local FloorFour = require(Storage.Shared:WaitForChild("FloorFour"))
 local Luck = require(Storage.Shared:WaitForChild("Luck"))
 local BadgeAudio = require(script.Parent:WaitForChild("BadgeAudio"))
 local BadgeBook = require(script.Parent:WaitForChild("BadgeBook"))
 local BadgePress = require(script.Parent:WaitForChild("BadgePress"))
 local BadgeShow = require(script.Parent:WaitForChild("BadgeShow"))
+local Bodies = require(script.Parent:WaitForChild("Bodies"))
+local Clips = require(script.Parent:WaitForChild("Clips"))
 local Format = require(script.Parent:WaitForChild("Format"))
 local Kit = require(script.Parent:WaitForChild("Kit"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
@@ -198,6 +201,75 @@ resize()
 
 local press = BadgePress.new(workspace:WaitForChild("FloorFour"))
 
+-- The body --------------------------------------------------------------------------------------
+-- A look up at the eye, a duck for the blow, and then the badge: a glance and a shrug, or a throw
+-- backwards and a hand in the air.
+local common, rare = Clips.get("BadgeCommon"), Clips.get("BadgeRare")
+local MACHINE = CFrame.new() -- the machine is towards -Z
+type Rolls = { last: BodyMoves.Roll?, now: BodyMoves.Roll }
+local rolls: { [Player]: Rolls } = {}
+local function react(whose: Player, key: string, seconds: number)
+	if places[key] then
+		local before = rolls[whose]
+		rolls[whose] = {
+			last = before and before.now,
+			now = BodyMoves.roll(os.clock(), seconds, strengthOf(key)),
+		}
+	end
+end
+Bodies.hear("roll", react)
+Players.PlayerRemoving:Connect(function(whose)
+	rolls[whose] = nil
+end)
+
+local function frameOf(whose: Player): (Clips.Clip?, number, BodyMoves.Roll?)
+	local mine = rolls[whose]
+	if not mine then
+		return nil, 0, nil
+	end
+	local now = os.clock()
+	local doing = BodyMoves.playing(mine.last, mine.now, now, rare.frames)
+	return if doing.rare then rare else common, BodyMoves.badgeFrame(doing, now), doing
+end
+Bodies.add("badge", 20, function(who, dt)
+	if who.floor ~= 4 or who.speed > 1.5 or not rolls[who.player] then
+		return nil
+	end
+	local at = who.root.Position
+	if not FloorFour.onPlate(rules, { x = at.X, y = at.Y, z = at.Z }) then
+		return nil
+	end
+	local clip, frame, doing = frameOf(who.player)
+	if not clip or not doing or frame >= clip.frames - 1 then
+		return nil
+	end
+	if who.own and frame < clip.marks.blow then
+		-- Face the machine.
+		who.root.CFrame = who.root.CFrame:Lerp(MACHINE + at, math.min(1, dt * 6))
+	end
+	return { key = doing, pose = Clips.pose(clip, frame, false), lower = 1, upper = 1 }
+end)
+
+-- Where the badge flies to, and where it is while a hand still has it. A rare one is caught with both.
+local function catch(): (Vector3?, CFrame?)
+	local who = Bodies.of(player)
+	local clip, frame = frameOf(player)
+	local palm = who and who.skeleton.palm("Right")
+	if not who or who.doing ~= "badge" or not clip or not palm then
+		return nil, nil
+	end
+	local at = palm.Position
+	local left = who.skeleton.palm("Left")
+	if clip == rare and left and frame < 100 then
+		at = at:Lerp(left.Position, 0.5)
+	end
+	local letsGo = if clip == rare then rare.frames - 1 else 105
+	local held = who.root.CFrame.Rotation * CFrame.Angles(math.rad(80), 0, 0)
+		+ at
+		+ who.root.CFrame.LookVector * -0.12
+	return at, if frame >= clip.marks.blow and frame < letsGo then held else nil
+end
+
 -- Rolling -------------------------------------------------------------------------------------
 type Slide = {
 	key: string,
@@ -289,6 +361,7 @@ rolled.OnClientEvent:Connect(function(key: string, new: boolean, seconds: number
 	readyAt = now + seconds
 	local badge = rules.badges[places[key]]
 	press.roll(key, badge.name, strengthOf(key), now + seconds * SLIDE, seconds)
+	react(player, key, seconds)
 end)
 
 local function canPay(): boolean
@@ -485,11 +558,13 @@ RunService.PreRender:Connect(function(dt)
 	local character = player.Character
 	local head = character and character:FindFirstChild("Head") :: BasePart?
 	local seen = if at and head then head.Position else nil
+	local palm, held = catch()
 	local kick = press.update(
 		now,
 		dt,
 		if slide or since < 0.8 then seen else nil,
-		if head and here then head.Position - Vector3.new(0, 1.6, 0) else nil
+		if head and here then palm or head.Position - Vector3.new(0, 1.6, 0) else nil,
+		held
 	)
 	local zoom = 0
 	if slide then
