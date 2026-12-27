@@ -13,8 +13,6 @@ export type Pose = {
 	aiming: number,
 	-- How far his head lies to one side, in radians.
 	tilt: number,
-	-- How far his head is turned from his body, instead of watching.
-	head: number?,
 	-- What he looks at.
 	watching: Vector3,
 	clock: number,
@@ -166,17 +164,18 @@ function GuardFigure.new(parent: Instance)
 		-- The head turns a little later than the body, tilted to one side.
 		local top = body * CFrame.new(0, 7.3, 0)
 		local look = top:PointToObjectSpace(pose.watching)
-		local yaw = math.clamp(math.atan2(-look.X, -look.Z), -1.5, 1.5)
+		local whole = math.atan2(-look.X, -look.Z)
+		local yaw = math.clamp(whole, -1.5, 1.5)
 		local pitch = math.clamp(math.atan2(look.Y, math.sqrt(look.X ^ 2 + look.Z ^ 2)), -0.7, 0.43)
-		if pose.head then
-			-- In his entrance it turns farther than a head can.
-			headTurn, headBow, headTilt = pose.head, 0, pose.tilt
+		local step = 1 - math.exp(-dt * 4.4)
+		if math.abs(headTurn) > 1.55 and whole * headTurn > 0 then
+			-- His entrance leaves it turned too far. It stays on the player while his body comes round.
+			headTurn = whole
 		else
-			local step = 1 - math.exp(-dt * 4.4)
 			headTurn += (yaw - headTurn) * step
-			headBow += (pitch - headBow) * step
-			headTilt += (pose.tilt - headTilt) * step
 		end
+		headBow += (pitch - headBow) * step
+		headTilt += (pose.tilt - headTilt) * step
 		-- The round neck turns all the way with the head, and leans along with part of the rest. The model
 		-- was tested with these shares, so that the jaw stays clear of it.
 		local round = CFrame.Angles(0, headTurn, 0)
@@ -233,6 +232,11 @@ function GuardFigure.new(parent: Instance)
 	end
 	-- A pose from Blender: where his chest is, and how every other joint is turned on its parent.
 	function figure.show(chest: CFrame, turns: { [string]: CFrame })
+		-- A script that takes over goes on from here.
+		local neck, head = turns.Neck :: CFrame?, turns.Head :: CFrame?
+		if neck and head then
+			headBow, headTurn, headTilt = (neck * head):ToEulerAnglesYXZ()
+		end
 		stand(turns, { Chest = chest })
 	end
 
