@@ -48,9 +48,7 @@ Assets live outside every project, in `C:/Users/easce/Projects/Roblox/Assets/<pr
 
 ### Making a model
 
-Models that are important or used in many places are made in Blender, by a separate thread with Astra, then sent to Studio (user, 26 December 2026). Don't build them from Studio parts. Simple one-off props you build yourself in Studio. If Astra is not available, for example past its usage limit, the newest Opus model does the modeling instead, in the same way (user, 26 December 2026).
-
-Animations made in Blender follow the same rule: Astra makes them, or the newest Opus if Astra is not available (user, 26 December 2026).
+Models that are important or used in many places are made in Blender, by a separate thread with Astra, then sent to Studio (user, 26 December 2026). Don't build them from Studio parts. Simple one-off props you build yourself in Studio. Animations made in Blender are Astra's too. If Astra is not available, see Astra's fallback.
 
 1. Settle the look with the user first. Then write `brief.md` in the asset's folder, with the approved picture beside it. `Assets/GoingDown/punch-clock/brief.md` is an example.
 2. Start the thread with `t3_thread_launch`: the newest Astra model, its own worktree from `origin/floor-one-opus`, and `notifyOnCompletion` so its result comes back to you. Give it the full path of the asset's folder, to read the brief and save everything there. Choose the reasoning level by difficulty: medium for a prop, high for anything that moves or that a character holds, higher only for something like a boss.
@@ -60,13 +58,17 @@ Animations made in Blender follow the same rule: Astra makes them, or the newest
 
 ## Sound and lighting
 
-Astra is in charge of both, because that model can hear and make audio (user, 26 December 2026). Other threads don't choose final sounds or light a scene: they use stand-ins and call Astra in once the timing or the layout has settled.
+Astra is in charge of both, because that model can hear and make audio (user, 26 December 2026). If Astra is not available, see Astra's fallback. Other threads don't choose final sounds or light a scene: they use stand-ins and call Astra in once the timing or the layout has settled.
 
 1. Settle the mood with the user, then push the work it needs. The brief says what happens on screen and when, in seconds, and how it should feel, and lists the stand-ins. A thread on something else keeps its own topic and waits for the result.
 2. Start the thread as under Making a model, step 2: medium reasoning for a few sounds, high for a scene or a room's light.
 3. **Sound:** Astra listens to each sound before handing it over, alone and in order with the others. It may make sounds or take ones that are free to use on Roblox, and `src/client/Sounds.luau` stays the one list of them.
 4. **Lighting:** light made by a script is changed in the Astra thread's own Studio window. Light saved in the room follows the rule of one room window.
 5. Check the result in Play, then point the user to what to hear or look at. They give the final yes.
+
+## Astra's fallback
+
+When Astra is not available, for example past its usage limit, the newest Opus model does whatever is Astra's: models, animations, lighting and sound (user, 26 December 2026). It works in the same way, in a separate thread, and takes over unfinished work from the Astra thread's folder or worktree. Opus can't hear, so it says which sounds nobody has listened to.
 
 ## Rules for new code
 
