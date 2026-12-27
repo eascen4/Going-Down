@@ -28,6 +28,8 @@ export type Fit = {
 export type Body = {
 	character: Model,
 	root: BasePart,
+	-- How much higher its neck is than the film's, standing up. A close view goes up by this much.
+	rise: number,
 	-- Puts it as the film has it. `name` is the figure's name in the film.
 	pose: (row: Shot.Row, name: string, fit: Fit) -> (),
 	-- "all", "headless" for the view from inside, only the right "arm", or "none".
@@ -254,7 +256,20 @@ local function make(character: Model, humanoid: Humanoid, root: BasePart): (Body
 			end
 		end
 	end
-	return { character = character, root = root, pose = pose, show = show }, whole
+	local rise = 0
+	if whole then
+		local hips = follow(CFrame.identity, "Root", CFrame.identity)
+		local neck = (follow(hips, "Waist", CFrame.identity) * links.Neck.before).Position
+		rise = root.Size.Y / 2 + humanoid.HipHeight + neck.Y - STAND - NECK.Y
+	end
+	return {
+		character = character,
+		root = root,
+		rise = rise,
+		pose = pose,
+		show = show,
+	},
+		whole
 end
 
 -- A figure of the scene's own, such as a copy of the player.

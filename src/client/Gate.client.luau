@@ -159,6 +159,11 @@ local function aside(t: number): Vector3
 end
 local BEHIND = Vector3.new(0, 0, -0.18)
 local LAST_VIEW = Vector3.new(0.1, -0.33, 0)
+-- The views close to the player's face: through the gate, over their shoulder, and as it passes.
+local function close(t: number): boolean
+	local frame, cuts = t * film.fps, film.cuts
+	return (frame >= cuts[1] and frame < cuts[2]) or (frame >= cuts[4] and frame < cuts[6])
+end
 
 -- When each hand holds on: to the key, then to the mesh as it pushes, and later from the other side.
 local function grips(t: number): FilmBody.Grips
@@ -258,7 +263,7 @@ local function play(started: number)
 		end
 	end)
 
-	local fov = camera.FieldOfView
+	local fov, rise = camera.FieldOfView, 0
 	camera.CameraType = Enum.CameraType.Scriptable
 	local view = RunService.PreRender:Connect(function()
 		local t = elapsed()
@@ -267,6 +272,10 @@ local function play(started: number)
 		local place = Film.place(row, "camera")
 		if t >= film.cuts[#film.cuts] / film.fps then
 			place += LAST_VIEW
+		elseif close(t) then
+			local body = bodyNow()
+			rise = if body then body.rise else rise
+			place += Vector3.new(0, rise, 0)
 		end
 		camera.CFrame = place
 		camera.FieldOfView = Shot.wide(row.view[1], size.X, size.Y)

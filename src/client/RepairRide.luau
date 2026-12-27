@@ -101,8 +101,15 @@ function RepairRide.play(ride: Ride, started: number)
 			camera.CFrame = place * CFrame.new(0, 0, back)
 			camera.FieldOfView = if wide > Shot.entrance(1920, 1080) then wide else row.view[1]
 		else
-			camera.CFrame = place
-			camera.FieldOfView = Shot.wide(row.view[1], size.X, size.Y)
+			-- A tall player's face would be out of the close view over the wrench.
+			local body = bodyNow()
+			local tall = if body
+					and M.glance
+					and t < film.cuts[2] / film.fps
+				then math.max(0, body.rise)
+				else 0
+			camera.CFrame = place + Vector3.new(0, 0.4 * tall, 0)
+			camera.FieldOfView = Shot.wide(row.view[1] * (1 + 0.2 * tall), size.X, size.Y)
 		end
 		camera.Focus = camera.CFrame * CFrame.new(0, 0, -10)
 
