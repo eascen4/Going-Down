@@ -57,10 +57,16 @@ The clips are in `C:/Users/easce/Projects/Improvement&Research/references/going-
   - Layer 1: The Surface, Upgrades (passive money), Dirt Fossils, Worms, Upgrade Tree, Titles, **Boss**
   - Layer 2: Stone Fossils, Minecart, Deep Fossils, Trading Post, Special Upgrades, **Boss**
   - Layer 3: Web Fossils, Hatchery, Upgrade Tree II, Nest Fossils, Spider Titles, **Boss**, and so on
-  - The agent's reading, from the names and clips: five or six floors, then a boss. Fossils, upgrade trees, and titles return in new forms, and each layer seems to add only one or two new activities (worms, minecart, hatchery). Minecart, Trading Post, Hatchery, and Titles have not been seen
+  - The agent's reading, from the names and clips: five or six floors, then a boss. Fossils, upgrade trees, and titles return in new forms, and each layer seems to add only one or two new activities (worms, minecart, hatchery). Minecart, Trading Post, and Hatchery have not been seen
 - **Reference clips** (*Depth Incremental*, late game with most upgrades maxed, recorded by the user 20 December). What the frames show; sound was not checked:
   - Worm Burrow (`depth-worm-burrow.mp4`), the pickup reference: the floor is covered in worms, a wide circle around the player collects them, each one bursts into an icon that flies off with a trail, and a number pops up. 15% are golden and worth 20 times more, with a bigger burst
   - Stone Fossils (`depth-stone-fossils.mp4`), the boost reference: stand in a zone and fossils are dug automatically, each type with its odds listed; a board shows the boost to every currency
   - Worm Queen (`depth-worm-queen.mp4`), the boss reference: about 17 seconds of clicking up close while dodging red circles, with five hearts and a timer. Damage per hit appears to match cash per second, so income decides who can win
   - Fishing Dock (`depth-fishing-dock.mp4`): stand on the dock and fish are caught automatically; a wall index shows each fish and its rarity
   - Upgrade Tree (`depth-upgrade-tree.mp4`), the upgrade tree reference: large pads on the floor of a long room, joined by glowing strips. One starting pad splits into three lanes, roughly cash, fossils, and worms, so each lane improves another room. Some pads change a room instead of raising a number (Golden Worms, Pickup Range, Grub Conversion). Farther in, the same room has a Stone Upgrades section for the second layer. Every pad was already owned, so prices and the moment of buying were not seen
+- **Titles room, for the badge machine** (user's clip, 26 December 2026; still frames only, sound not heard):
+  - Stepping on a circle opens a menu: names slide past a marker in three rows, one per title rolled, with their odds. Below are Roll, an Auto switch and the price in cash. A slider above sets how much luck is used.
+  - Three names stop at the marker and the best one shows large above the menu, in its own color. A roll takes under a second once upgraded.
+  - A wall lists all 18 titles with odds, from common to 1 in 10 million, and how many you have. A board sells Title Luck (20 levels) and Roll Speed (8 levels).
+  - Rarer titles give bigger boosts, and you equip your best ones from the inventory. Equipped titles show over your head with their odds.
+  - It also sells luck and rolling from anywhere for Robux. Ours doesn't: badges cost only earned currency.
