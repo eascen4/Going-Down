@@ -27,7 +27,7 @@ local START = CFrame.new(CENTER + Vector3.new(0, 3.2, rules.arena * 0.85))
 
 local arena = Instance.new("Folder")
 arena.Name = "NightGuardArena"
-local function disc(name: string, radius: number, top: number, color: Color3)
+local function disc(name: string, radius: number, top: number, color: Color3): Part
 	local part = Instance.new("Part")
 	part.Name = name
 	part.Shape = Enum.PartType.Cylinder
@@ -37,8 +37,21 @@ local function disc(name: string, radius: number, top: number, color: Color3)
 	part.Color = color
 	part.Material = Enum.Material.Slate
 	part.Parent = arena
+	return part
 end
-disc("Floor", rules.arena + 1.5, 0, Color3.fromRGB(150, 160, 164))
+-- The floor is a stone clock face: a round middle and twelve sectors, two kinds in turn, each with its
+-- pivot in the middle of the arena. A hidden disc under it is what everyone stands on.
+disc("Floor", rules.arena + 1.5, 0, Color3.new()).Transparency = 1
+local stone = Storage:WaitForChild("ArenaFloor")
+local function lay(name: string, turn: number)
+	local piece = stone:WaitForChild(name):Clone() :: MeshPart
+	piece:PivotTo(CFrame.new(CENTER) * CFrame.Angles(0, turn, 0))
+	piece.Parent = arena
+end
+lay("Middle", 0)
+for hour = 1, 12 do
+	lay(if hour % 2 == 0 then "SectorA" else "SectorB", hour * math.pi / 6)
+end
 disc("Outside", 200, -0.5, Color3.fromRGB(44, 52, 58))
 -- Cold light from high above, so the floor and the pillars can be read.
 for turn = 0, 3 do
