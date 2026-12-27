@@ -248,15 +248,16 @@ end
 -- Each is a stack of rings that comes up one ring at a time, inside a circle of marks like a dial's.
 local RING = rules.pillarHeight / rules.pillarRings
 local MARKS = 12
-type Stack = { rings: { Part }, marks: { Part }, dust: ParticleEmitter, foot: Attachment }
+type Stack = { rings: { MeshPart }, marks: { Part }, dust: ParticleEmitter, foot: Attachment }
 local stacks: { Stack } = {}
+local pillarPieces = Storage:WaitForChild("GuardPillar")
+-- From the top down. Each ring's pivot is the middle of its underside.
+local ORDER = { "Top", "Wide", "Narrow", "Wide", "Foot" }
 for index = 1, 5 do
 	local stack = { rings = {}, marks = {} } :: Stack
 	for step = 1, rules.pillarRings do
-		local wide = 2 * (if step % 2 == 0 then rules.pillarRadius else rules.pillarRadius - 0.25)
-		local ring = block("Pillar", Vector3.new(RING, wide, wide), rgb(128, 134, 132))
-		ring.Shape = Enum.PartType.Cylinder
-		ring.Material = Enum.Material.Concrete
+		local ring = pillarPieces:WaitForChild(ORDER[step]):Clone() :: MeshPart
+		ring.Parent = folder
 		stack.rings[step] = ring
 	end
 	for step = 1, MARKS do
@@ -280,20 +281,39 @@ for index = 1, 5 do
 	stack.dust = dust
 	stacks[index] = stack
 end
+local function fling(at: NightGuard.Spot, piece: BasePart, height: number)
+	piece.CFrame = CFrame.new(ground(at, 1 + math.random() * height))
+		* CFrame.Angles(math.random() * 6, math.random() * 6, 0)
+		* CFrame.new(math.random() * 2.5, 0, 0)
+	piece.Anchored = false
+	piece.Parent = folder
+	piece.AssemblyLinearVelocity =
+		Vector3.new((math.random() - 0.5) * 26, math.random() * 16, (math.random() - 0.5) * 26)
+	piece.AssemblyAngularVelocity = Vector3.new(
+		math.random() - 0.5,
+		math.random() - 0.5,
+		math.random() - 0.5
+	) * 16
+	task.delay(1.6, function()
+		piece:Destroy()
+	end)
+end
+-- Bits of the stone floor.
 local function shatter(at: NightGuard.Spot, count: number, largest: number)
 	for _ = 1, count do
 		local size = largest * (0.3 + math.random() * 0.7)
 		local chunk = block("Chunk", Vector3.new(size, size * 0.8, size), rgb(128, 134, 132))
 		chunk.Material = Enum.Material.Concrete
-		chunk.CFrame = CFrame.new(ground(at, 1 + math.random() * 12))
-			* CFrame.Angles(math.random() * 6, math.random() * 6, 0)
-			* CFrame.new(math.random() * 2.5, 0, 0)
-		chunk.Anchored = false
-		chunk.AssemblyLinearVelocity =
-			Vector3.new((math.random() - 0.5) * 26, math.random() * 16, (math.random() - 0.5) * 26)
-		task.delay(1.6, function()
-			chunk:Destroy()
-		end)
+		fling(at, chunk, 12)
+	end
+end
+-- A pillar comes apart into planks, splinters and pieces of its hoops.
+local DEBRIS: { [string]: number } = { Plank = 12, Shard = 14, Hoop = 5 }
+local function splinter(at: NightGuard.Spot)
+	for name, count in DEBRIS do
+		for _ = 1, count do
+			fling(at, pillarPieces:WaitForChild(name):Clone() :: MeshPart, 14)
+		end
 	end
 end
 
@@ -321,10 +341,15 @@ local longHands = { clockPiece("MinuteHand"), clockPiece("MinuteHand") }
 local FIXES = 12
 -- The repair as far as the last hit, how many things that set right, and when the hit landed.
 local mended, fixes, hitAt = 0, 0, 0
+local spark = 0 -- how much brighter the last blow makes its light
+-- 1 for a hit that sets something right, less for the others.
+local force = 0
 local lean, open, popped, hour = 1, 1, 1, 3.75
 local function placePieces(dt: number)
 	local age = os.clock() - hitAt
-	local wobble = math.sin(age * 34) * math.exp(-age * 8)
+	local wobble = math.sin(age * 34) * math.exp(-age * 8) * (0.7 + 0.6 * force)
+	-- It hops with the blow and lands again.
+	local hop = 0.3 * force * math.max(0, math.sin(age * 22)) * math.exp(-age * 9)
 	local quick = math.min(1, dt * 18)
 	lean += (1 - math.clamp(fixes, 0, 4) / 4 - lean) * quick
 	open += (1 - math.clamp(fixes - 8, 0, 4) / 4 - open) * quick
@@ -332,7 +357,8 @@ local function placePieces(dt: number)
 	-- It stopped at a quarter to four, and catches up to six.
 	hour += (3.75 + 2.25 * mended - hour) * quick
 	local pivot = machine:GetPivot()
-		* CFrame.Angles(0, 0, math.rad(13 * lean + wobble * (1.5 + 3 * lean)))
+		* CFrame.new(0, hop, 0)
+		* CFrame.Angles(0, 0, math.rad(13 * lean + wobble * (3.5 + 2.5 * lean)))
 	machine:PivotTo(pivot)
 	door:PivotTo(
 		pivot
@@ -353,8 +379,9 @@ local function placePieces(dt: number)
 		longHands[side]:PivotTo(face * CFrame.Angles(0, 0, -(hour % 1) * 2 * math.pi))
 	end
 	-- The dial comes on again bit by bit, brighter for a moment with every hit.
-	local lit = 0.25 + 0.3 * mended + 0.2 * math.exp(-age * 6)
+	local lit = 0.25 + 0.3 * mended + (0.2 + 0.25 * force) * math.exp(-age * 6)
 	dial.Color = rgb(70, 48, 26):Lerp(CREAM, lit)
+	spark = force * math.exp(-age * 9)
 end
 local glow = Instance.new("PointLight")
 glow.Color, glow.Range, glow.Brightness = AMBER, 16, 2
@@ -368,6 +395,13 @@ sparks.Speed = NumberRange.new(5, 11)
 sparks.SpreadAngle = Vector2.new(70, 70)
 sparks.Rate = 0
 sparks.Parent = case
+-- Where the wrench lands.
+local contact = Instance.new("Attachment")
+contact.Parent = case
+local blow = sparks:Clone()
+blow.Speed = NumberRange.new(9, 20)
+blow.Acceleration = Vector3.new(0, -45, 0)
+blow.Parent = contact
 machine.Parent = folder
 -- A soft column of light above it, so it can be found from anywhere.
 -- Faint layers, each wider than the last, give it soft edges. It fades out at both ends.
@@ -551,7 +585,7 @@ began.OnClientEvent:Connect(function(newPhase: NightGuard.Phase, started: number
 	for index, pillar in newPhase.pillars do
 		if pillar.broken then
 			if old and old.pillars[index] and not old.pillars[index].broken then
-				shatter(pillar, 14, 2.6)
+				splinter(pillar)
 				Sounds.play("split")
 				GuardMusic.duck(3.1, 1.1)
 			end
@@ -571,6 +605,9 @@ local actor: Model? = nil
 local bend: ((string, number, number, number, number?) -> ())? = nil
 local SWING = 0.75
 local swing, struck, effort = 0, false, 0
+-- The wrench stops for a moment where it lands.
+local STOP = 0.06
+local jolt = 0 -- shakes the camera, and settles by itself
 local function smooth(a: number, b: number, t: number): number
 	local k = math.clamp((t - a) / (b - a), 0, 1)
 	return k * k * (3 - 2 * k)
@@ -585,7 +622,8 @@ RunService.PreSimulation:Connect(function(dt)
 	end
 	local working = player:GetAttribute("GuardWorking") == true
 	effort += ((if working then 1 else 0) - effort) * math.min(1, dt * 10)
-	swing = if working or swing > 0 then swing + dt else 0
+	local stopped = struck and os.clock() - hitAt < STOP
+	swing = if stopped then swing elseif working or swing > 0 then swing + dt else 0
 	if swing >= SWING then
 		swing, struck = 0, false
 	end
@@ -598,11 +636,18 @@ RunService.PreSimulation:Connect(function(dt)
 		hitAt = os.clock()
 		mended = tonumber(player:GetAttribute("GuardProgress")) or 0
 		local now = math.floor(mended * FIXES + 1e-3)
+		force = if now > fixes then 1 else 0.4
 		if now > fixes then
 			Sounds.play("snap")
 			GuardMusic.duck(1.4, 0.4)
 		end
-		sparks:Emit(if now > fixes then 26 else 9)
+		local clock = machine:GetPivot().Position
+		local side = (character:GetPivot().Position - clock) * Vector3.new(1, 0, 1)
+		if side.Magnitude > 0.1 then
+			contact.WorldPosition = clock + side.Unit * 1.1 + Vector3.new(0, 2.9, 0)
+		end
+		blow:Emit(if now > fixes then 34 else 14)
+		jolt = math.max(jolt, if now > fixes then 0.6 else 0.25)
 		fixes = now
 	end
 	local pose = bend
@@ -625,7 +670,6 @@ local breathes, brushes = 0, 0
 -- The pillar the punch clock came up behind, 0 in the open, or nil while it is gone.
 local standing: number? = nil
 
-local jolt = 0 -- shakes the camera, and settles by itself
 local ringsUp = 0
 local function drawPillars(now: NightGuard.Phase, t: number)
 	local most = 0
@@ -637,11 +681,11 @@ local function drawPillars(now: NightGuard.Phase, t: number)
 			stack.foot.WorldPosition = ground(pillar, 0.3)
 		end
 		for step, drum in stack.rings do
-			local middle = up * rules.pillarHeight - (step - 0.5) * RING
+			local bottom = up * rules.pillarHeight - step * RING
 			drum.CanCollide = up > 0.35
-			drum.CFrame = if pillar and middle > -RING / 2
-				then CFrame.new(ground(pillar, middle)) * CFrame.Angles(0, 0, math.pi / 2)
-				else BELOW
+			drum:PivotTo(
+				if pillar and bottom > -RING then CFrame.new(ground(pillar, bottom)) else BELOW
+			)
 		end
 		-- The marks light up one after another, and go out as the pillar sinks.
 		local shown = pillar ~= nil and not pillar.broken and t < now.seconds - 0.15
@@ -899,7 +943,7 @@ local function playTake(now: NightGuard.Phase, t: number): Take
 		take.closing = smooth(0.76, 0.88, k)
 		take.bending = 0.32 * smooth(0, 0.8, k)
 		if cue("clamp", k > 0.84) then
-			jolt = 0.12
+			jolt = 0.45
 		end
 		from, look =
 			base + Vector3.new(3.4 - k, 3.2, 10 - 2.6 * k), base + Vector3.new(0, 3.9 + 0.6 * k, 0)
@@ -917,7 +961,7 @@ local function playTake(now: NightGuard.Phase, t: number): Take
 			* CFrame.Angles(shiver.X * 0.3, 0, shiver.Z * 0.4 - 0.25 * loose * (1 - k))
 			* CFrame.new(-GRIP)
 		if cue("loose", k > 0.46) then
-			jolt = 1.1
+			jolt = 2
 			sparks:Emit(60)
 			shatter(now.spot, 16, 1.1)
 		end
@@ -977,6 +1021,7 @@ local function drawMachine(
 	ring.Visible = ready
 	glow.Enabled = at ~= nil or taken ~= nil
 	glow.Range = if take then 7 else 16
+	glow.Brightness = 2 + 4 * spark
 	if at then
 		-- Its back to him, or its face to the camera in the scene.
 		local face = if take
