@@ -14,6 +14,8 @@ local NightGuard = require(Storage.Shared:WaitForChild("NightGuard"))
 local GuardMusic = require(script.Parent:WaitForChild("GuardMusic"))
 local GuardFigure = require(script.Parent:WaitForChild("GuardFigure"))
 local GuardShot = require(script.Parent:WaitForChild("GuardShot"))
+local GuardEntrance = require(script.Parent:WaitForChild("GuardEntrance"))
+local clockShot = GuardShot.new(require(script.Parent:WaitForChild("ClockShot")))
 local GuardRoom = require(script.Parent:WaitForChild("GuardRoom"))
 local RepairWrench = require(script.Parent:WaitForChild("RepairWrench"))
 local rig = require(script.Parent:WaitForChild("Rig"))
@@ -585,8 +587,6 @@ end
 local phase: NightGuard.Phase? = nil
 local startedAt = 0
 local hurt = 0
--- The view has to be turned toward the giant clock, once the player stands there.
-local facing = false
 local HINTS = {
 	calm = "Fix the punch clock",
 	sweep = "Hide behind a pillar",
@@ -596,12 +596,6 @@ local HINTS = {
 }
 local function enter()
 	gui.Enabled = true
-	-- Start zoomed out, then give the zoom back.
-	player.CameraMaxZoomDistance = 26
-	player.CameraMinZoomDistance = 18
-	task.delay(0.5, function()
-		player.CameraMinZoomDistance = 0.5
-	end)
 	-- The other floors' buttons and boards stay out of the way.
 	task.spawn(function()
 		while true do
@@ -625,11 +619,8 @@ began.OnClientEvent:Connect(function(newPhase: NightGuard.Phase, started: number
 	phase, startedAt = newPhase, started
 	if fresh then
 		hint.Text = HINTS[newPhase.kind] or ""
-		local entrance = newPhase.kind == "enter" or newPhase.kind == "reveal"
+		local entrance = newPhase.kind == "enter"
 		skipButton.Visible, skipping.Enabled = entrance, entrance
-		if newPhase.kind == "enter" then
-			facing = true
-		end
 		if newPhase.kind == "lost" then
 			GuardMusic.fade(rules.music.lost)
 		elseif newPhase.kind == "sweep" or newPhase.kind == "circle" then
@@ -776,8 +767,9 @@ local shownClock, shownStoreys = 1, math.huge
 local held: Humanoid? = nil
 local hidden = false
 local walk, leap, jumpHeight, view = 16, 50, 7.2, 70
--- What has already sounded in this scene.
+-- What has already sounded in this scene, and when the scene began.
 local cues: { [string]: boolean } = {}
+local cuesFor = 0
 local function cue(name: string, due: boolean): boolean
 	if not due or cues[name] then
 		return false
@@ -823,8 +815,20 @@ local function setPower(value: number)
 	lightClock(face)
 	lightRoom(if storeys then 1 else value, storeys)
 end
+-- Gives the camera back to the player exactly where a scene left it.
+local settling, away, released = 0, 0, false
+local function release(from: CFrame, focus: Vector3)
+	away = (from.Position - focus).Magnitude
+	player.CameraMaxZoomDistance, player.CameraMinZoomDistance = away, away
+	camera.CFrame = from
+	settling, released = os.clock() + 0.3, true
+	task.delay(0.3, function()
+		player.CameraMaxZoomDistance, player.CameraMinZoomDistance = 26, 0.5
+	end)
+end
 -- The scene takes the camera and holds the player still. Nothing can hurt them during it.
-local function hold(on: boolean, toward: Vector3?)
+-- Afterwards the player looks `toward` a place, or on from where the scene ended.
+local function hold(on: boolean, toward: Vector3?, from: CFrame?)
 	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 	if on and not held and humanoid then
 		held = humanoid
@@ -838,7 +842,9 @@ local function hold(on: boolean, toward: Vector3?)
 		camera.FieldOfView = view
 		camera.CameraType = Enum.CameraType.Custom
 		local root = humanoid and humanoid.RootPart
-		if root and toward then
+		if root and from then
+			release(from, root.Position + Vector3.new(0, 1.5, 0))
+		elseif root and toward then
 			-- Give the view back facing him, wherever he went.
 			local flat = (toward - root.Position) * Vector3.new(1, 0, 1)
 			camera.CFrame =
@@ -850,12 +856,8 @@ local function hold(on: boolean, toward: Vector3?)
 end
 
 -- His entrance ---------------------------------------------------------------------------------------
--- Just enough light on the player to see their own feet.
-local footlight = Instance.new("PointLight")
-footlight.Color, footlight.Range, footlight.Brightness = rgb(150, 175, 215), 13, 0
-local footlightAt = Instance.new("Attachment")
-footlightAt.Parent = workspace.Terrain
-footlight.Parent = footlightAt
+-- Animated in Blender. The elevator, the player's double and the light are GuardEntrance's.
+local entrance = GuardEntrance.new(folder, CENTER)
 -- In the fight a light from behind picks the player out of the dark. It is level and narrow, so it
 -- passes over the floor and the safe shadow stays dark.
 local backlight = Instance.new("SpotLight")
@@ -864,102 +866,55 @@ backlight.Color, backlight.Brightness, backlight.Shadows = rgb(190, 205, 235), 0
 local backlightAt = Instance.new("Attachment")
 backlightAt.Parent = workspace.Terrain
 backlight.Parent = backlightAt
-local slowed: Humanoid? = nil
-local usualSpeed = 16
-local function slowDown(on: boolean, humanoid: Humanoid?)
-	if on and humanoid and slowed ~= humanoid then
-		slowed, usualSpeed = humanoid, humanoid.WalkSpeed
-		humanoid.WalkSpeed = rules.enter.walkSpeed
-	elseif not on and slowed then
-		slowed.WalkSpeed = usualSpeed
-		slowed = nil
+local ticks = 0
+local function playEntrance(t: number, character: Model?): GuardEntrance.Moment
+	if character and cue("double", true) then
+		ticks = 0
+		entrance.start(character)
+		GuardMusic.fade(0.3)
 	end
-end
-local ticks = -1
--- How far his head has turned, which way, and how much it leans.
-type Reveal = { head: number, tilt: number, part: NightGuard.Showing }
-local side = 1
-local function playEnter(t: number, root: BasePart?)
-	power, clockPower, storeys = 0, 0, 0
-	local humanoid = root and (root.Parent :: Instance):FindFirstChildOfClass("Humanoid")
-	hold(false)
-	slowDown(true, humanoid)
-	if root then
-		if facing then
-			facing = false
-			camera.CFrame = CFrame.lookAt(root.Position + Vector3.new(0, 5, 18), root.Position)
-		end
-		footlightAt.WorldPosition = root.Position + Vector3.new(0, 5, 0)
-		footlight.Brightness = 0.9 * smooth(0.4, 2, t)
-	end
-	-- The giant clock, ticking somewhere in the dark. A stand-in sound.
-	local count = math.floor(t / rules.enter.tick)
-	if count ~= ticks then
-		ticks = count
-		if count > 0 then
-			Sounds.play("ring", if count % 2 == 0 then 0.5 else 0.44, 1.1)
-		end
-	end
-end
-local function playReveal(now: NightGuard.Phase, t: number, root: BasePart?): Reveal
-	local part, k = NightGuard.revealAt(rules, t)
-	local him = ground(NightGuard.guardAt(rules, now, t))
-	local you = if root then root.Position else CENTER
-	slowDown(false)
 	hold(true)
-	footlight.Brightness = 0
-	ticks = -1
-	local reveal: Reveal = { head = 0, tilt = 0, part = part }
-	if cue("silence", true) then
-		-- His head turns the same way his body will.
-		side = if you.X >= him.X then -1 else 1
+	local moment = entrance.show(t)
+	power, clockPower, storeys = moment.power, moment.clock, moment.storeys
+	if held then
+		camera.CFrame = moment.camera
+		camera.FieldOfView = moment.view
 	end
-	-- Behind the player, low, with him small in front of the giant clock.
-	local toward = ((him - you) * Vector3.new(1, 0, 1)).Unit
-	local from = you - toward * (11 - 2 * math.min(t / 5, 1)) + toward:Cross(Vector3.yAxis) * 7
-	from = Vector3.new(from.X, CENTER.Y + 4.4, from.Z)
-	local look, wide = him + Vector3.new(0, 25, 0), 74
-	if part == "silence" then
-		power, clockPower, storeys = 0, 0, 0
-	elseif part == "light" then
-		local on = k * rules.reveal.light
-		if cue("light", true) then
-			Sounds.play("beam", 0.55, 1)
-			jolt = 0.25
-		end
-		clockPower = if on < 0.07
-			then 0.5
-			elseif on < 0.16 then 0.08
-			elseif on < 0.24 then 0.7
-			elseif on < 0.32 then 0.2
-			else 1
-		-- Then the doors, from the floor up, each storey with a clunk.
-		local lit = math.clamp((on - 1) / 0.26, 0, 6)
-		storeys = math.floor(lit)
-		for storey = 1, 4 do
-			if cue(`storey {storey}`, storeys >= storey) then
-				Sounds.play("ring", 0.62 + storey * 0.05, 0.9)
-			end
-		end
-		power = 0.6 * smooth(1, 2.4, on)
-	else
-		clockPower, storeys = 1, 6
-		power = 0.6 + 0.4 * (if part == "look" then k else 0)
-		local turned = if part == "head" then smooth(0.1, 0.92, k) else 1
-		if part == "head" and cue("head", k > 0.1) then
-			Sounds.play("guardBreath")
-		end
-		local eye = him + Vector3.new(-side * 1.6, 12.6, 15.5 - 3 * smooth(0, 1, (t - 4) / 4.1))
-		from, look, wide = eye, him + Vector3.new(0, 14, 0), 40
-		local across = eye - him
-		-- All the way around, until his blank face is on you.
-		local whole = math.pi - math.abs(math.atan2(across.X, across.Z)) - 0.02
-		reveal.head = side * whole * turned
-		reveal.tilt = side * (0.05 + 0.25 * smooth(0.6, 1, turned))
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if root and cue("place", not moment.double) then
+		-- Exactly where the double stopped, in case they had moved.
+		root.CFrame = CFrame.new(CENTER.X, root.Position.Y, CENTER.Z + moment.frame.numbers.away)
 	end
-	camera.CFrame = CFrame.lookAt(from, look)
-	camera.FieldOfView = wide
-	return reveal
+	-- Stand-in sounds, until the scene has its own recording. Someone who joins late misses what is past.
+	local marks = entrance.marks
+	local function now(name: string, at: number): boolean
+		return cue(name, t >= at) and t < at + 0.5
+	end
+	local count = math.floor(math.min(t, marks.thud - 0.1) / rules.enter.tick)
+	if count > ticks then
+		ticks = count
+		Sounds.play("ring", if count % 2 == 0 then 0.5 else 0.44, 1.1)
+	end
+	if now("open", marks.open) or now("close", marks.thud - 1.6) then
+		Sounds.play("doors", 0.8)
+	end
+	if now("thud", marks.thud) then
+		Sounds.play("jam", 0.45, 1)
+		jolt = 0.6
+	end
+	if now("lit", marks.lit) then
+		Sounds.play("beam", 0.55, 1)
+		jolt = 0.25
+	end
+	if now("turn", marks.turn) then
+		Sounds.play("guardBreath")
+	end
+	for storey = 1, 4 do
+		if cue(`storey {storey}`, moment.storeys >= storey - 0.5) then
+			Sounds.play("ring", 0.62 + storey * 0.05, 0.9)
+		end
+	end
+	return moment
 end
 
 -- The Blender scene has him facing -Z; here he faces the other way, toward the player.
@@ -1025,17 +980,17 @@ local function playTake(now: NightGuard.Phase, t: number): Take
 		blinding.BackgroundTransparency = smooth(0.15, 1, k)
 	end
 	if part ~= "blind" then
-		local frame = GuardShot.at(t)
+		local frame = clockShot(t)
 		local origin = CFrame.new(base) * ABOUT
 		take.frame = frame
 		if part == "rip" or part == "loom" then
-			take.clock = origin * frame.clock * ABOUT
+			take.clock = origin * frame.places.clock * ABOUT
 		end
 		-- He is out there in the dark from the start, but nothing of him may show yet.
 		take.seen = if part == "dark" then 0 else 1
 		if held then
-			camera.CFrame = origin * frame.camera
-			camera.FieldOfView = frame.view
+			camera.CFrame = origin * frame.places.camera
+			camera.FieldOfView = frame.numbers.view
 		end
 	end
 	return take
@@ -1126,29 +1081,38 @@ RunService.PreRender:Connect(function(dt)
 
 	drawPillars(now, t)
 	local take: Take? = nil
-	local reveal: Reveal? = nil
+	local moment: GuardEntrance.Moment? = nil
 	clockPower, storeys = nil, nil
+	if math.abs(startedAt - cuesFor) > 0.25 then
+		cuesFor = startedAt
+		table.clear(cues)
+	end
 	if now.kind == "turn" then
 		take = playTake(now, t)
 	elseif now.kind == "enter" then
-		table.clear(cues)
-		playEnter(t, root)
-	elseif now.kind == "reveal" then
-		reveal = playReveal(now, t, root)
+		moment = playEntrance(t, character)
 	else
-		slowDown(false)
-		footlight.Brightness = 0
-		hold(false, ground(guard))
-		table.clear(cues)
+		-- After the entrance the view goes on from its last picture, also when it was skipped.
+		local ended = entrance.stop()
+		hold(false, ground(guard), if ended then entrance.ending else nil)
 		power = 1
 		blinding.BackgroundTransparency = 1
 	end
 	setPower(power)
-	backlight.Brightness = if root and not held and now.kind ~= "enter" then 1.4 * power else 0
+	backlight.Brightness = if root and (not held or (moment and moment.last))
+		then 1.4 * power
+		else 0
 	if root then
 		local back = camera.CFrame.RightVector:Cross(Vector3.yAxis)
 		backlightAt.WorldCFrame =
 			CFrame.lookAlong(root.Position + back * 4.6 - Vector3.yAxis * 1.3, -back)
+	end
+	if released then
+		released = false -- its focus is still from before the scene
+	elseif os.clock() < settling and not held then
+		-- Roblox's camera glides to its new distance; keep it there from the start.
+		local turn = camera.CFrame.Rotation
+		camera.CFrame = turn + camera.Focus.Position - turn.LookVector * away
 	end
 	drawMachine(now, t, dt, guard, beam.on, take)
 	if jolt > 0.01 then
@@ -1158,14 +1122,14 @@ RunService.PreRender:Connect(function(dt)
 	jolt *= math.exp(-dt * 7)
 	if character and (held or hidden) then
 		-- The player's own character stays out of the picture.
-		hidden = held ~= nil and (take ~= nil or (reveal ~= nil and reveal.part ~= "light"))
+		hidden = held ~= nil and (take ~= nil or (moment ~= nil and moment.double))
 		for _, piece in character:GetDescendants() do
-			if piece:IsA("BasePart") then
+			if piece:IsA("BasePart") or piece:IsA("Decal") then
 				piece.LocalTransparencyModifier = if hidden then 1 else 0
 			end
 		end
 	end
-	if held then
+	if held and not moment then
 		target = camera.CFrame.Position -- he looks at you, wherever you watch from
 	end
 
@@ -1186,27 +1150,34 @@ RunService.PreRender:Connect(function(dt)
 	aiming += ((if attacking then 1 else 0) - aiming) * math.min(1, dt * 5)
 	if take and take.seen == 1 then
 		yaw, aiming = math.pi, take.aiming
-	elseif now.kind == "enter" or now.kind == "reveal" then
-		yaw, aiming = 0, 0 -- his back to the player, looking at the giant clock
+	end
+	local entering = if moment and moment.frame.chest
+		then CFrame.new(CENTER) * ABOUT * moment.frame.chest
+		else nil
+	if entering then
+		-- The fight goes on from where the scene leaves him, his back to the player.
+		local _, faced = entering:ToEulerAnglesYXZ()
+		yaw, aiming = faced, 0
 	end
 	local body = CFrame.new(place) * CFrame.Angles(0, yaw, 0)
 	local frame = take and take.frame
-	if frame and take and take.seen == 1 then
+	if moment then
+		figure.show(entering or BELOW, moment.frame.turns)
+	elseif frame and frame.chest and take and take.seen == 1 then
 		figure.show(CFrame.new(ground(now.spot)) * ABOUT * frame.chest, frame.turns)
 	else
 		figure.pose({
 			at = body,
 			drift = body:VectorToObjectSpace(drift),
 			aiming = aiming,
-			tilt = if reveal then reveal.tilt else 0.16,
-			head = if reveal then reveal.head elseif now.kind == "enter" then 0 else nil,
+			tilt = 0.16,
 			watching = target + Vector3.new(0, 1.5, 0),
 			clock = os.clock(),
 		})
 	end
 
 	rim.Brightness = 1.6 * (if take then shownClock else shownPower)
-	rimSpot.WorldPosition = (body * CFrame.new(3, 17, if reveal then 9 else -9)).Position
+	rimSpot.WorldPosition = (body * CFrame.new(3, 17, if moment then 9 else -9)).Position
 
 	-- His light.
 	local warning = beam.warning or 0
@@ -1280,8 +1251,8 @@ RunService.PreRender:Connect(function(dt)
 	local dark = 0
 	if now.kind == "lost" then
 		dark = smooth(rules.lostSeconds - 1.3, rules.lostSeconds - 0.3, t)
-	elseif now.kind == "enter" then
-		dark = 1 - smooth(0.3, 1.6, t)
+	elseif moment then
+		dark = moment.black
 	elseif now.kind == "won" then
 		dark = smooth(rules.wonSeconds - 1.3, rules.wonSeconds - 0.3, t)
 	end

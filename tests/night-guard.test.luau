@@ -380,40 +380,12 @@ test("a lap's music starts as the lap before it ends", function()
 	assert(NightGuard.trackAt(rules, fight.phase, first + 0.1) == "lap-2", "too late")
 end)
 
--- Seconds until this phase, with the player this far into the dark after so many seconds.
-local function secondsInto(fight: Fight, kind: string, walked: (number) -> number): number
-	local seconds = 0
-	while fight.phase.kind ~= kind do
-		fight:advance(TICK, { x = 0, z = 36 - walked(seconds) })
-		seconds += TICK
-		assert(seconds < 60, `never reached {kind}`)
-	end
-	return seconds
-end
-test("a few steps into the dark, the clock stops", function()
-	local enter = rules.enter
-	local seconds = secondsInto(new(), "reveal", function(t)
-		return 7 * t
-	end)
-	assert(seconds >= enter.least, `it only ticked for {seconds} seconds`)
-	assert(seconds < enter.most, `walking took {seconds} seconds`)
-end)
-test("hurrying still lets the clock tick, and waiting doesn't stop the entrance", function()
-	local enter = rules.enter
-	local hurried = secondsInto(new(), "reveal", function(t)
-		return math.min(40 * t, 60)
-	end)
-	assert(math.abs(hurried - enter.least) < 0.2, `hurrying took {hurried} seconds`)
-	local waited = secondsInto(new(), "reveal", function()
-		return 0
-	end)
-	assert(math.abs(waited - enter.most) < 0.2, `waiting took {waited} seconds`)
-end)
-test("the entrance is silent, harmless and ends in the first calm", function()
+test("the entrance is harmless, brings the waltz and ends in the first calm", function()
 	local fight = new()
-	while fight.phase.kind == "enter" or fight.phase.kind == "reveal" do
+	while fight.phase.kind == "enter" do
 		local phase, t = fight.phase, fight.elapsed
-		assert(NightGuard.trackAt(rules, phase, t) == nil, "music before he moves")
+		local track = if t >= rules.enter.waltz then "calm" else nil
+		assert(NightGuard.trackAt(rules, phase, t) == track, `the wrong music at {t}`)
 		assert(NightGuard.machineAt(rules, phase, t) == nil, "the punch clock is out already")
 		local beam = NightGuard.beamAt(rules, phase, t)
 		assert(not beam.on and not beam.warning, "his light is on already")
@@ -425,26 +397,16 @@ test("the entrance is silent, harmless and ends in the first calm", function()
 	assert(NightGuard.trackAt(rules, fight.phase, 0) == "calm", "no waltz with his first move")
 	assert(fight.hearts == 3 and fight.progress == 0, "something happened in the entrance")
 end)
-test("the parts of the reveal follow each other", function()
-	local reveal = rules.reveal
-	local part, k = NightGuard.revealAt(rules, reveal.silence / 2)
-	assert(part == "silence" and math.abs(k - 0.5) < 0.01, `{part} {k}`)
-	assert((NightGuard.revealAt(rules, reveal.silence + 0.01)) == "light", "no light")
-	assert(
-		(NightGuard.revealAt(rules, reveal.silence + reveal.light + 0.01)) == "head",
-		"his head doesn't turn"
-	)
-end)
 test("the entrance can be skipped, and nothing else can", function()
 	local fight = new()
 	fight:advance(TICK, { x = 0, z = 36 })
-	assert(fight:skip() and fight.phase.kind == "calm", "can't skip the walk")
+	assert(fight:skip() and fight.phase.kind == "calm", "can't skip the start")
 	assert(not fight:skip() and fight.phase.kind == "calm", "skipped the calm")
 	fight:restart()
-	secondsInto(fight, "reveal", function(t)
-		return 7 * t
-	end)
-	assert(fight:skip() and fight.phase.kind == "calm", "can't skip the reveal")
+	for _ = 1, 20 / TICK do
+		fight:advance(TICK, { x = 0, z = 36 })
+	end
+	assert(fight:skip() and fight.phase.kind == "calm", "can't skip his turn")
 	untilPhase(fight, "sweep")
 	assert(not fight:skip() and fight.phase.kind == "sweep", "skipped an attack")
 end)
@@ -472,6 +434,13 @@ test("the scene from Blender lasts until his flashlight blinds you", function()
 	)
 	local second = shot.cuts[1] / shot.fps
 	assert(second < turn.dark and second > turn.dark - 0.05, `it first cuts at {second}`)
+end)
+test("the entrance from Blender lasts as long as the phase", function()
+	local shot = require("../src/client/EntranceShot")
+	local lasts = (shot.frames - 1) / shot.fps
+	assert(math.abs(lasts - rules.enter.seconds) < 1e-6, `it lasts {lasts} seconds`)
+	assert(math.abs(shot.marks.waltz - rules.enter.waltz) < 1e-6, "the waltz is off")
+	assert(shot.first > shot.cuts[4], "he is there before the light")
 end)
 
 assert(failures == 0, `{failures} failed`)

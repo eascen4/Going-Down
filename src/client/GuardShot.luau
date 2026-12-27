@@ -1,73 +1,96 @@
--- Plays a scene animated in Blender: hands out his pose, the punch clock and the camera at any moment.
+-- Plays a scene animated in Blender: hands out his pose, the camera and the rest at any moment.
 local EncodingService = game:GetService("EncodingService")
-local shot = require(script.Parent:WaitForChild("ClockShot"))
 
+export type Shot = {
+	fps: number,
+	frames: number,
+	first: number,
+	unit: number,
+	marks: { [string]: number },
+	cuts: { number },
+	places: { string },
+	numbers: { { name: string, scale: number } },
+	moving: { string },
+	still: { [string]: { number } },
+	data: string,
+}
 export type Frame = {
-	-- All of these are seen from the floor where the punch clock stood, with him facing -Z.
-	chest: CFrame,
-	clock: CFrame,
-	camera: CFrame,
-	view: number,
+	-- The camera and what else moves, seen from the scene's middle on the floor, with him facing -Z.
+	places: { [string]: CFrame },
+	numbers: { [string]: number },
+	-- His chest, seen from the same place, or nil while he isn't there.
+	chest: CFrame?,
 	-- How each joint is turned on its parent. His chest's is in `chest`.
 	turns: { [string]: CFrame },
 }
+local PLACE, TURN, NUMBER = 6, 8, 2
+
 local GuardShot = {}
 
-local data = EncodingService:Base64Decode(buffer.fromstring(shot.data))
-local PLACE, TURN = 6, 8
-local SIZE = 3 * PLACE + 2 * TURN + 2 + TURN * #shot.moving
-assert(buffer.len(data) == SIZE * shot.frames, "ClockShot is damaged")
-local cuts: { [number]: boolean } = {}
-for _, frame in shot.cuts do
-	cuts[frame] = true
-end
-local still: { [string]: CFrame } = {}
-for name, q in shot.still :: { [string]: { number } } do
-	still[name] = CFrame.new(0, 0, 0, q[1], q[2], q[3], q[4])
-end
+-- Gives back a function that says what the scene looks like `t` seconds from its start.
+function GuardShot.new(shot: Shot): (number) -> Frame
+	local data = EncodingService:Base64Decode(buffer.fromstring(shot.data))
+	-- First what every frame has, then him, from the first frame he is in.
+	local scene = (PLACE + TURN) * #shot.places + NUMBER * #shot.numbers
+	local body = PLACE + TURN * #shot.moving
+	local his = scene * shot.frames
+	assert(buffer.len(data) == his + body * (shot.frames - shot.first), "The scene is damaged")
+	local cuts: { [number]: boolean } = {}
+	for _, frame in shot.cuts do
+		cuts[frame] = true
+	end
+	local still: { [string]: CFrame } = {}
+	for name, q in shot.still do
+		still[name] = CFrame.new(0, 0, 0, q[1], q[2], q[3], q[4])
+	end
 
-local function place(at: number): Vector3
-	return Vector3.new(
-		buffer.readi16(data, at),
-		buffer.readi16(data, at + 2),
-		buffer.readi16(data, at + 4)
-	) / 1000
-end
-local function turned(at: number, where: Vector3?): CFrame
-	local from = where or Vector3.zero
-	local function read(index: number): number
-		return buffer.readi16(data, at + 2 * index) / 32767
+	local function place(at: number): Vector3
+		return Vector3.new(
+			buffer.readi16(data, at),
+			buffer.readi16(data, at + 2),
+			buffer.readi16(data, at + 4)
+		) / shot.unit
 	end
-	return CFrame.new(from.X, from.Y, from.Z, read(0), read(1), read(2), read(3))
-end
+	local function turned(at: number, where: Vector3): CFrame
+		local function read(index: number): number
+			return buffer.readi16(data, at + 2 * index) / 32767
+		end
+		return CFrame.new(where.X, where.Y, where.Z, read(0), read(1), read(2), read(3))
+	end
 
--- `t` counts from the start of the scene. Between two frames it blends, but never across a cut.
-function GuardShot.at(t: number): Frame
-	local exact = math.clamp(t * shot.fps, 0, shot.frames - 1)
-	local first = math.floor(exact)
-	local share = exact - first
-	local second = math.min(first + 1, shot.frames - 1)
-	if cuts[first] then
-		second = first
+	-- Between two frames it blends, but never across a cut.
+	return function(t: number): Frame
+		local exact = math.clamp(t * shot.fps, 0, shot.frames - 1)
+		local first = math.floor(exact)
+		local share = exact - first
+		local second = if cuts[first] then first else math.min(first + 1, shot.frames - 1)
+
+		local a, b = first * scene, second * scene
+		local places: { [string]: CFrame } = {}
+		for _, name in shot.places do
+			places[name] = turned(a + PLACE, place(a)):Lerp(turned(b + PLACE, place(b)), share)
+			a += PLACE + TURN
+			b += PLACE + TURN
+		end
+		local numbers: { [string]: number } = {}
+		for _, item in shot.numbers do
+			local from, to = buffer.readi16(data, a), buffer.readi16(data, b)
+			numbers[item.name] = (from + (to - from) * share) / item.scale
+			a += NUMBER
+			b += NUMBER
+		end
+
+		local turns, chest = table.clone(still), nil :: CFrame?
+		if first >= shot.first then
+			a, b = his + (first - shot.first) * body, his + (second - shot.first) * body
+			for index, name in shot.moving do
+				local at = PLACE + (index - 1) * TURN
+				turns[name] = turned(a + at, Vector3.zero):Lerp(turned(b + at, Vector3.zero), share)
+			end
+			chest = CFrame.new(place(a):Lerp(place(b), share)) * turns.Chest
+		end
+		return { places = places, numbers = numbers, chest = chest, turns = turns }
 	end
-	local a, b = first * SIZE, second * SIZE
-	local function blend(turnAt: number, placeAt: number?): CFrame
-		local from = turned(a + turnAt, if placeAt then place(a + placeAt) else nil)
-		return from:Lerp(turned(b + turnAt, if placeAt then place(b + placeAt) else nil), share)
-	end
-	local turns = table.clone(still)
-	local start = 3 * PLACE + 2 * TURN
-	for index, name in shot.moving do
-		turns[name] = blend(start + 2 + (index - 1) * TURN)
-	end
-	local view, later = buffer.readi16(data, a + start), buffer.readi16(data, b + start)
-	return {
-		chest = CFrame.new(place(a):Lerp(place(b), share)) * turns.Chest,
-		clock = blend(2 * PLACE, PLACE),
-		camera = blend(3 * PLACE + TURN, 2 * PLACE + TURN),
-		view = (view + (later - view) * share) / 100,
-		turns = turns,
-	}
 end
 
 return GuardShot

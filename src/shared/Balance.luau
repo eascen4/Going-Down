@@ -648,12 +648,9 @@ return table.freeze({
 		-- The shares of the repair where the next step starts, and where you win.
 		marks = { 1 / 3, 2 / 3, 1 },
 
-		-- His entrance. In the dark the giant clock ticks slowly, once every `tick`. It stops once the
-		-- player has gone this many studs, but never before `least` or after `most` seconds.
-		enter = { steps = 18, least = 5, most = 12, tick = 1.15, walkSpeed = 8 },
-		-- Silence; the giant clock lights up behind him, then the doors around, storey by storey; his
-		-- head turns until he looks at the player; he looks a moment longer. Then his first move.
-		reveal = { silence = 1, light = 3, head = 3.2, look = 0.9 },
+		-- His entrance, a scene from Blender, so these can't change without it. The giant clock ticks
+		-- once every `tick` until the elevator's doors shut. The waltz starts with the last shot.
+		enter = { seconds = 25, waltz = 21.4, tick = 1.15 },
 		-- How long the end stays on screen before the next try.
 		lostSeconds = 3,
 		wonSeconds = 7,
