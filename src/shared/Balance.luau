@@ -112,17 +112,17 @@ return table.freeze({
 	floors = {
 		{
 			name = "Floor One",
-			picture = "",
+			picture = "rbxassetid://77421871300719",
 			arrive = { x = 0, y = 3, z = 15 },
 		},
 		{
 			name = "Floor Two",
-			picture = "",
+			picture = "rbxassetid://125928776341444",
 			arrive = { x = 0, y = -37, z = 15 },
 		},
 		{
 			name = "Floor Three",
-			picture = "",
+			picture = "rbxassetid://71423522004655",
 			arrive = { x = 0, y = -77, z = 15 },
 		},
 		{
