@@ -14,7 +14,7 @@ local rgb = Color3.fromRGB
 local CREAM, INK = rgb(255, 240, 208), rgb(18, 14, 10)
 local AMBER, MUTED = rgb(239, 180, 90), rgb(190, 178, 154)
 -- In studs: the middle of the list, its size, and the height of one line.
-local MIDDLE, WIDTH, HEIGHT = Vector3.new(rules.zone.x, -25.2, rules.zone.z), 10, 6
+local MIDDLE, WIDTH, HEIGHT = Vector3.new(rules.zone.x, -26.7, rules.zone.z), 10, 6
 local LINES = #rules.bulbs + 2
 
 local function count(key: string): number
