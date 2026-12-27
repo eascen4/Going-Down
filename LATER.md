@@ -200,13 +200,15 @@ Nothing here is needed for the first build in `BRIEF.md`. Don't build from it un
   - The rarest badge is extremely hard to get. It takes several layers of upgrades before it is realistic, and a player may finish the game without it (user, 26 December 2026).
   - Reference: the Titles room in *Depth Incremental*, from the user's clip of 26 December 2026; see `references/README.md`. Being settled: what badges boost, how many you wear, the exact upgrades, the names and odds, and the look.
   - Rolls cost coins and the floor's upgrades cost keys (user, 26 December 2026, over rolls for keys or free rolls). A roll stays cheap, because players will want to leave Auto on.
-  - Players choose which badges to put on their character (user, 26 December 2026). The user has a second reference for this; it had not arrived yet.
+  - Players choose which badges to put on their character (user, 26 December 2026). Reference: the inventory in the user's second clip; see `references/README.md`.
+  - A roll gives one badge, in one row (user, 26 December 2026). More rows are a later Robux offer.
 - **First boss, the Night Guard:** a tall, faceless guard with a flashlight. You never attack, and it never hits you, because that would be too violent with a human-like figure. Repair the clock before time runs out (see "Winning a boss"), through a sweeping beam, freezing while it looks, lights out with a few safe lit spots, and flashing floor sections. Upgrades give more hearts.
 - **Restart:** a boss win rescues someone and always sends you back to the top. Permanent upgrades must be strong enough to skip the early floors or make them much faster. Bulbs found stay lit, but their boosts reset.
 - **Selling things for Robux** (user, 26 December 2026): the offers in the Titles reference are planned for our badge machine too, but come later, not with the floor's first version. The reference's prices are only examples; ours are open.
   - *A badge pass* like its Title Master (639 Robux there): 1.5 times the badge luck, one more badge worn at once, and 1.5 times faster rolls.
   - *Roll Anywhere* (45 Robux there): Auto keeps rolling on every floor, not only on the plate.
-  - Build the floor so these fit in later: luck, roll speed, the number of worn badges and where Auto works are values that can be raised. See "Rules to respect" for selling luck.
+  - *Another rolling slot* (the user's idea, 26 December 2026): one more row, so each roll stamps one more badge. More rolls for Robux may count as a paid random item, so treat it like selling luck.
+  - Build the floor so these fit in later: luck, roll speed, the number of rows, the number of worn badges and where Auto works are values that can be raised. See "Rules to respect" for selling luck.
 - **Rebirth tokens** come from beating the same boss again on later runs. Rescued people forget you and sell permanent upgrades for tokens.
 - **First rescue, the restocker:** went down for more stock. In the guard's office: "I won't forget this." After the restart, at the machine: "Oh, hi. First day?"
 - **Second rescue, the front desk person:** sells upgrades for the whole hotel. Each run they hand you a numbered shift card and greet you as new. The lobby is a full room by then.
