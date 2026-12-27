@@ -49,7 +49,7 @@ end
 local FACE = CFrame.new(CENTER + Vector3.new(0, 62, -170))
 -- How strongly the dial shines when it is fully lit.
 local FACE_LIT = 1
-local function build(): (MeshPart, MeshPart, SurfaceAppearance)
+local function build(): (MeshPart, MeshPart, (number) -> ())
 	local template = Storage:WaitForChild("GiantClock")
 	local function put(name: string): MeshPart
 		local piece = template:WaitForChild(name):Clone() :: MeshPart
@@ -57,13 +57,32 @@ local function build(): (MeshPart, MeshPart, SurfaceAppearance)
 		piece.Parent = folder
 		return piece
 	end
-	put("Rim")
+	-- A broad light here would wash out the hands and light the balconies behind the rim.
+	local bezel = put("Rim")
+	bezel.Material = Enum.Material.Neon
 	put("Marks")
-	put("Pin")
+	local pin = put("Pin")
+	local at = Instance.new("Attachment")
+	at.Parent = pin
+	at.WorldPosition = pin.Position + Vector3.new(-2, 4, 6)
+	local highlight = Instance.new("PointLight")
+	highlight.Color, highlight.Range = rgb(255, 222, 187), 15
+	highlight.Parent = at
 	local dial = put("Dial"):FindFirstChildOfClass("SurfaceAppearance") :: SurfaceAppearance
-	return put("HourHand"), put("MinuteHand"), dial
+	local function light(level: number)
+		bezel.Color = Color3.new():Lerp(rgb(87, 73, 51), level)
+		pin.Color = Color3.new():Lerp(rgb(228, 61, 32), level)
+		highlight.Brightness = 0.88 * level
+		-- Both tint and emission dim the dial. Split the fade between them so it starts to
+		-- show behind him as he pulls the clock loose, before the room comes back.
+		local dialPower = math.sqrt(level)
+		dial.Color = Color3.new(dialPower, dialPower, dialPower)
+		dial.EmissiveStrength = FACE_LIT * dialPower
+	end
+	light(1)
+	return put("HourHand"), put("MinuteHand"), light
 end
-local hourHand, minuteHand, clockFace = build()
+local hourHand, minuteHand, lightClock = build()
 -- The walls end at the clock's rim.
 local lightRoom = GuardRoom.new(folder, CENTER, { height = 62, radius = 64 })
 local shownProgress = 0
@@ -400,9 +419,12 @@ local function placePieces(dt: number)
 	dial.Color = rgb(70, 48, 26):Lerp(CREAM, lit)
 	spark = force * math.exp(-age * 9)
 end
+-- Just outside the case, to rake across the dial, open door and gears as it tilts.
+local glowAt = Instance.new("Attachment")
+glowAt.Parent = case
+local GLOW = rgb(255, 197, 116)
 local glow = Instance.new("PointLight")
-glow.Color, glow.Range, glow.Brightness = AMBER, 16, 2
-glow.Parent = case
+glow.Parent = glowAt
 local sparks = Instance.new("ParticleEmitter")
 sparks.Color = ColorSequence.new(rgb(255, 214, 130))
 sparks.LightEmission = 1
@@ -747,17 +769,27 @@ local function cue(name: string, due: boolean): boolean
 	return true
 end
 local lamps: { [PointLight]: number } = {}
-local AMBIENT = rgb(112, 122, 134)
+-- Most of the floor light is even. Strong pools from the four lamps swallow the safe
+-- shadow on low graphics settings, especially when he circles.
+local AMBIENT = rgb(101, 111, 132)
+local ambient, outdoor = Lighting.Ambient, Lighting.OutdoorAmbient
+local reflections = Lighting.EnvironmentSpecularScale
+local inArena = false
 
 local function setPower(value: number)
 	local face, reached = clockPower or value, storeys or math.huge
-	-- Every frame, because floor two's dimming also sets this when the player comes from there.
-	-- Before the giant clock has lit up, nothing out there may show.
-	local ambient = (if storeys and face == 0 then rgb(0, 0, 0) else rgb(5, 6, 8)):Lerp(
-		AMBIENT,
-		value
-	)
-	Lighting.Ambient, Lighting.OutdoorAmbient = ambient, ambient
+	-- Keep the hotel's light outside the arena. Floor two also updates Ambient during travel.
+	if (camera.CFrame.Position - CENTER).Magnitude < 190 then
+		inArena = true
+		local fill = Color3.new():Lerp(AMBIENT, value)
+		Lighting.Ambient, Lighting.OutdoorAmbient = fill, fill
+		-- A reflection of the sky would trace the balconies in blue even in a blackout.
+		Lighting.EnvironmentSpecularScale = reflections * value
+	elseif inArena then
+		inArena = false
+		Lighting.Ambient, Lighting.OutdoorAmbient = ambient, outdoor
+		Lighting.EnvironmentSpecularScale = reflections
+	end
 	if value == shownPower and face == shownClock and reached == shownStoreys then
 		return
 	end
@@ -771,8 +803,7 @@ local function setPower(value: number)
 			light.Brightness = lamps[light] * value
 		end
 	end
-	clockFace.Color = rgb(4, 3, 2):Lerp(rgb(255, 255, 255), face)
-	clockFace.EmissiveStrength = FACE_LIT * face
+	lightClock(face)
 	lightRoom(if storeys then 1 else value, storeys)
 end
 -- The scene takes the camera and holds the player still. Nothing can hurt them during it.
@@ -808,6 +839,14 @@ footlight.Color, footlight.Range, footlight.Brightness = rgb(150, 175, 215), 13,
 local footlightAt = Instance.new("Attachment")
 footlightAt.Parent = workspace.Terrain
 footlight.Parent = footlightAt
+-- In the fight a light from behind picks the player out of the dark. It is level and narrow, so it
+-- passes over the floor and the safe shadow stays dark.
+local backlight = Instance.new("SpotLight")
+backlight.Face, backlight.Angle, backlight.Range = Enum.NormalId.Front, 70, 8
+backlight.Color, backlight.Brightness, backlight.Shadows = rgb(190, 205, 235), 0, false
+local backlightAt = Instance.new("Attachment")
+backlightAt.Parent = workspace.Terrain
+backlight.Parent = backlightAt
 local slowed: Humanoid? = nil
 local usualSpeed = 16
 local function slowDown(on: boolean, humanoid: Humanoid?)
@@ -1021,6 +1060,7 @@ local function drawMachine(
 	t: number,
 	dt: number,
 	guard: NightGuard.Spot,
+	shining: boolean,
 	take: Take?
 )
 	local progress = tonumber(player:GetAttribute("GuardProgress")) or 0
@@ -1039,8 +1079,6 @@ local function drawMachine(
 	lightColumn(ready, dt)
 	ring.Visible = ready
 	glow.Enabled = at ~= nil or taken ~= nil
-	glow.Range = if take then 7 else 16
-	glow.Brightness = 2 + 4 * spark
 	if at then
 		-- Its back to him, or its face to the camera in the scene.
 		local face = if take
@@ -1058,6 +1096,22 @@ local function drawMachine(
 		machine:PivotTo(BELOW)
 	end
 	placePieces(dt)
+	if take then
+		-- Amber while it stands there alone. It turns white just before his hand comes into view,
+		-- because in amber light his navy sleeve looks green.
+		local dark = rules.turn.dark
+		glowAt.Position = Vector3.new(-0.9, 1.2, -3.7)
+		glow.Color = GLOW:Lerp(rgb(255, 215, 215), smooth(dark, dark + 0.5, t))
+		glow.Range = 7
+	elseif at then
+		-- The case has a dial on either side. Light the side the player sees. While his light is
+		-- on, stay so close to the case that the shadow it stands in is as dark as the rest.
+		local toward = (camera.CFrame.Position - case.Position).Unit
+		glowAt.WorldPosition = case.Position
+			+ toward * (if shining then 2.6 else 3.8)
+			+ Vector3.yAxis * (if shining then 1.6 else 1)
+		glow.Color, glow.Range = GLOW, if shining then 5.5 else 10
+	end
 end
 
 RunService.PreRender:Connect(function(dt)
@@ -1092,7 +1146,13 @@ RunService.PreRender:Connect(function(dt)
 		blinding.BackgroundTransparency = 1
 	end
 	setPower(power)
-	drawMachine(now, t, dt, guard, take)
+	backlight.Brightness = if root and not held and now.kind ~= "enter" then 1.4 * power else 0
+	if root then
+		local back = camera.CFrame.RightVector:Cross(Vector3.yAxis)
+		backlightAt.WorldCFrame =
+			CFrame.lookAlong(root.Position + back * 4.6 - Vector3.yAxis * 1.3, -back)
+	end
+	drawMachine(now, t, dt, guard, beam.on, take)
 	if jolt > 0.01 then
 		local shake = jolt * 0.35
 		camera.CFrame *= CFrame.new((math.random() - 0.5) * shake, (math.random() - 0.5) * shake, 0)
@@ -1150,21 +1210,25 @@ RunService.PreRender:Connect(function(dt)
 		clock = os.clock(),
 	})
 
-	rim.Brightness = 1.6 * shownPower
+	rim.Brightness = 1.6 * (if take then shownClock else shownPower)
 	rimSpot.WorldPosition = (body * CFrame.new(3, 17, if reveal then 9 else -9)).Position
 
 	-- His light.
 	local warning = beam.warning or 0
 	hurt = math.max(hurt - dt * 1.1, 0)
 	local color = LIGHT:Lerp(DANGER, hurt)
-	local clear = if beam.on then 0.52 elseif warning > 0 then 0.97 - 0.12 * warning else 1
+	local clear = if beam.on then 0.38 elseif warning > 0 then 0.97 - 0.12 * warning else 1
 	drawLight(now, t, guard, beam, color, clear)
 	local lit = if take and blinding.BackgroundTransparency < 0.9 then 1 else warning
-	figure.lens.Color = if beam.on then LIGHT else rgb(90, 74, 48):Lerp(LIGHT, lit * shownPower)
+	figure.lens.Color = if beam.on
+		then LIGHT
+		else Color3.new():Lerp(rgb(90, 74, 48):Lerp(LIGHT, lit), shownPower)
 	spot.Angle = math.clamp(math.deg(beam.half) * 2, 10, 120)
-	spot.Brightness = if beam.on then 8 else 0
+	spot.Brightness = if beam.on then 4 else 0
 	-- The punch clock dims in his light, so the shadow it stands in stays dark.
-	glow.Brightness += ((if beam.on then 0.4 else 2) - glow.Brightness) * math.min(1, dt * 6)
+	glow.Brightness = if beam.on
+		then 0.28 + 0.65 * spark
+		else (if take then 1.55 else 0.95) + 4 * spark
 	local strong = if beam.on then 0.05 else 0.008
 	for index, shaft in shafts do
 		shaft.Enabled = beam.on or warning > 0
