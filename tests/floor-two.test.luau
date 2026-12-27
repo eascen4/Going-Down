@@ -2,6 +2,7 @@
 local Balance = require("../src/shared/Balance")
 local FloorTwo = require("../src/shared/FloorTwo")
 local FloorOne = require("../src/shared/FloorOne")
+local Luck = require("../src/shared/Luck")
 local rules = Balance.floorTwo
 -- Seconds between bulbs before any upgrade.
 local pace = rules.upgrades[1].values[1]
@@ -72,7 +73,7 @@ test("Every bulb raises coin value and luck, and rarer ones raise them more", fu
 	assert(near(room:luck(), 1 + 2 * service.luck), "wrong luck")
 	for index = 2, #rules.bulbs do
 		local bulb, before = rules.bulbs[index], rules.bulbs[index - 1]
-		assert(bulb.weight < before.weight, `{bulb.key} is not rarer`)
+		assert(bulb.oneIn > before.oneIn, `{bulb.key} is not rarer`)
 		assert(bulb.value > before.value and bulb.luck > before.luck, `{bulb.key} is not better`)
 	end
 end)
@@ -232,13 +233,12 @@ test("The first trip back up pays for two upgrades, or one without golden coins"
 end)
 
 test("The list shows short odds that follow luck, and the same boosts the server uses", function()
-	local plain, lucky = FloorTwo.chances(rules, 1), FloorTwo.chances(rules, 2)
 	local shown = {}
-	for index, chance in plain do
-		shown[index] = FloorTwo.oneIn(chance)
+	for index, chance in FloorTwo.chances(rules, 1) do
+		shown[index] = Luck.odds(chance)
 	end
-	assert(table.concat(shown, " ", 2) == "4 8 20 50 200", table.concat(shown, " "))
-	assert(FloorTwo.oneIn(lucky[6]) < 200, "luck does not show in the odds")
+	assert(table.concat(shown, " ", 2) == "1/5 1/8 1/120 1/8K 1/500K", table.concat(shown, " "))
+	assert(Luck.odds(FloorTwo.chances(rules, 2)[6]) == "1/250K", "luck does not show in the odds")
 	local room = fixed(0.999999)
 	room:crank(rules.firstFindSeconds + 2 * pace)
 	for _, kind in { "value", "luck" } do
@@ -278,7 +278,7 @@ test("Two at once cannot slip past the limit", function()
 	assert(room:count("service") == service.limit, "went over the limit")
 end)
 
-test("Finishing the room takes a visit, not an evening", function()
+test("Filling the first four kinds takes a visit; the two rarest are for coming back", function()
 	-- Every upgrade bought, so this is the shortest it can take; prices make it longer.
 	math.randomseed(11)
 	local room = FloorTwo.new(rules, math.random)
@@ -292,11 +292,36 @@ test("Finishing the room takes a visit, not an evening", function()
 		room:crank(1)
 		seconds += 1
 		local full = true
-		for _, bulb in rules.bulbs do
+		for index = 1, 4 do
+			local bulb = rules.bulbs[index]
 			full = full and room:count(bulb.key) == bulb.limit
 		end
 	until full or seconds > 1200
-	assert(seconds > 30 and seconds < 300, `the last bulb came after {seconds} seconds`)
+	assert(seconds > 30 and seconds < 300, `the fourth kind was full after {seconds} seconds`)
+end)
+
+-- The user's scale on reaching the Night Guard: four kinds full, everything bought.
+test("The Night Guard's arrival: one coin in five golden, the Window bulb out of reach", function()
+	local luck = FloorTwo.boost(rules, function(key)
+		for index, bulb in rules.bulbs do
+			if bulb.key == key then
+				return if index <= 4 then bulb.limit else 0
+			end
+		end
+		return 0
+	end, "luck")
+	local golden = Balance.upgrades[5].values
+	local share = golden[#golden] * luck
+	assert(share > 0.17 and share < 0.23, `{share} of the coins are golden`)
+	local crank, rare, more =
+		rules.upgrades[1].values, rules.upgrades[2].values, rules.upgrades[3].values
+	local chances = FloorTwo.chances(rules, luck * rare[#rare])
+	local function minutes(index: number): number
+		return crank[#crank] / more[#more] / chances[index] / 60
+	end
+	assert(minutes(4) < 1, "the Moth bulb is too rare")
+	assert(minutes(5) > 2 and minutes(5) < 10, `the Guard's bulb takes {minutes(5)} minutes`)
+	assert(minutes(6) > 120, `the Window bulb takes only {minutes(6)} minutes`)
 end)
 
 assert(failures == 0, `{failures} floor two tests failed`)

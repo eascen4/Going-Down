@@ -3,12 +3,13 @@
 -- Knows nothing about Studio.
 local Balance = require("./Balance")
 local Hold = require("./Hold")
+local Luck = require("./Luck")
 
 export type Bulb = {
 	key: string,
 	name: string,
 	limit: number,
-	weight: number,
+	oneIn: number,
 	value: number,
 	luck: number,
 }
@@ -56,24 +57,13 @@ function FloorTwo.inRoom(rules: Rules, x: number, y: number, z: number): boolean
 		and y <= room.top
 end
 
--- Each bulb's share of the finds. Luck multiplies the odds of all but the plainest.
+-- Each bulb's share of the finds.
 function FloorTwo.chances(rules: Rules, luck: number): { number }
-	local chances: { number }, total = {}, 0
+	local oneIn = {}
 	for index, bulb in rules.bulbs do
-		chances[index] = bulb.weight * (if index == 1 then 1 else luck)
-		total += chances[index]
+		oneIn[index] = bulb.oneIn
 	end
-	for index, chance in chances do
-		chances[index] = chance / total
-	end
-	return chances
-end
-
--- A chance as the number in "1/20", kept to two digits so it is easy to read.
-function FloorTwo.oneIn(chance: number): number
-	local exact = 1 / chance
-	local step = 10 ^ math.max(math.floor(math.log10(exact)) - 1, 0)
-	return math.round(exact / step) * step
+	return Luck.chances(oneIn, luck)
 end
 
 -- What all the bulbs add up to, as a multiplier: 1 before the first bulb.

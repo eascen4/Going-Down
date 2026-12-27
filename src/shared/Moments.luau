@@ -48,8 +48,9 @@ function Moments.save(key: string, now: number): Saves.Data?
 		return data
 	end
 	finish(Balance.floorTwo.upgrades)
-	for _, bulb in Balance.floorTwo.bulbs do
-		data.bulbs[bulb.key] = bulb.limit
+	-- The Guard's and Window bulbs need more luck than most players have by then.
+	for index, bulb in Balance.floorTwo.bulbs do
+		data.bulbs[bulb.key] = if index <= 4 then bulb.limit else 0
 	end
 	data.highest = 2
 	if key == "bulbs" then

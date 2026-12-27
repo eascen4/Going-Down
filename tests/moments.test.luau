@@ -31,8 +31,10 @@ assert(dark.trip.at == 2 and dark.trip.highest == 1, "floor two before its first
 
 local bulbs = load("bulbs")
 assert(bulbs.trip.at == 2 and not bulbs.generator.repaired, "floor two, before going deeper")
-for _, bulb in Balance.floorTwo.bulbs do
-	assert(bulbs.generator:count(bulb.key) == bulb.limit, `{bulb.key} is not complete`)
+-- The Guard's and Window bulbs need more luck than a player has by then.
+for index, bulb in Balance.floorTwo.bulbs do
+	local have = if index <= 4 then bulb.limit else 0
+	assert(bulbs.generator:count(bulb.key) == have, `wrong number of {bulb.key}`)
 end
 for _, upgrade in Balance.floorTwo.upgrades do
 	assert(bulbs.generator:cost(upgrade.key) == nil, `{upgrade.key} is not bought out`)
