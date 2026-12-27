@@ -1,8 +1,20 @@
 -- Things that are only there during a cutscene: lamps of its own, the light of passing floors, and the
 -- open hatch with the big nut that the player repairs.
+local Storage = game:GetService("ReplicatedStorage")
 local rgb = Color3.fromRGB
 
 local ScenePieces = {}
+
+-- One of the props that scripts/scene-props.luau puts into the place. A scene goes on without it.
+function ScenePieces.prop(name: string): Model
+	local props = Storage:FindFirstChild("SceneProps")
+	local prop = props and props:FindFirstChild(name)
+	if prop and prop:IsA("Model") then
+		return prop:Clone()
+	end
+	warn(`{name} is missing: run scripts/scene-props.luau in this place`)
+	return Instance.new("Model")
+end
 
 -- An unseen spot that holds a light. With `to` it is a spotlight aimed there.
 function ScenePieces.lamp(

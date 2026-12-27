@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local Storage = game:GetService("ReplicatedStorage")
 local Film = require(script.Parent:WaitForChild("Film"))
 local FilmBody = require(script.Parent:WaitForChild("FilmBody"))
+local ScenePieces = require(script.Parent:WaitForChild("ScenePieces"))
 local Shot = require(Storage:WaitForChild("Shared"):WaitForChild("Shot"))
 local player = Players.LocalPlayer
 local PALE = Color3.fromRGB(206, 222, 232)
@@ -64,9 +65,7 @@ function FilmGhost.new(ground: number): FilmGhost
 	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
 	humanoid.EvaluateStateMachine = false
 
-	local props = Storage:WaitForChild("SceneProps")
-	local head = props:WaitForChild("BroomHead"):Clone() :: Model
-	local handle = props:WaitForChild("BroomHandle"):Clone() :: Model
+	local head, handle = ScenePieces.prop("BroomHead"), ScenePieces.prop("BroomHandle")
 	for _, broom in { head, handle } do
 		for _, item in broom:GetDescendants() do
 			if item:IsA("BasePart") then

@@ -231,7 +231,7 @@ local function play(started: number)
 	local shine, glass = lamp.Color, rgb(30, 32, 34)
 	local ambientBefore = Lighting.Ambient
 
-	local key = Storage:WaitForChild("SceneProps"):WaitForChild("Key"):Clone() :: Model
+	local key = ScenePieces.prop("Key")
 	local at = Film.load(film)
 	local bodyNow = FilmBody.follow(player)
 	local ghost: FilmGhost.FilmGhost? = nil
