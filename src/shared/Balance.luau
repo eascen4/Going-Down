@@ -543,6 +543,18 @@ return table.freeze({
 	arrival = { stepBack = 3.6, stepBackSeconds = 1.4 },
 	laterArrival = { stepBack = 1.7, stepBackSeconds = 1 },
 
+	-- Beating him and starting over. The tokens are stand-ins until the balancing.
+	restart = {
+		-- How many different badges open the way down to him.
+		badges = 5,
+		-- What the first win pays, and every later one.
+		firstTokens = 3,
+		tokens = 5,
+		-- Seconds into his ending when the clock strikes 6:00 and the win counts. The moment is set by
+		-- the film (client/EndingShot).
+		strike = 3.6,
+	},
+
 	-- The Night Guard's fight. Distances in studs from the middle of the arena, times in seconds.
 	-- The arena sits far below the other floors.
 	nightGuard = {
