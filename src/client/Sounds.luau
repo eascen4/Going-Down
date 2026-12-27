@@ -11,8 +11,6 @@ type Clip = {
 	-- More recordings of the same sound, for its other voices, so repeats differ.
 	takes: { number }?,
 	seconds: number?,
-	-- Rings on, as in a long hall.
-	echo: boolean?,
 	-- Only loaded once the Night Guard's fight asks for it.
 	fight: boolean?,
 	-- Load on the first visit and cut off even the ringing tails when travelling.
@@ -35,23 +33,16 @@ local clips: { [string]: Clip } = {
 	rip = { asset = 9113834475, volume = 0.45, voices = 3 }, -- PSE Cloth Rips Tears Fast 17
 	crack = { asset = 9120801590, volume = 0.8, voices = 1 }, -- PSE Wood Break 1
 	keys = { asset = 9116173869, volume = 0.5, voices = 4 }, -- PSE Keys Grab Set Down 12
-	-- The gate and the sweeper.
-	step = { asset = 9120880564, volume = 0.5, voices = 3, echo = true }, -- PSE Wood Grab Muted Thuds 19
-	gate = { asset = 9119633805, volume = 0.5, voices = 1 }, -- PSE Steel Lockers Open Close Full Length 2
+	-- Fixed mixes for the approved films. The gate's quiet stretches are part of its recording.
+	openingFilm = { asset = 89826305347790, volume = 1, voices = 1 },
+	firstFilm = { asset = 134420288741085, volume = 1, voices = 1 },
+	laterFilm = { asset = 70858869297668, volume = 1, voices = 1 },
+	gateFilm = { asset = 101052963892913, volume = 1, voices = 1 },
+	-- The sweeper at work on floor one.
 	broom = { asset = 9118768773, volume = 0.22, voices = 2 }, -- PSE Sand Paper Rubbing Course Sheet On Wood 3
-	lock = { asset = 9114143916, volume = 0.6, voices = 1, seconds = 1.1 }, -- PSE Door Lock Turn Deadbolt 4
-	unlock = { asset = 9116836003, volume = 0.7, voices = 1, seconds = 1.2 }, -- PSE Metal Screen Security Door 10
-	out = { asset = 9120103801, volume = 0.9, voices = 3, echo = true }, -- PSE Toggle Switch Metal Industrial 32
-	breath = { asset = 9113586280, volume = 0.9, voices = 1 }, -- PSE Breath Exhale 20
-	chill = { asset = 9113802218, volume = 0.5, voices = 1 }, -- PSE Choral Wind Exhale Breath Eerie 1
-	drone = { asset = 9112795463, volume = 0.5, voices = 1 }, -- PSE Hollow Rumble 1
 	-- The elevator.
 	doors = { asset = 9114305290, volume = 0.5, voices = 1 }, -- PSE Elevator Doors Open Close 9
-	phone = { asset = 9117304268, volume = 0.3, voices = 1 }, -- PSE Phone Ring 1920s Hand Crank Rattly Buzz 1
 	jam = { asset = 9116684884, volume = 0.9, voices = 3 }, -- PSE Metal Impacts 5
-	creak = { asset = 9116644054, volume = 0.3, voices = 1 }, -- PSE Metal Hatch Squeak Open Quickly Close 2
-	rain = { asset = 9112854469, volume = 0.3, voices = 1 }, -- PSE Rain On Water 1
-	thunder = { asset = 9120018411, volume = 0.9, voices = 2, seconds = 6 }, -- PSE Thunder Distant Rumble 1
 	-- The badge press. One plucked steel tine plays the whole reward.
 	flywheel = { asset = 122725226458989, volume = 0.019, voices = 1, badgeRoom = true },
 	filament = { asset = 107736515720118, volume = 0.009, voices = 1, badgeRoom = true },
@@ -105,12 +96,6 @@ local function wire(from: Instance, to: Instance)
 	link.Parent = from
 end
 
-local hall = Instance.new("AudioReverb")
-hall.DecayTime = 3.2
-hall.WetLevel = -4
-hall.Parent = folder
-wire(hall, output)
-
 local voices: { [string]: { AudioPlayer } } = {}
 local nextVoice: { [string]: number } = {}
 local function load(name: string, clip: Clip, speaker: Instance?)
@@ -121,7 +106,7 @@ local function load(name: string, clip: Clip, speaker: Instance?)
 		voice.Name = name
 		voice.Asset = `rbxassetid://{clip.takes and clip.takes[index - 1] or clip.asset}`
 		voice.Parent = folder
-		wire(voice, speaker or (if clip.echo then hall else output))
+		wire(voice, speaker or output)
 		table.insert(voices[name], voice)
 	end
 end
@@ -290,13 +275,19 @@ function Sounds.hum(source: BasePart): AudioPlayer
 	return voice
 end
 
--- Loops a clip from silence, for a scene to fade in and out.
-function Sounds.loop(name: string): AudioPlayer
-	local voice = voices[name][1]
-	voice.Looping = true
-	voice.Volume = 0
-	voice:Play()
-	return voice
+-- Called from the film's own frame loop. A late download joins at the current frame.
+-- Once the scene ends there is no pending callback that could play it in another room.
+function Sounds.film(name: string): (number) -> ()
+	local voice = Sounds.voice(name)
+	local started = false
+	return function(t: number)
+		if not started and voice.IsReady and t >= 0 and t < voice.TimeLength then
+			started = true
+			voice.Volume = clips[name].volume
+			voice.TimePosition = t
+			voice:Play()
+		end
+	end
 end
 
 -- The elevator's motor: the bulb buzz slowed into a low hum, silent until a scene raises it.

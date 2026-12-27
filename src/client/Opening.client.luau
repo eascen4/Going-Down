@@ -262,7 +262,7 @@ RunService:BindToRenderStep("Opening", Enum.RenderPriority.Camera.Value + 1, fun
 end)
 
 -- Back to the normal view behind the character, and give back control.
-local function stepBack(seconds: number)
+local function stepBack(seconds: number, restoreLight: ((number) -> ())?)
 	showCharacter("all")
 	UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 	local character = player.Character
@@ -280,6 +280,9 @@ local function stepBack(seconds: number)
 		over(seconds, function(k)
 			camera.CFrame = from:Lerp(to, smooth(k))
 			camera.FieldOfView = wide + (FOV - wide) * k
+			if restoreLight then
+				restoreLight(smooth(k))
+			end
 		end)
 		-- Returning characters are held by the server until it receives ViewFinished.
 		if
@@ -289,6 +292,8 @@ local function stepBack(seconds: number)
 		then
 			root.Anchored = false
 		end
+	elseif restoreLight then
+		restoreLight(1)
 	end
 	for _, screen in hidden do
 		screen.Enabled = true
@@ -403,10 +408,6 @@ local function cobwebs(): { Thread }
 end
 
 -- The scene -----------------------------------------------------------------------------------
-local function volumeTo(voice: AudioPlayer, volume: number, seconds: number)
-	TweenService:Create(voice, TweenInfo.new(seconds), { Volume = volume }):Play()
-end
-
 -- The palms are on the edges of the stuck doors while the player pries them open.
 local PRY, LET_GO = 3.3, 4.6
 local function play()
@@ -416,7 +417,7 @@ local function play()
 	local set = Instance.new("Folder")
 	set.Name = "OpeningPieces"
 	set.Parent = lobby
-	local passing = ScenePieces.passing(set, LIFT.Y, 3.5)
+	local passing = ScenePieces.passing(set, LIFT.Y, 1.65)
 	-- Floor one's light into eyes used to the dark; lightning low through the entrance, which throws the
 	-- desk's long shadow; and the sparks'.
 	local glare = ScenePieces.lamp(
@@ -468,74 +469,20 @@ local function play()
 		})
 	end)
 
-	local phone, rain, motor = Sounds.loop("phone"), Sounds.loop("rain"), Sounds.motor()
-	phone:Stop()
-	local motorPitch = motor.PlaybackSpeed
-	volumeTo(rain, 0.06, 1)
-	volumeTo(motor, 0.1, 1)
-
+	local track = Sounds.film("openingFilm")
+	local grade = ScenePieces.grade()
 	local beats: { Shot.Beat } = {}
 	local function beat(moment: number, act: () -> ())
 		table.insert(beats, { at = moment, act = act })
 	end
-	local function sound(moment: number, name: string, speed: number?, loudness: number?)
-		beat(moment, function()
-			Sounds.play(name, speed, loudness)
-		end)
-	end
-	-- A storm outside, and a telephone nobody answers: dull behind the doors, clear once they are open.
-	for _, ring in film.lists.rings do
-		beat(ring[1], function()
-			phone.TimePosition = 0
-			phone.Volume = if ring[1] < M.heave then 0.08 else 0.3
-			phone:Play()
-		end)
-		beat(ring[2], function()
-			phone:Stop()
-		end)
-	end
-	for _, flashing in film.lists.lightnings do
-		sound(flashing[1] + 0.35, "thunder", 0.85, flashing[2])
-	end
-	sound(M.doors, "creak", 0.55)
-	sound(M.doors + 0.25, "jam", 1.25, 0.3)
-	sound(M.tryTwo, "creak", 0.5)
-	sound(M.slip, "jam", 1.05, 0.4)
-	sound(M.heave, "rattle", 0.55, 1)
-	sound(M.heave, "creak", 0.4)
-	sound(4.95, "jam", 1.1, 0.3)
-	beat(M.heave, function()
-		volumeTo(rain, 0.3, M.open - M.heave)
-	end)
-	for index = 1, 4 do
-		sound(M["lamp" .. index], "press", 0.7, 0.25 + 0.05 * index)
-	end
-	sound(M.lamp5, "press", 0.7, 0.4)
-	sound(M.close, "creak", 0.5)
-	beat(M.close, function()
-		volumeTo(rain, 0.03, M.shut - M.close)
-	end)
-	sound(M.shut, "jam", 1.1, 0.35)
-	-- Down. It sounds wrong from the start.
 	beat(M.drop, function()
 		say("Well... I hope somebody fixes this thing.", 0.6, 0.03)
-		volumeTo(rain, 0, 1)
-		volumeTo(motor, 0.55, 0.8)
 	end)
-	sound(M.worse, "rattle", 0.7, 0.7)
-	-- The bump: the floor drops away for a moment.
 	beat(M.bump, function()
 		say("What the\u{2014}", 0.9, 0.02)
-		local rise = TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-		TweenService:Create(motor, rise, { PlaybackSpeed = motorPitch * 1.9, Volume = 0.7 }):Play()
 	end)
-	sound(M.bump, "jam", 1, 0.7)
-	sound(M.bump, "rattle", 0.6, 1.3)
-	-- The jam: it catches on something, and everything stops.
-	sound(M.jam, "jam", 0.55, 1.1)
-	sound(M.jam, "creak", 0.35)
 	beat(M.jam, function()
-		motor:Stop()
+		Sounds.play("jam", 0.78, 0.65)
 		sparks:Emit(30)
 	end)
 	for _, fall in film.lists.dusts do
@@ -544,15 +491,12 @@ local function play()
 		end)
 	end
 	beat(M.arrive, function()
-		rain:Stop()
 		for _, item in storm:GetDescendants() do
 			if item:IsA("ParticleEmitter") then
 				item.Enabled = false -- nobody sees the rain from here on
 			end
 		end
 	end)
-	sound(M.reopen, "creak", 0.45)
-	sound(M.reopen, "rattle", 0.5, 0.7)
 	-- It shivers once. The shake that drops the first coins comes from the server.
 	beat(M.rattle, function()
 		Machine.shiver(film.lists.shakes[1][2])
@@ -563,17 +507,21 @@ local function play()
 	black.BackgroundTransparency = 1
 	dress = function(t: number, row: Shot.Row)
 		step(t)
+		track(t)
+		local back = between(M.stepBack, film.frames / film.fps, t)
+		grade(1 - back)
 		local below = row.car[1] == 1
 		local car = if below then lower else upper
 		Cars.setDoors(car, row.doors[1], row.doors[2])
-		Cars.setPower(car, row.power[1])
+		local power = 0.69 - 0.39 * between(M.shut, M.drop, t)
+		Cars.setPower(car, row.power[1] * (power + (1 - power) * back))
 		Cars.setInner(car, row.needle[1])
 		Cars.sway(car, 0, row.swing[1], -row.swing[2])
 		black.BackgroundTransparency = 1 - row.black[1]
 		local bright = row.passingLight[1]
 		passing.set(row.passing[1], bright)
 		local shut = math.max(row.doors[1], row.doors[2])
-		glare.Brightness = if below then 3.9 * row.glare[1] * (1 - shut) ^ 0.3 else 0
+		glare.Brightness = if below then 1.4 * row.glare[1] * (1 - shut) ^ 0.3 else 0
 		local since = t - M.jam - 0.02
 		spark.Brightness = if since >= 0 and since < 0.55
 			then 4 * math.max(0, (1 - since / 0.55) * (0.55 + 0.45 * math.sin(since * 90)))
@@ -615,6 +563,8 @@ local function play()
 	end
 
 	dress = nil
+	Sounds.stop("openingFilm")
+	grade(0)
 	posing:Disconnect()
 	arrivals:Disconnect()
 	Cars.setDoors(lower, 0)
@@ -623,7 +573,6 @@ local function play()
 	receiver.CFrame = receiverRest
 	handOver(0.3)
 	set:Destroy()
-	motor:Destroy()
 end
 
 while player:GetAttribute("ResumeFloor") == nil do
@@ -661,8 +610,8 @@ local function repairRide(ride: RepairRide.Ride, arrival: typeof(Balance.arrival
 	player:SetAttribute("InScene", true)
 	hideScreens()
 	camera.CameraType = Enum.CameraType.Scriptable
-	RepairRide.play(ride, started)
-	stepBack(arrival.stepBackSeconds)
+	local restoreLight = RepairRide.play(ride, started)
+	stepBack(arrival.stepBackSeconds, restoreLight)
 end
 
 -- When the server says it was paid for.

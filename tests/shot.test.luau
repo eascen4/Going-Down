@@ -118,6 +118,26 @@ for name, film in films do
 	end
 end
 
+-- These cues are now in fixed recordings. Retiming a shot also means remixing its track.
+local recorded: { [string]: { [string]: number } } = {
+	Opening = { phoneStops = 9.7, drop = 11.9, bump = 13.9, jam = 15.1, rattle = 19 },
+	First = { slip = 0.8, clunk = 3, motor = 3.98, ding = 4.72, bell = 11.3 },
+	Later = { turn = 0.2, clunk = 0.74, motor = 0.86, ding = 1.4, bell = 5.15 },
+	Gate = { scrape = 0.7, clunk = 2.52, bows = 21.75, slams = 26.9, mesh = 27.12 },
+}
+for name, cues in recorded do
+	for mark, seconds in cues do
+		assert(
+			near(films[name].marks[mark], seconds),
+			`{name}: {mark} is out of sync with the audio`
+		)
+	end
+end
+assert(near(Opening.lists.rings[6][2], Opening.marks.lamp5), "phone rings past the lamp")
+for i, time in { 23.59, 24.83, 26.07, 27.31, 28.55, 29.79 } do
+	assert(near(Gate.lists.strokes[i], time), `broom stroke {i} is out of sync`)
+end
+
 -- The server's times and the films' have to agree.
 local O = Balance.opening
 assert(
