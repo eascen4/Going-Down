@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local Storage = game:GetService("ReplicatedStorage")
 local Balance = require(Storage:WaitForChild("Shared"):WaitForChild("Balance"))
 local FloorTwo = require(Storage.Shared:WaitForChild("FloorTwo"))
+local Luck = require(Storage.Shared:WaitForChild("Luck"))
 local player = Players.LocalPlayer
 local rules = Balance.floorTwo
 local room = workspace:WaitForChild("FloorTwo")
@@ -84,7 +85,7 @@ for index, bulb in rules.bulbs do
 		local rare = rules.upgrades[2]
 		local level = tonumber(player:GetAttribute(rare.key)) or 1
 		local luck = FloorTwo.boost(rules, count, "luck") * rare.values[level]
-		odds.Text = `1/{FloorTwo.oneIn(FloorTwo.chances(rules, luck)[index])}`
+		odds.Text = Luck.odds(FloorTwo.chances(rules, luck)[index])
 	end)
 end
 local total = write(LINES, 0, 1, Enum.TextXAlignment.Center)

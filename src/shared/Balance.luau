@@ -36,9 +36,9 @@ local upgrades: { Upgrade } = {
 	{
 		key = "golden",
 		name = "Golden coins",
-		-- The share of coins that land golden.
-		values = { 0, 0.05, 0.1, 0.15 },
-		costs = { 160, 320, 600 },
+		-- The share of coins that land golden, before the luck from bulbs.
+		values = { 0, 0.02, 0.04, 0.06 },
+		costs = { 120, 240, 400 },
 	},
 }
 
@@ -153,7 +153,7 @@ return table.freeze({
 		room = { halfX = 22.5, back = -38, front = 20, bottom = -40, top = -18 },
 		firstFindSeconds = 3,
 		-- Repairing the elevator again, to go one deeper. Paid with floor one's coins.
-		repairCost = 250000,
+		repairCost = 60000,
 		-- The board, paid with floor one's coins.
 		upgradeBoard = "Generator",
 		upgrades = {
@@ -162,32 +162,32 @@ return table.freeze({
 				key = "crank",
 				name = "Faster crank",
 				values = { 4, 3, 2.2, 1.6 },
-				costs = { 3000, 16000, 70000 },
+				costs = { 2500, 8000, 22000 },
 			},
 			{
 				-- Multiplies luck, for bulbs only.
 				key = "rare",
 				name = "Rarer bulbs",
 				values = { 1, 1.5, 2.25, 3.5 },
-				costs = { 5000, 25000, 110000 },
+				costs = { 4000, 12000, 30000 },
 			},
 			{
 				-- How many come out at once.
 				key = "more",
 				name = "More bulbs",
 				values = { 1, 2, 3, 4 },
-				costs = { 9000, 45000, 180000 },
+				costs = { 7000, 18000, 45000 },
 			},
 		} :: { Upgrade },
-		-- From common to rarest. Weights are shares of the finds before luck; value and luck are
-		-- what each one adds, so 0.03 is 3%. After `limit` of a kind, more add nothing, so
-		-- the room is finished after a visit instead of paying forever.
+		-- From common to rarest. `oneIn` is the odds before luck, used as Luck.luau describes; value
+		-- and luck are what each one adds, so 0.03 is 3%. After `limit` of a kind, more add
+		-- nothing. The Window bulb is meant to wait for the luck of the next layer.
 		bulbs = {
 			{
 				key = "service",
 				name = "Service bulb",
 				limit = 25,
-				weight = 55,
+				oneIn = 1,
 				value = 0.03,
 				luck = 0.01,
 			},
@@ -195,7 +195,7 @@ return table.freeze({
 				key = "frosted",
 				name = "Frosted bulb",
 				limit = 20,
-				weight = 25,
+				oneIn = 4,
 				value = 0.05,
 				luck = 0.02,
 			},
@@ -203,16 +203,16 @@ return table.freeze({
 				key = "switchboard",
 				name = "Switchboard bulb",
 				limit = 15,
-				weight = 12,
+				oneIn = 8,
 				value = 0.1,
 				luck = 0.04,
 			},
-			{ key = "moth", name = "Moth bulb", limit = 10, weight = 5, value = 0.25, luck = 0.1 },
+			{ key = "moth", name = "Moth bulb", limit = 10, oneIn = 120, value = 0.25, luck = 0.1 },
 			{
 				key = "guard",
 				name = "Guard's bulb",
 				limit = 5,
-				weight = 2,
+				oneIn = 8000,
 				value = 0.6,
 				luck = 0.25,
 			},
@@ -220,7 +220,7 @@ return table.freeze({
 				key = "window",
 				name = "Window bulb",
 				limit = 3,
-				weight = 0.5,
+				oneIn = 500000,
 				value = 2,
 				luck = 0.75,
 			},
