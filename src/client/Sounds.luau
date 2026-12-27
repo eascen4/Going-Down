@@ -8,6 +8,8 @@ type Clip = {
 	asset: number,
 	volume: number,
 	voices: number,
+	-- More recordings of the same sound, for its other voices, so repeats differ.
+	takes: { number }?,
 	seconds: number?,
 	-- Rings on, as in a long hall.
 	echo: boolean?,
@@ -55,15 +57,21 @@ local clips: { [string]: Clip } = {
 	["lap-2"] = { asset = 133175392370824, volume = 1, voices = 1, fight = true, music = true },
 	["lap-3"] = { asset = 138105118716138, volume = 1, voices = 1, fight = true, music = true },
 	six = { asset = 128108243100131, volume = 1, voices = 1, fight = true },
-	blackout = { asset = 116300121248030, volume = 1, voices = 1, fight = true },
+	blackout = { asset = 96293022518216, volume = 1, voices = 1, fight = true },
 	marks = { asset = 134317664120009, volume = 0.89, voices = 1, fight = true },
 	ring = { asset = 118288959016645, volume = 0.89, voices = 5, fight = true },
 	warning = { asset = 84944161648531, volume = 0.89, voices = 2, fight = true },
 	beam = { asset = 73838492812453, volume = 1, voices = 1, fight = true },
 	caught = { asset = 90293955906132, volume = 1, voices = 1, fight = true },
 	split = { asset = 100528855771481, volume = 0.89, voices = 2, fight = true },
-	wrench = { asset = 109427846382331, volume = 0.56, voices = 2, fight = true },
-	snap = { asset = 71086020256619, volume = 1, voices = 2, fight = true },
+	wrench = {
+		asset = 117399400744754,
+		takes = { 84543602791899, 73577898434021 },
+		volume = 0.56,
+		voices = 3,
+		fight = true,
+	},
+	snap = { asset = 132954470088243, volume = 1, voices = 2, fight = true },
 	rise = { asset = 77044703948383, volume = 0.94, voices = 2, fight = true },
 	guardBreath = { asset = 94165832572334, volume = 1, voices = 1, fight = true, his = true },
 	glide = { asset = 76920332870255, volume = 0.89, voices = 2, fight = true, his = true },
@@ -94,10 +102,10 @@ local nextVoice: { [string]: number } = {}
 local function load(name: string, clip: Clip, speaker: Instance?)
 	voices[name] = {}
 	nextVoice[name] = 0
-	for _ = 1, clip.voices do
+	for index = 1, clip.voices do
 		local voice = Instance.new("AudioPlayer")
 		voice.Name = name
-		voice.Asset = `rbxassetid://{clip.asset}`
+		voice.Asset = `rbxassetid://{clip.takes and clip.takes[index - 1] or clip.asset}`
 		voice.Parent = folder
 		wire(voice, speaker or (if clip.echo then hall else output))
 		table.insert(voices[name], voice)
