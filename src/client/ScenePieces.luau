@@ -5,6 +5,23 @@ local rgb = Color3.fromRGB
 
 local ScenePieces = {}
 
+-- Only the camera watching this film gets the softer highlights. Let the room's own
+-- light show through as control returns, or remove the effect under black.
+function ScenePieces.grade()
+	local effect = Instance.new("ColorCorrectionEffect")
+	effect.Name = "FilmLight"
+	effect.Parent = workspace.CurrentCamera
+	return function(amount: number)
+		effect.Contrast = -0.12 * amount
+		effect.Brightness = -0.055 * amount
+		effect.Saturation = -0.22 * amount
+		effect.TintColor = Color3.new(1, 1, 1):Lerp(rgb(190, 192, 198), amount)
+		if amount == 0 then
+			effect:Destroy()
+		end
+	end
+end
+
 -- One of the props that scripts/scene-props.luau puts into the place. A scene goes on without it.
 function ScenePieces.prop(name: string): Model
 	local props = Storage:FindFirstChild("SceneProps")
