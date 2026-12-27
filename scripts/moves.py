@@ -204,6 +204,58 @@ def flutter():
 }""", {"fps": data["fps"], "things": things}
 
 
+def body(name):
+    """One movement of the whole body. A turn is only its x y z: its w is never negative and follows from them."""
+    def make():
+        clip = load(f"character-animations/anim-{name}.json")
+        joints = {}
+        for joint in clip["keys"][0]["joints"]:
+            turns = []
+            for key in clip["keys"]:
+                q = key["joints"][joint][3:7]
+                turns.append([v if q[3] >= 0 else -v for v in q[:3]])
+            joints[joint] = track(turns)
+        shape = ["fps: number", "frames: number", "marks: { [string]: number }", "hips: string", "joints: { [string]: string }"]
+        data = {
+            "fps": clip["fps"],
+            "frames": clip["frames"],
+            "marks": clip["marks"],
+            "hips": track([key["joints"]["Root"][:3] for key in clip["keys"]]),
+            "joints": joints,
+        }
+        if "wrenchYaw" in clip:
+            shape.append("yaw: string")
+            data["yaw"] = track(clip["wrenchYaw"])
+        if "handleDegrees" in clip:
+            shape += ["turns: number", "handle: string"]
+            data["turns"] = clip["turns"]
+            data["handle"] = track(clip["handleDegrees"])
+        if "handle" in clip.get("props", {}):
+            shape.append("props: { [string]: string }")
+            data["props"] = tracks(clip["props"])
+        return ABOUT[name], "{\n" + "".join(f"\t{line},\n" for line in shape) + "}", data
+    return make
+
+
+ABOUT = {
+    "crank-slow": "Cranking at the slowest level: two turns of the handle.",
+    "crank-fast": "Cranking at the fastest level: three turns of the handle.",
+    "wrench-right": "A swing of the wrench from the right.",
+    "wrench-overhead": "A swing of the wrench over the head.",
+    "wrench-trunk": "A swing of the wrench at the heavy trunk, with both hands.",
+    "carry-idle": "Standing with the wrench. Once a round it is hitched up.",
+    "carry-walk": "Running with the wrench: two steps.",
+    "ghost-sweep": "The sweeper pushing its broom: one stroke, two steps.",
+    "ghost-pour": "The sweeper sweeping on the spot while its load falls through the grate.",
+    "ghost-lean": "The sweeper leaning on its broom.",
+    "ghost-walk": "The sweeper walking, its broom over the shoulder: two steps.",
+    "pay-button": "Paying at an elevator's call button.",
+    "pay-lock": "Paying at the lock of floor three's gate.",
+    "badge-common": "At the badge press: a common badge.",
+    "badge-rare": "At the badge press: a rare badge.",
+}
+
+
 MAKE = {
     "MachineShake": machine_shake,
     "BulbPop": bulb_pop,
@@ -213,6 +265,7 @@ MAKE = {
     "ChuteFlaps": chute_flaps,
     "LampSwing": lamp_swing,
     "Flutter": flutter,
+    **{"body/" + "".join(word.capitalize() for word in name.split("-")): body(name) for name in ABOUT},
 }
 for name in sys.argv[1:] or MAKE:
     about, shape, data = MAKE[name]()

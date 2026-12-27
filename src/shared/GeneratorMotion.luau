@@ -1,5 +1,7 @@
 -- How floor two's generator moves while it is cranked: the handles, the drum, the shaking, the sprung
 -- cup the bulbs jump out of, and the three gauges. Only what you see. Knows nothing about Studio.
+local BodyMoves = require("./BodyMoves")
+
 local GeneratorMotion = {}
 GeneratorMotion.__index = GeneratorMotion
 
@@ -43,6 +45,9 @@ end
 function GeneratorMotion.resting(self: Motion): boolean
 	return self.power < 0.004 and self.spun < 0.004 and self.since > 1.2
 end
+
+-- The arm is slowest just after the top.
+local LATE = math.rad(35)
 
 local function noise(t: number, seed: number): number
 	return (
@@ -115,15 +120,18 @@ function GeneratorMotion.step(
 		strain += 0.25 * math.exp(-since * 5) * math.cos(since * 24)
 	end
 
+	-- Whoever cranks hauls the arm over the top and throws their weight on it going down: it runs up to
+	-- 15 degrees ahead or behind, or 5 at the fastest level. A turn takes as long as an even one.
+	local uneven = power * math.rad(15 - 10 * BodyMoves.crankPace(wait))
+	local swing = uneven * (math.sin(self.turned - LATE) + math.sin(LATE))
+
 	local needles = { close, pace, strain }
 	for index, needle in needles do
 		needles[index] = math.clamp(needle, 0, 1.02)
 	end
 	return {
-		-- The arm slows on the way up, and catches just before a bulb.
-		turn = self.turned
-			+ 0.17 * power * math.sin(self.turned - 0.5)
-			- 0.35 * (hard + kicked * power),
+		-- It also catches just before a bulb.
+		turn = self.turned + swing - 0.35 * (hard + kicked * power),
 		drum = self.drum,
 		x = noise(t, 1) * shake,
 		y = y,
