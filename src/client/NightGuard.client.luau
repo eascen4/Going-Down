@@ -272,15 +272,78 @@ local case = block("Case", Vector3.new(2.4, 3.6, 1.5), rgb(70, 92, 88), machine)
 case.CFrame = CFrame.new(0, 2.6, 0)
 local foot = block("Foot", Vector3.new(1.2, 0.9, 1), rgb(40, 44, 46), machine)
 foot.CFrame = CFrame.new(0, 0.45, 0)
+local dials: { Part } = {}
 for side = -1, 1, 2 do
 	local dial = block("Dial", Vector3.new(0.1, 1.5, 1.5), CREAM, machine)
+	table.insert(dials, dial)
 	dial.Shape = Enum.PartType.Cylinder
 	dial.Material = Enum.Material.Neon
 	dial.CFrame = CFrame.new(0, 3.4, side * 0.76) * CFrame.Angles(0, math.pi / 2, 0)
-	local slot = block("Slot", Vector3.new(1.3, 0.25, 0.1), rgb(20, 20, 22), machine)
-	slot.CFrame = CFrame.new(0, 1.9, side * 0.76)
+end
+local inside = block("Inside", Vector3.new(1.7, 1.4, 0.06), rgb(16, 18, 20), machine)
+inside.CFrame = CFrame.new(0, 1.75, 0.76)
+for index, size in { 0.8, 0.55 } do
+	local gear = block("Gear", Vector3.new(0.1, size, size), rgb(170, 128, 62), machine)
+	gear.Shape = Enum.PartType.Cylinder
+	gear.CFrame = CFrame.new(index * 0.62 - 0.95, 1.4 + index * 0.24, 0.8)
+		* CFrame.Angles(0, math.pi / 2, 0)
 end
 machine.WorldPivot = CFrame.identity
+-- What the repair sets right. These move on the case, so they are placed after it every frame.
+local GREEN = rgb(88, 114, 108)
+local door = block("Door", Vector3.new(1.9, 1.6, 0.12), GREEN)
+local slot = block("Slot", Vector3.new(1.3, 0.25, 0.08), rgb(20, 20, 22))
+local lid = block("Lid", Vector3.new(2.6, 0.3, 1.7), GREEN)
+local spring = block("Spring", Vector3.new(1, 0.35, 0.35), rgb(190, 196, 200))
+spring.Shape = Enum.PartType.Cylinder
+local shortHands, longHands = {}, {}
+for side = 1, 2 do
+	shortHands[side] = block("ShortHand", Vector3.new(0.14, 0.46, 0.04), rgb(24, 18, 12))
+	longHands[side] = block("LongHand", Vector3.new(0.09, 0.66, 0.04), rgb(24, 18, 12))
+end
+-- Twelve things to set right: four for the leaning case, four for the lid, four for the door.
+local FIXES = 12
+-- The repair as far as the last hit, how many things that set right, and when the hit landed.
+local mended, fixes, hitAt = 0, 0, 0
+local lean, open, popped, hour = 1, 1, 1, 3.75
+local function placePieces(dt: number)
+	local age = os.clock() - hitAt
+	local wobble = math.sin(age * 34) * math.exp(-age * 8)
+	local quick = math.min(1, dt * 18)
+	lean += (1 - math.clamp(fixes, 0, 4) / 4 - lean) * quick
+	open += (1 - math.clamp(fixes - 8, 0, 4) / 4 - open) * quick
+	popped += (1 - math.clamp(fixes - 4, 0, 4) / 4 - popped) * quick
+	-- It stopped at a quarter to four, and catches up to six.
+	hour += (3.75 + 2.25 * mended - hour) * quick
+	local pivot = machine:GetPivot()
+		* CFrame.Angles(0, 0, math.rad(13 * lean + wobble * (1.5 + 3 * lean)))
+	machine:PivotTo(pivot)
+	local hinge = pivot
+		* CFrame.new(-0.95, 1.75, 0.82)
+		* CFrame.Angles(0, -math.rad(120 * open + wobble * 16 * math.min(open * 3, 1)), 0)
+	door.CFrame = hinge * CFrame.new(0.95, 0, 0)
+	slot.CFrame = hinge * CFrame.new(0.95, 0.2, 0.06)
+	local height = 0.95 * popped + math.abs(wobble) * 0.25 * popped
+	spring.Size = Vector3.new(height + 0.1, 0.35, 0.35)
+	spring.CFrame = pivot * CFrame.new(0, 4.4 + height / 2, 0) * CFrame.Angles(0, 0, math.pi / 2)
+	lid.CFrame = pivot
+		* CFrame.new(0.25 * popped, 4.5 + height, 0)
+		* CFrame.Angles(0, 0, -math.rad(24 * popped + wobble * 8 * popped))
+	for side = 1, 2 do
+		local face = pivot * CFrame.new(0, 3.4, 0) * CFrame.Angles(0, side * math.pi, 0)
+		local function turn(hand: Part, turns: number)
+			hand.CFrame = face
+				* CFrame.new(0, 0, 0.83)
+				* CFrame.Angles(0, 0, -turns * 2 * math.pi)
+				* CFrame.new(0, hand.Size.Y / 2 - 0.06, 0)
+		end
+		turn(shortHands[side], hour / 12)
+		turn(longHands[side], hour % 1)
+		-- The dial comes on again bit by bit, brighter for a moment with every hit.
+		local lit = 0.25 + 0.3 * mended + 0.2 * math.exp(-age * 6)
+		dials[side].Color = rgb(70, 48, 26):Lerp(CREAM, lit)
+	end
+end
 local glow = Instance.new("PointLight")
 glow.Color, glow.Range, glow.Brightness = AMBER, 16, 2
 glow.Parent = case
@@ -456,7 +519,15 @@ RunService.PreSimulation:Connect(function(dt)
 		struck = true
 		Sounds.play("press", 0.9 + math.random() * 0.2, 0.6)
 		Sounds.play("clink", 0.6 + math.random() * 0.15, 0.7)
-		sparks:Emit(9)
+		-- The hit sets the punch clock right as far as the repair has come.
+		hitAt = os.clock()
+		mended = tonumber(player:GetAttribute("GuardProgress")) or 0
+		local now = math.floor(mended * FIXES + 1e-3)
+		if now > fixes then
+			Sounds.play("lock", 1.3, 0.9)
+		end
+		sparks:Emit(if now > fixes then 26 else 9)
+		fixes = now
 	end
 	local pose = bend
 	if pose then
@@ -686,7 +757,18 @@ local function playTake(now: NightGuard.Phase, t: number): Take
 	return take
 end
 
-local function drawMachine(now: NightGuard.Phase, t: number, guard: NightGuard.Spot, take: Take?)
+local function drawMachine(
+	now: NightGuard.Phase,
+	t: number,
+	dt: number,
+	guard: NightGuard.Spot,
+	take: Take?
+)
+	local progress = tonumber(player:GetAttribute("GuardProgress")) or 0
+	if progress < mended or now.done or now.kind == "won" or now.kind == "turn" then
+		-- A new fight, or a step finished between two hits.
+		mended, fixes = progress, math.floor(progress * FIXES + 1e-3)
+	end
 	local at = NightGuard.machineAt(rules, now, t)
 	local taken = take and take.clock
 	local ready = at ~= nil and at.up >= 1 and not now.done and now.kind ~= "turn"
@@ -709,6 +791,7 @@ local function drawMachine(now: NightGuard.Phase, t: number, guard: NightGuard.S
 	else
 		machine:PivotTo(BELOW)
 	end
+	placePieces(dt)
 end
 
 RunService.PreRender:Connect(function(dt)
@@ -734,7 +817,7 @@ RunService.PreRender:Connect(function(dt)
 		blinding.BackgroundTransparency = 1
 	end
 	setPower(power)
-	drawMachine(now, t, guard, take)
+	drawMachine(now, t, dt, guard, take)
 	if jolt > 0.01 then
 		local shake = jolt * 0.35
 		camera.CFrame *= CFrame.new((math.random() - 0.5) * shake, (math.random() - 0.5) * shake, 0)
