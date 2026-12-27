@@ -8,6 +8,7 @@ local UserInputService = game:GetService("UserInputService")
 local Balance = require(Storage:WaitForChild("Shared"):WaitForChild("Balance"))
 local FloorFour = require(Storage.Shared:WaitForChild("FloorFour"))
 local Luck = require(Storage.Shared:WaitForChild("Luck"))
+local BadgeAudio = require(script.Parent:WaitForChild("BadgeAudio"))
 local BadgeBook = require(script.Parent:WaitForChild("BadgeBook"))
 local BadgePress = require(script.Parent:WaitForChild("BadgePress"))
 local BadgeShow = require(script.Parent:WaitForChild("BadgeShow"))
@@ -30,7 +31,7 @@ for index, badge in rules.badges do
 end
 -- From 0 for the everyday badges to 1 for the rare half of the list.
 local function strengthOf(key: string): number
-	return math.clamp((places[key] - 3) / 9, 0, 1)
+	return BadgeAudio.strength(places[key])
 end
 
 -- The menu ------------------------------------------------------------------------------------
@@ -206,6 +207,7 @@ type Slide = {
 	stops: number,
 	ready: number,
 	last: number,
+	drew: boolean,
 	-- Where on the winning plate the marker comes to rest, before the blow knocks it to the middle.
 	rest: number,
 }
@@ -217,9 +219,6 @@ local landedAt = 0
 local rested = 0
 -- Each passing plate flicks the marker.
 local flick, ticked = 0, 0
-
--- A scale, one step for each badge up the list.
-local NOTES = { 0, 4, 7, 12, 16, 19, 24, 28 }
 
 local function land(now: number)
 	local done = slide
@@ -244,18 +243,22 @@ local function land(now: number)
 		strength = strength,
 	}, now)
 	resultUntil = now + 2.5
-	-- Stand-in sounds. The blow is heavier for rarer badges, and the notes after it climb higher, so
-	-- the ear knows how good a badge is before the eye has read it.
-	Sounds.play("thump", 0.95 - 0.35 * strength, 0.4 + 0.6 * strength)
-	Sounds.play("tick", 0.7, 0.45)
+	-- Keep the contact exactly on the blow. The room rings longer than the
+	-- return stroke, so a fast Auto roll can begin under the previous tail.
+	if done.drew then
+		Sounds.voice("draw"):Stop()
+		task.delay(0.08, Sounds.play, "sigh", 1, 1)
+	end
+	Sounds.play(
+		"stamp",
+		1.06 - 0.32 * strength + 0.07 * (math.random() - 0.5),
+		0.18 + 0.29 * strength
+	)
 	if strength > 0 then
-		Sounds.play("jam", 0.9 - 0.3 * strength, 0.3 + 0.5 * strength)
+		Sounds.play("ironRoom", 0.98 - 0.16 * strength, strength)
 	end
-	for note = 1, math.min(index - 1, #NOTES) do
-		task.delay(0.03 + note * 0.07, Sounds.play, "coin", 0.8 * 2 ^ (NOTES[note] / 12), 1.1)
-	end
-	if done.new then
-		task.delay(0.12, Sounds.play, "bell", 1.3, 0.4)
+	for _, note in BadgeAudio.notes(index, done.new) do
+		task.delay(note.after, Sounds.play, "tine", note.pitch, note.volume)
 	end
 end
 
@@ -271,7 +274,8 @@ rolled.OnClientEvent:Connect(function(key: string, new: boolean, seconds: number
 		fill(plates[index], if index == LAST then key else anyKey())
 	end
 	moveTo(FIRST, 0)
-	Sounds.play("tick", 1.1, 0.5)
+	ticked = now
+	Sounds.play("pawl", 0.82, 0.48)
 	slide = {
 		key = key,
 		new = new,
@@ -279,6 +283,7 @@ rolled.OnClientEvent:Connect(function(key: string, new: boolean, seconds: number
 		stops = now + seconds * SLIDE,
 		ready = now + seconds,
 		last = FIRST,
+		drew = false,
 		rest = (if math.random() < 0.5 then -1 else 1) * (0.12 + 0.22 * math.random()),
 	}
 	readyAt = now + seconds
@@ -390,8 +395,11 @@ end
 local dealt = false
 RunService.PreRender:Connect(function(dt)
 	local here = player:GetAttribute("Floor") == 4
+	local audible = here
+		and not player:GetAttribute("InScene")
+		and not player:GetAttribute("Loading")
+	Sounds.badgeRoom(audible)
 	if not here and not slide and not menu.Visible and risen == 0 then
-		press.quiet()
 		show.update(os.clock(), dt, false)
 		return
 	end
@@ -425,6 +433,14 @@ RunService.PreRender:Connect(function(dt)
 			land(now)
 		else
 			local k = math.clamp((now - slide.started) / (slide.stops - slide.started), 0, 1)
+			-- Draw breath with the ram. Leaving the plate early skips the wind-up.
+			if audible and k >= 0.5 and k < 0.84 and not slide.drew then
+				local speed = BadgeAudio.drawSpeed(places[slide.key], slide.stops - slide.started)
+				if speed then
+					slide.drew = true
+					Sounds.play("draw", speed)
+				end
+			end
 			-- Back a little, a rush, and a long crawl to the last plate.
 			local eased = 1 - (1 - math.clamp((k - 0.07) / 0.93, 0, 1)) ^ 3.4
 			local dip = 0.4 * math.sin(math.pi * math.clamp(k / 0.14, 0, 1))
@@ -437,7 +453,8 @@ RunService.PreRender:Connect(function(dt)
 				-- The slower they pass, the clearer each click.
 				if menu.Visible and now - ticked > 0.035 then
 					local clear = math.clamp((now - ticked) / 0.25, 0, 1)
-					Sounds.play("tick", 2.3 - 0.7 * clear, 0.1 + 0.28 * clear)
+					local pitch = 1.09 - 0.24 * clear + 0.12 * (math.random() - 0.5)
+					Sounds.play("pawl", pitch, 0.18 + 0.76 * clear)
 					ticked = now
 				end
 			end
