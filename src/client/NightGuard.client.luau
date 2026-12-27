@@ -1145,9 +1145,8 @@ RunService.PreRender:Connect(function(dt)
 			else nil,
 		tilt = if reveal then reveal.tilt elseif take and take.reaching > 0 then 0.24 else 0.16,
 		head = if reveal then reveal.head elseif now.kind == "enter" then 0 else nil,
-		-- In the scene his face is blank, so it bows a little past the camera: the peak of his cap comes
-		-- down toward you, and that reads as looking.
-		watching = target + Vector3.new(0, if take then -3 else 1.5, 0),
+		-- In the scene he looks right into the camera.
+		watching = target + Vector3.new(0, if take then 0 else 1.5, 0),
 		clock = os.clock(),
 	})
 
