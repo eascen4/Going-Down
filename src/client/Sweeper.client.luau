@@ -43,7 +43,7 @@ end
 -- The pile ----------------------------------------------------------------------------------------
 -- A fixed set of coins; more of them show as it grows.
 local MOST = 26
-local AWAY = CFrame.new(0, -20, 0)
+local AWAY = CFrame.new(0, -10, 0)
 local folder = Instance.new("Folder")
 folder.Name = "SweptPile"
 folder.Parent = workspace

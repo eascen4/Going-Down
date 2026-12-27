@@ -177,7 +177,7 @@ drop.OnClientEvent:Connect(function(list: { Info }, returned: boolean)
 			there.value = info.value
 			there.parts, there.offsets = build(level("value"), info.golden, info.drops)
 			for _, part in there.parts do
-				part.CFrame = CFrame.new(0, -20, 0) -- hidden until the next frame places it
+				part.CFrame = CFrame.new(0, -10, 0) -- hidden between the floors until the next frame places it
 				part.Parent = folder
 			end
 			continue
@@ -201,7 +201,7 @@ drop.OnClientEvent:Connect(function(list: { Info }, returned: boolean)
 		}
 		coins[info.id] = coin
 		-- Waiting coins stay under the floor until the machine kicks.
-		move(coin, if returned then coin.rest else CFrame.new(0, -20, 0))
+		move(coin, if returned then coin.rest else CFrame.new(0, -10, 0))
 		for _, part in parts do
 			part.Parent = folder
 		end

@@ -393,7 +393,7 @@ RunService.PreRender:Connect(function(dt)
 	end
 
 	-- Floor two is darker than the others. It fades, so a view that jumps between cars doesn't.
-	local down = workspace.CurrentCamera.CFrame.Position.Y < -20
+	local down = workspace.CurrentCamera.CFrame.Position.Y < -10
 	local goal = math.clamp(depth + (if down then dt else -dt) * 1.2, 0, 1)
 	if goal ~= depth then
 		depth = goal
