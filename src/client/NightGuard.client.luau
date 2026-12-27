@@ -13,6 +13,7 @@ local Balance = require(Storage:WaitForChild("Shared"):WaitForChild("Balance"))
 local NightGuard = require(Storage.Shared:WaitForChild("NightGuard"))
 local GuardMusic = require(script.Parent:WaitForChild("GuardMusic"))
 local GuardFigure = require(script.Parent:WaitForChild("GuardFigure"))
+local GuardShot = require(script.Parent:WaitForChild("GuardShot"))
 local GuardRoom = require(script.Parent:WaitForChild("GuardRoom"))
 local RepairWrench = require(script.Parent:WaitForChild("RepairWrench"))
 local rig = require(script.Parent:WaitForChild("Rig"))
@@ -383,7 +384,8 @@ local spark = 0 -- how much brighter the last blow makes its light
 -- 1 for a hit that sets something right, less for the others.
 local force = 0
 local lean, open, popped, hour = 1, 1, 1, 3.75
-local function placePieces(dt: number)
+-- `shut` closes the lid for the scene, where his hand comes down on it.
+local function placePieces(dt: number, shut: boolean)
 	local age = os.clock() - hitAt
 	local wobble = math.sin(age * 34) * math.exp(-age * 8) * (0.7 + 0.6 * force)
 	-- It hops with the blow and lands again.
@@ -391,7 +393,7 @@ local function placePieces(dt: number)
 	local quick = math.min(1, dt * 18)
 	lean += (1 - math.clamp(fixes, 0, 4) / 4 - lean) * quick
 	open += (1 - math.clamp(fixes - 8, 0, 4) / 4 - open) * quick
-	popped += (1 - math.clamp(fixes - 4, 0, 4) / 4 - popped) * quick
+	popped += ((if shut then 0 else 1 - math.clamp(fixes - 4, 0, 4) / 4) - popped) * quick
 	-- It stopped at a quarter to four, and catches up to six.
 	hour += (3.75 + 2.25 * mended - hour) * quick
 	local pivot = machine:GetPivot()
@@ -421,12 +423,25 @@ local function placePieces(dt: number)
 	dial.Color = rgb(70, 48, 26):Lerp(CREAM, lit)
 	spark = force * math.exp(-age * 9)
 end
--- Just outside the case, to rake across the dial, open door and gears as it tilts.
-local glowAt = Instance.new("Attachment")
-glowAt.Parent = case
+-- One light straight above it makes a round pool on the floor, centered on it. A small one in front of
+-- each dial lights the case, and doesn't reach the floor.
 local GLOW = rgb(255, 197, 116)
-local glow = Instance.new("PointLight")
-glow.Parent = glowAt
+local function glowing(): (Attachment, PointLight)
+	local at = Instance.new("Attachment")
+	at.Name = "Glow"
+	at.Parent = workspace.Terrain
+	local light = Instance.new("PointLight")
+	light.Color = GLOW
+	light.Parent = at
+	return at, light
+end
+local poolAt, pool = glowing()
+pool.Range = 9
+local dials: { { at: Attachment, light: PointLight, side: number } } = {}
+for side = -1, 1, 2 do
+	local at, light = glowing()
+	table.insert(dials, { at = at, light = light, side = side })
+end
 local sparks = Instance.new("ParticleEmitter")
 sparks.Color = ColorSequence.new(rgb(255, 214, 130))
 sparks.LightEmission = 1
@@ -947,29 +962,21 @@ local function playReveal(now: NightGuard.Phase, t: number, root: BasePart?): Re
 	return reveal
 end
 
--- From where the punch clock stood to where he holds it, out to his side.
-local HELD = Vector3.new(3.5, 3.4, 0.4)
--- His left wrist when his hand lies on top of the punch clock, seen from its foot.
-local GRIP = Vector3.new(-0.18, 5.3, 0.39)
+-- The Blender scene has him facing -Z; here he faces the other way, toward the player.
+local ABOUT = CFrame.Angles(0, math.pi, 0)
 
 type Take = {
-	-- His left hand, and how much it is there.
-	hand: Vector3,
-	reaching: number,
-	closing: number,
-	bending: number,
 	aiming: number,
-	-- The punch clock once it is his, and the light in its dial's surroundings.
+	-- The punch clock once it is his, and whether he is there at all.
 	clock: CFrame?,
 	seen: number,
+	-- What the animation shows, until his flashlight blinds you.
+	frame: GuardShot.Frame?,
 }
 local function playTake(now: NightGuard.Phase, t: number): Take
 	local part, k = NightGuard.turnAt(rules, t)
 	local base = ground(now.spot)
-	local grip = base + GRIP
-	local take: Take =
-		{ hand = grip, reaching = 0, closing = 0, bending = 0, aiming = 0, clock = nil, seen = 1 }
-	local from, look, wide = base, base, 50
+	local take: Take = { aiming = 0, clock = nil, seen = 1, frame = nil }
 	blinding.BackgroundTransparency = 1
 	if cue("scene", true) then
 		-- One recording for the whole scene, in step with it.
@@ -988,71 +995,48 @@ local function playTake(now: NightGuard.Phase, t: number): Take
 		-- The lights stutter and die. Then only the punch clock is left.
 		power = if k < 0.06 then 0.25 elseif k < 0.12 then 0.9 elseif k < 0.18 then 0.15 else 0
 		clockPower = power
-		take.seen = 0
 		hold(k > 0.3)
-		from, look = base + Vector3.new(4.4, 3.6, 12 - 2 * k), base + Vector3.new(0, 3, 0)
 	elseif part == "reach" then
 		-- A long hand comes down out of the dark, stops, and closes over it.
 		hold(true)
-		local down = 0.62 * smooth(0.12, 0.5, k) + 0.38 * smooth(0.72, 0.86, k)
-		local creep = Vector3.new(math.sin(t * 7) * 0.05, math.sin(t * 9) * 0.04, 0)
-		take.hand = grip + Vector3.new(1.2, 5.2, -0.8) * (1 - down) + creep
-		take.reaching = 1
-		take.closing = smooth(0.76, 0.88, k)
-		take.bending = 0.32 * smooth(0, 0.8, k)
 		if cue("clamp", k > 0.84) then
 			jolt = 0.45
 		end
-		from, look =
-			base + Vector3.new(3.4 - k, 3.2, 10 - 2.6 * k), base + Vector3.new(0, 3.9 + 0.6 * k, 0)
-		wide = 46
 	elseif part == "rip" then
 		-- The giant clock begins to glow behind him as he tears it loose.
 		hold(true)
-		local strain, loose = smooth(0, 0.42, k), smooth(0.46, 0.72, k)
-		local shiver = Vector3.new(math.random() - 0.5, math.random() * 0.4, math.random() - 0.5)
-			* (0.35 * strain * (1 - loose))
-		take.hand = grip + shiver + HELD * loose
-		take.reaching, take.closing = 1, 1
-		take.bending = 0.32 + 0.2 * strain - 0.52 * loose
-		take.clock = CFrame.new(take.hand)
-			* CFrame.Angles(shiver.X * 0.3, 0, shiver.Z * 0.4 - 0.25 * loose * (1 - k))
-			* CFrame.new(-GRIP)
 		if cue("loose", k > 0.46) then
 			jolt = 2
 			sparks:Emit(60)
 			shatter(now.spot, 16, 1.1)
 		end
-		from, look = base + Vector3.new(1.8, 2.4, 15), base + Vector3.new(0, 7.5 + k, -4.5)
-		wide = 72
-	else
+	elseif part == "loom" then
 		-- He leans over you with it, head on one side, and lifts his flashlight.
-		hold(part == "loom", ground(NightGuard.guardAt(rules, now, t)))
-		take.hand = grip + HELD
-		take.reaching, take.closing = 1, 1
-		take.aiming = if part == "loom" then smooth(0.42, 0.72, k) else 1 - k
-		-- He leans down toward you, so it is plain that he looks at you.
-		take.bending = 0.34 * smooth(0, 0.4, if part == "loom" then k else 1)
-		if part == "blind" then
-			take.reaching, take.closing = 0, 0
-			take.seen = 0
-			blinding.BackgroundTransparency = smooth(0.15, 1, k)
-		else
-			take.clock = CFrame.new(take.hand)
-				* CFrame.Angles(0, 0, math.sin(t * 2.4) * 0.06)
-				* CFrame.new(-GRIP)
-			blinding.BackgroundTransparency = 1 - smooth(0.88, 0.98, k)
-			if cue("torch", k > 0.88) then
-				jolt = 0.3
-			end
+		hold(true)
+		take.aiming = 1
+		blinding.BackgroundTransparency = 1 - smooth(0.88, 0.98, k)
+		if cue("torch", k > 0.88) then
+			jolt = 0.3
 		end
-		from = base + Vector3.new(-0.6 + k, 4 + k, 14 - 3 * k)
-		look = base + Vector3.new(0.6 * (1 - k), 11 + 1.5 * k, -4.5)
-		wide = 54 - 12 * k
+	else
+		hold(false, ground(NightGuard.guardAt(rules, now, t)))
+		take.aiming = 1 - k
+		take.seen = 0
+		blinding.BackgroundTransparency = smooth(0.15, 1, k)
 	end
-	if held then
-		camera.CFrame = CFrame.lookAt(from, look)
-		camera.FieldOfView = wide
+	if part ~= "blind" then
+		local frame = GuardShot.at(t)
+		local origin = CFrame.new(base) * ABOUT
+		take.frame = frame
+		if part == "rip" or part == "loom" then
+			take.clock = origin * frame.clock * ABOUT
+		end
+		-- He is out there in the dark from the start, but nothing of him may show yet.
+		take.seen = if part == "dark" then 0 else 1
+		if held then
+			camera.CFrame = origin * frame.camera
+			camera.FieldOfView = frame.view
+		end
 	end
 	return take
 end
@@ -1080,7 +1064,6 @@ local function drawMachine(
 	local ready = at ~= nil and at.up >= 1 and not now.done and now.kind ~= "turn"
 	lightColumn(ready, dt)
 	ring.Visible = ready
-	glow.Enabled = at ~= nil or taken ~= nil
 	if at then
 		-- Its back to him, or its face to the camera in the scene.
 		local face = if take
@@ -1097,22 +1080,35 @@ local function drawMachine(
 	else
 		machine:PivotTo(BELOW)
 	end
-	placePieces(dt)
-	if take then
-		-- Amber while it stands there alone. It turns white just before his hand comes into view,
-		-- because in amber light his navy sleeve looks green.
-		local dark = rules.turn.dark
-		glowAt.Position = Vector3.new(-0.9, 1.2, -3.7)
-		glow.Color = GLOW:Lerp(rgb(255, 215, 215), smooth(dark, dark + 0.5, t))
-		glow.Range = 7
-	elseif at then
-		-- The case has a dial on either side. Light the side the player sees. While his light is
-		-- on, stay so close to the case that the shadow it stands in is as dark as the rest.
-		local toward = (camera.CFrame.Position - case.Position).Unit
-		glowAt.WorldPosition = case.Position
-			+ toward * (if shining then 2.6 else 3.8)
-			+ Vector3.yAxis * (if shining then 1.6 else 1)
-		glow.Color, glow.Range = GLOW, if shining then 5.5 else 10
+	placePieces(dt, take ~= nil)
+	-- They stand still while the punch clock shakes, so the pool does too. In his light the pool goes out,
+	-- so the shadow the punch clock stands in is as dark as the rest.
+	pool.Enabled = at ~= nil and not take and not shining
+	if at then
+		poolAt.WorldPosition = ground(at, (at.up - 1) * 5 + 5.2)
+	end
+	for _, glow in dials do
+		local light = glow.light
+		if take then
+			-- Only the side of the camera, just outside the case, to rake across the dial, the open door
+			-- and the gears. Amber while it stands there alone. It turns white just before his hand
+			-- comes into view, because in amber light his navy sleeve looks green.
+			local dark = rules.turn.dark
+			light.Enabled = glow.side == 1 and (at ~= nil or taken ~= nil)
+			glow.at.WorldPosition = case.CFrame * Vector3.new(-0.9, 1.2, -3.7)
+			light.Color = GLOW:Lerp(rgb(255, 215, 215), smooth(dark, dark + 0.5, t))
+			light.Range = 7
+		elseif at then
+			light.Enabled = true
+			glow.at.WorldPosition = (CFrame.lookAt(ground(at), ground(guard)) * CFrame.new(
+				0,
+				(at.up - 1) * 5 + 3.9,
+				glow.side * 2.4
+			)).Position
+			light.Color, light.Range = GLOW, 3.9
+		else
+			light.Enabled = false
+		end
 	end
 end
 
@@ -1194,23 +1190,20 @@ RunService.PreRender:Connect(function(dt)
 		yaw, aiming = 0, 0 -- his back to the player, looking at the giant clock
 	end
 	local body = CFrame.new(place) * CFrame.Angles(0, yaw, 0)
-	figure.pose({
-		at = body,
-		drift = body:VectorToObjectSpace(drift),
-		aiming = aiming,
-		bending = if take then take.bending else 0,
-		hand = if take then take.hand else target,
-		reaching = if take then take.reaching else 0,
-		closing = if take then take.closing else 0,
-		lamp = if take and take.reaching > 0
-			then ground(now.spot) + Vector3.new(-3.2, 9.6, -0.6)
-			else nil,
-		tilt = if reveal then reveal.tilt elseif take and take.reaching > 0 then 0.24 else 0.16,
-		head = if reveal then reveal.head elseif now.kind == "enter" then 0 else nil,
-		-- In the scene he looks right into the camera.
-		watching = target + Vector3.new(0, if take then 0 else 1.5, 0),
-		clock = os.clock(),
-	})
+	local frame = take and take.frame
+	if frame and take and take.seen == 1 then
+		figure.show(CFrame.new(ground(now.spot)) * ABOUT * frame.chest, frame.turns)
+	else
+		figure.pose({
+			at = body,
+			drift = body:VectorToObjectSpace(drift),
+			aiming = aiming,
+			tilt = if reveal then reveal.tilt else 0.16,
+			head = if reveal then reveal.head elseif now.kind == "enter" then 0 else nil,
+			watching = target + Vector3.new(0, 1.5, 0),
+			clock = os.clock(),
+		})
+	end
 
 	rim.Brightness = 1.6 * (if take then shownClock else shownPower)
 	rimSpot.WorldPosition = (body * CFrame.new(3, 17, if reveal then 9 else -9)).Position
@@ -1228,9 +1221,10 @@ RunService.PreRender:Connect(function(dt)
 	spot.Angle = math.clamp(math.deg(beam.half) * 2, 10, 120)
 	spot.Brightness = if beam.on then 4 else 0
 	-- The punch clock dims in his light, so the shadow it stands in stays dark.
-	glow.Brightness = if beam.on
-		then 0.28 + 0.65 * spark
-		else (if take then 1.55 else 0.95) + 4 * spark
+	pool.Brightness = 1 + 3 * spark
+	for _, glow in dials do
+		glow.light.Brightness = (if take then 1.55 elseif beam.on then 0.9 else 1.4) + 3 * spark
+	end
 	local strong = if beam.on then 0.05 else 0.008
 	for index, shaft in shafts do
 		shaft.Enabled = beam.on or warning > 0
