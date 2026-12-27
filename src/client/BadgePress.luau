@@ -1,7 +1,9 @@
 -- The badge machine's movement. While the names slide, the flywheel spins up and the press rises,
 -- slowly, as if it held its breath. It falls so that it lands exactly when they stop, stays down for
 -- a moment, and springs back. The new badge comes out hot, with its name on it, and flies to the player.
+local Storage = game:GetService("ReplicatedStorage")
 local TextService = game:GetService("TextService")
+local BodyMoves = require(Storage:WaitForChild("Shared"):WaitForChild("BodyMoves"))
 local BadgeBook = require(script.Parent:WaitForChild("BadgeBook"))
 local Kit = require(script.Parent:WaitForChild("Kit"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
@@ -11,9 +13,11 @@ local BadgePress = {}
 -- In seconds and studs. `strength` runs from 0 for everyday badges to 1 for the rare half.
 local FALL = 0.085
 local LIFT, LIFT_RARE = 0.28, 0.3
-local HOLD, HOLD_RARE = 0.07, 0.16
+local HOLD, HOLD_RARE = BodyMoves.press.hold, BodyMoves.press.holdRare
 local RISE = 0.42
-local FLY = 0.55
+local WAIT, FLY = BodyMoves.press.wait, BodyMoves.press.fly
+-- How large the badge still is in the player's hand.
+local HELD = 0.45
 -- How far the eye turns, in radians: down, up and to the sides.
 local LOOK_DOWN, LOOK_UP, LOOK_SIDE = math.rad(60), math.rad(30), math.rad(30)
 local HOT = Color3.fromRGB(255, 150, 60)
@@ -73,6 +77,10 @@ function BadgePress.new(room: Instance)
 		copy.CastShadow = false
 		copy.Parent = machine
 		table.insert(flying, { part = copy, at = item.at })
+	end
+	local flyingSizes: { Vector3 } = {}
+	for index, item in flying do
+		flyingSizes[index] = item.part.Size
 	end
 	local face = flying[2].part
 	local paper = face.Color
@@ -151,7 +159,7 @@ function BadgePress.new(room: Instance)
 			started = os.clock(),
 			stops = stops,
 			hit = 0,
-			pace = math.clamp(seconds / 2, 0.45, 1),
+			pace = BodyMoves.pace(seconds),
 			strength = strength,
 			color = BadgeBook.color(key),
 			name = name,
@@ -217,18 +225,30 @@ function BadgePress.new(room: Instance)
 		return where
 	end
 
-	-- Out from under the press, up, and into the player.
-	local function fly(at: Stroke, since: number, heart: Vector3?)
-		local start = (HOLD + HOLD_RARE * at.strength) + 0.1 * at.pace
+	-- Out from under the press, up, and into the player's hand, which holds it for a while.
+	local function fly(at: Stroke, since: number, heart: Vector3?, held: CFrame?)
+		local start = (HOLD + HOLD_RARE * at.strength) + WAIT * at.pace
 		local k = (since - start) / (FLY * at.pace)
-		local gone = k >= 1 or heart == nil
+		local inHand = k >= 1 and held ~= nil
+		local gone = not inHand and (k >= 1 or heart == nil)
 		hide(flying, gone)
 		writing.Enabled = not gone
 		-- The next blank drops in once the tray is free.
 		local drop = (since - start - FLY * at.pace * 0.45) / 0.14
 		hide(blank, drop < 0)
 		place(blank, Vector3.new(0, 0.3 * (1 - smooth(drop)), 0))
-		if not gone and heart then
+		-- It shrinks and turns into the hand on the last part of the way.
+		local catching = if held then smooth((k - 0.55) / 0.45) else 0
+		local size = 1 + (HELD - 1) * catching
+		for index, item in flying do
+			item.part.Size = flyingSizes[index] * size
+		end
+		if inHand and held then
+			for _, item in flying do
+				local offset = CFrame.new(trayAt):ToObjectSpace(item.at)
+				item.part.CFrame = held * (offset.Rotation + offset.Position * size)
+			end
+		elseif not gone and heart then
 			local from = trayAt
 			local up = from + Vector3.new(0, 1.3, 6)
 			local t = math.clamp(k, 0, 1)
@@ -239,8 +259,12 @@ function BadgePress.new(room: Instance)
 			local flat = CFrame.new(spot)
 			local shown = CFrame.fromMatrix(spot, eyes.RightVector, -eyes.LookVector)
 			local turn = flat:Lerp(shown, smooth(t * 2.2))
+			if held then
+				turn = turn:Lerp(held.Rotation + spot, catching)
+			end
 			for _, item in flying do
-				item.part.CFrame = turn * CFrame.new(trayAt):ToObjectSpace(item.at)
+				local offset = CFrame.new(trayAt):ToObjectSpace(item.at)
+				item.part.CFrame = turn * (offset.Rotation + offset.Position * size)
 			end
 			local heat = math.exp(-math.max(since - HOLD, 0) * 5)
 			face.Color = paper:Lerp(at.color, 0.25 + 0.5 * at.strength):Lerp(HOT, heat)
@@ -252,9 +276,15 @@ function BadgePress.new(room: Instance)
 		end
 	end
 
-	-- Moves everything. `watch` is what the eye stares at, `heart` where a badge flies to. Returns
-	-- how far the blow throws the view, in studs.
-	function press.update(now: number, dt: number, watch: Vector3?, heart: Vector3?): number
+	-- Moves everything. `watch` is what the eye stares at, `heart` where a badge flies to, and `held`
+	-- where a caught one is while the hand has it. Returns how far the blow throws the view, in studs.
+	function press.update(
+		now: number,
+		dt: number,
+		watch: Vector3?,
+		heart: Vector3?,
+		held: CFrame?
+	): number
 		local at = struck
 		local kick, blow = 0, 0
 		if at or winding then
@@ -262,7 +292,7 @@ function BadgePress.new(room: Instance)
 		end
 		if at then
 			local since = now - at.hit
-			fly(at, since, heart)
+			fly(at, since, heart, held)
 			blow = math.exp(-since * 4) * (0.12 + 0.88 * at.strength)
 			local swing = math.exp(-since * 10) * math.cos(since * 42)
 			kick = -(0.07 + 0.45 * at.strength) * swing
@@ -270,7 +300,8 @@ function BadgePress.new(room: Instance)
 			place(frame, Vector3.new(0, -(0.03 + 0.06 * at.strength) * swing, 0))
 			light.Color = calm.color:Lerp(at.color, math.min(blow * at.strength * 1.3, 1))
 			light.Brightness = calm.brightness * (1 + 1.3 * blow)
-			if since > 1.6 then
+			if since > 1.6 and not held then
+				fly(at, since, nil, nil)
 				struck = nil
 				place(frame, Vector3.zero)
 				light.Color, light.Brightness = calm.color, calm.brightness

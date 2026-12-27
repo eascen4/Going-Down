@@ -622,9 +622,9 @@ return table.freeze({
 			-- A change needs this long to get ready, and blends over the end of the bar before it.
 			lead = 0.35,
 			blend = 0.16,
-			-- How long it takes to die: with the lights, under the last bells, and when you lose.
+			-- How long it takes to die: with the lights, under the ending's recording, and when you lose.
 			lights = 0.4,
-			last = 0.5,
+			last = 0.4,
 			lost = 2,
 		},
 	},

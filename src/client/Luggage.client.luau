@@ -4,12 +4,14 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Storage = game:GetService("ReplicatedStorage")
 local Balance = require(Storage:WaitForChild("Shared"):WaitForChild("Balance"))
+local BodyMoves = require(Storage.Shared:WaitForChild("BodyMoves"))
 local CaseMotion = require(Storage.Shared:WaitForChild("CaseMotion"))
 local FloorThree = require(Storage.Shared:WaitForChild("FloorThree"))
 local Moves = require(Storage.Shared:WaitForChild("Moves"))
-local rig = require(script.Parent:WaitForChild("Rig"))
 local Belongings = require(script.Parent:WaitForChild("Belongings"))
+local Bodies = require(script.Parent:WaitForChild("Bodies"))
 local CaseModel = require(script.Parent:WaitForChild("CaseModel"))
+local Clips = require(script.Parent:WaitForChild("Clips"))
 local Popups = require(script.Parent:WaitForChild("Popups"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
 local arrived = Storage:WaitForChild("LuggageArrived") :: RemoteEvent
@@ -561,45 +563,138 @@ end
 
 -- The wrench, held in the right hand ----------------------------------------------------------------
 local RepairWrench = require(script.Parent:WaitForChild("RepairWrench"))
-local wrench = RepairWrench.build()
-local busy = 0
+local standing, running = Clips.get("CarryIdle"), Clips.get("CarryWalk")
+local swingClips = {
+	Right = Clips.get("WrenchRight"),
+	Overhead = Clips.get("WrenchOverhead"),
+	Trunk = Clips.get("WrenchTrunk"),
+}
+-- Studs that the recorded run covers in one round of its frames.
+local STRIDE = 16 * running.frames / running.fps
+type Carrier = {
+	wrench: Model,
+	-- The wrench's turn in the hand, in degrees, and the last frame it was carried in.
+	yaw: number,
+	seen: number,
+	stood: number,
+	ran: number,
+	-- From 0, standing, to 1, running; and how much the legs follow the recording.
+	pace: number,
+	legs: number,
+	count: number,
+	-- Seconds since the last swing began, which one it is, and how far to the left it goes, in degrees.
+	age: number,
+	clip: Clips.Clip,
+	twist: number,
+}
+local carriers: { [Player]: Carrier } = {}
+local tick = 0
+local function carrierOf(whose: Player): Carrier
+	local carrier = carriers[whose]
+	if not carrier then
+		carrier = {
+			wrench = RepairWrench.build(),
+			yaw = standing.yaw[1],
+			seen = 0,
+			stood = 0,
+			ran = 0,
+			pace = 0,
+			legs = 0,
+			count = 0,
+			age = 9,
+			clip = swingClips.Right,
+			twist = 0,
+		}
+		carriers[whose] = carrier
+	end
+	return carrier
+end
+Players.PlayerRemoving:Connect(function(whose)
+	if carriers[whose] then
+		carriers[whose].wrench:Destroy()
+		carriers[whose] = nil
+	end
+end)
+local function swingAt(whose: Player, hits: { FloorThree.Hit })
+	local who = Bodies.of(whose)
+	if not who then
+		return
+	end
+	local carrier, at = carrierOf(whose), who.root.Position
+	local hit = BodyMoves.aim(hits, at.X, at.Z)
+	if hit then
+		carrier.count += 1
+		carrier.clip = swingClips[BodyMoves.swing(carrier.count, hit.kind == "trunk")]
+		carrier.age = 0
+		local to = who.root.CFrame:PointToObjectSpace(Vector3.new(hit.x, at.Y, hit.z))
+		carrier.twist = math.clamp(math.deg(math.atan2(-to.X, -to.Z)), -65, 65)
+	end
+end
+Bodies.hear("swing", swingAt)
 
-local swingAge, twist, twistGoal = 9, 0, 0
-local actor: Model? = nil
-local bend: ((string, number, number, number, number?) -> ())? = nil
 local function ease(a: number, b: number, t: number): number
 	local k = math.clamp((t - a) / (b - a), 0, 1)
 	return k * k * (3 - 2 * k)
 end
-RunService.PreSimulation:Connect(function(dt)
-	local character = player.Character
-	if not character or not here() or not rootNow() then
-		return
+Bodies.add("carry", 40, function(who, dt)
+	if who.floor ~= 3 then
+		return nil
 	end
-	if actor ~= character then
-		actor, bend = character, rig(character)
+	local carrier = carrierOf(who.player)
+	carrier.seen = tick
+	local quick = math.min(1, dt * 10)
+	carrier.age += dt
+	carrier.stood += dt
+	carrier.ran += who.speed * dt / (STRIDE * who.skeleton.size)
+	carrier.pace += (math.clamp(who.speed / 8, 0, 1) - carrier.pace) * quick
+	-- In the air, or stepping sideways, the legs do what Roblox makes them do.
+	local along = who.root.AssemblyLinearVelocity:Dot(who.root.CFrame.LookVector)
+	local free = not who.grounded or (who.speed > 2 and along < who.speed * 0.7)
+	carrier.legs += ((if free then 0 else 1) - carrier.legs) * quick
+	local pose = Clips.mix(
+		Clips.pose(standing, carrier.stood * standing.fps, true),
+		Clips.pose(running, carrier.ran * running.frames, true),
+		carrier.pace
+	)
+	carrier.yaw = standing.yaw[1]
+	local clip, frame = carrier.clip, carrier.age * carrier.clip.fps
+	local key, blend = "carry", 0.15
+	if frame <= clip.frames - 1 then
+		-- Running, only the upper body swings. It turns to what it hits, on top of the hips.
+		local swing = Clips.pose(clip, frame, false)
+		local hips = pose.Root:Lerp(swing.Root, 1 - carrier.pace).Rotation
+		local turn = math.rad(carrier.twist)
+			* ease(0, 0.12, carrier.age)
+			* (1 - ease(0.36, 0.55, carrier.age))
+		local mixed: Clips.Pose = {}
+		for joint, at in pose do
+			local upper = joint == "Waist"
+				or joint == "Neck"
+				or string.find(joint, "Shoulder") ~= nil
+				or string.find(joint, "Elbow") ~= nil
+				or string.find(joint, "Wrist") ~= nil
+			mixed[joint] = at:Lerp(swing[joint], if upper then 1 else 1 - carrier.pace)
+		end
+		mixed.Waist = hips:Inverse() * CFrame.Angles(0, turn, 0) * hips * mixed.Waist
+		pose = mixed
+		carrier.yaw = Clips.number(clip.yaw, frame)
+		key, blend = `swing{carrier.count}`, 0.05
 	end
-	swingAge += dt
-	twist += (twistGoal - twist) * math.min(1, dt * 16)
-	local pose = bend
-	if not pose then
-		return
-	end
-	local up = ease(0, rules.windUp * 0.55, swingAge)
-	local down = ease(rules.windUp * 0.6, rules.windUp, swingAge) ^ 2
-	local rest = ease(rules.windUp + 0.12, rules.windUp + 0.34, swingAge)
-	busy = up * (1 - rest)
-	-- Between swings the wrench is carried low, in front.
-	local arm = 24 + 146 * up - 128 * down - 18 * rest
-	pose("RightShoulder", arm, 0, 0, 0.55 + 0.45 * busy)
-	pose("RightElbow", 34 + 26 * up - 46 * down + 20 * rest, 0, 0, 0.55 + 0.45 * busy)
-	pose("RightWrist", 10 * up - 48 * down + 38 * rest, 0, 0)
-	if busy > 0.01 then
-		pose("LeftShoulder", 30 + 60 * up - 62 * down, 0, -14, busy)
-		pose("LeftElbow", 40, 0, 0, busy)
-		pose("Waist", 12 * up - 34 * down, twist, 0, busy)
-	end
+	return { key = key, blend = blend, pose = pose, lower = carrier.legs, upper = 1 }
 end)
+
+-- After the bodies have moved, so it never trails behind the hand.
+local function drawWrenches()
+	tick += 1
+	for whose, carrier in carriers do
+		local who = Bodies.of(whose)
+		local palm = who and carrier.seen >= tick - 1 and who.skeleton.palm("Right")
+		if palm then
+			carrier.wrench:PivotTo(palm * CFrame.Angles(0, math.rad(carrier.yaw), 0))
+		end
+		carrier.wrench.Parent = if palm then folder else nil
+	end
+end
 
 -- Hits --------------------------------------------------------------------------------------------
 local function strike(hits: { FloorThree.Hit })
@@ -679,37 +774,13 @@ local function strike(hits: { FloorThree.Hit })
 end
 
 swung.OnClientEvent:Connect(function(hits: { FloorThree.Hit })
-	local root = rootNow()
-	swingAge = 0
-	-- Turn the body toward the nearest case in the swing.
-	local nearest = math.huge
-	for _, hit in hits do
-		local bag = bags[hit.id]
-		if bag and root then
-			local away = root.CFrame:PointToObjectSpace(bag.rest.Position)
-			if away.Magnitude < nearest then
-				nearest = away.Magnitude
-				twistGoal = math.clamp(math.deg(math.atan2(-away.X, -away.Z)), -65, 65)
-			end
-		end
-	end
+	swingAt(player, hits)
 	task.delay(rules.windUp, strike, hits)
 end)
 
 RunService.PreRender:Connect(function(dt)
 	local root = if here() then rootNow() else nil
-	local character = player.Character
-	local hand = character
-		and (character:FindFirstChild("RightHand") or character:FindFirstChild("Right Arm"))
-	if root and hand and hand:IsA("BasePart") then
-		local palm = hand.CFrame * CFrame.new(0, -hand.Size.Y * 0.2, 0)
-		wrench:PivotTo(palm * CFrame.Angles(0, RepairWrench.carryYaw(busy), 0))
-		if not wrench.Parent then
-			wrench.Parent = folder
-		end
-	elseif wrench.Parent then
-		wrench.Parent = nil
-	end
+	drawWrenches()
 
 	pulse = math.max(0, pulse - dt * 1.2)
 	waveAge += dt

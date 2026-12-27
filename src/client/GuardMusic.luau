@@ -63,18 +63,6 @@ function GuardMusic.fade(seconds: number, from: number?)
 	end
 end
 
--- The ending, on the clock's next tick.
-function GuardMusic.finish(name: string)
-	local now = SoundService:GetMixerTime()
-	local at = now + (if current then Waltz.tick(rules, current.name, now - current.zero) else 0.05)
-	GuardMusic.fade(rules.last, at)
-	local voice = Sounds.voice(name)
-	voice:Stop()
-	voice.TimePosition = 0
-	voice.Volume = 1
-	voice:Play(at)
-end
-
 function GuardMusic.duck(decibels: number, seconds: number)
 	local now = os.clock()
 	quieter = if now < quietUntil then math.max(quieter, decibels) else decibels
