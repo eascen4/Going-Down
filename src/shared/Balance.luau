@@ -648,9 +648,9 @@ return table.freeze({
 		-- The shares of the repair where the next step starts, and where you win.
 		marks = { 1 / 3, 2 / 3, 1 },
 
-		-- His entrance, a scene from Blender, so these can't change without it. The giant clock ticks
-		-- once every `tick` until the elevator's doors shut. The waltz starts with the last shot.
-		enter = { seconds = 25, waltz = 21.4, tick = 1.15 },
+		-- His entrance, a scene from Blender with one recording, so these can't change without them.
+		-- The waltz starts with the last shot.
+		enter = { seconds = 25, waltz = 21.4 },
 		-- How long the end stays on screen before the next try.
 		lostSeconds = 3,
 		wonSeconds = 7,

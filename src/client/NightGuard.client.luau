@@ -866,10 +866,9 @@ backlight.Color, backlight.Brightness, backlight.Shadows = rgb(190, 205, 235), 0
 local backlightAt = Instance.new("Attachment")
 backlightAt.Parent = workspace.Terrain
 backlight.Parent = backlightAt
-local ticks = 0
+local enteredFor = 0 -- how far the scene has come
 local function playEntrance(t: number, character: Model?): GuardEntrance.Moment
 	if character and cue("double", true) then
-		ticks = 0
 		entrance.start(character)
 		GuardMusic.fade(0.3)
 	end
@@ -885,34 +884,17 @@ local function playEntrance(t: number, character: Model?): GuardEntrance.Moment
 		-- Exactly where the double stopped, in case they had moved.
 		root.CFrame = CFrame.new(CENTER.X, root.Position.Y, CENTER.Z + moment.frame.numbers.away)
 	end
-	-- Stand-in sounds, until the scene has its own recording. Someone who joins late misses what is past.
+	if cue("recording", not player:GetAttribute("Loading")) then
+		-- One recording for the whole scene, in step with it, also for someone who joins late.
+		Sounds.join("entrance", t)
+	end
+	enteredFor = t
 	local marks = entrance.marks
-	local function now(name: string, at: number): boolean
-		return cue(name, t >= at) and t < at + 0.5
-	end
-	local count = math.floor(math.min(t, marks.thud - 0.1) / rules.enter.tick)
-	if count > ticks then
-		ticks = count
-		Sounds.play("ring", if count % 2 == 0 then 0.5 else 0.44, 1.1)
-	end
-	if now("open", marks.open) or now("close", marks.thud - 1.6) then
-		Sounds.play("doors", 0.8)
-	end
-	if now("thud", marks.thud) then
-		Sounds.play("jam", 0.45, 1)
+	if cue("thud", t >= marks.thud) and t < marks.thud + 0.5 then
 		jolt = 0.6
 	end
-	if now("lit", marks.lit) then
-		Sounds.play("beam", 0.55, 1)
+	if cue("lit", t >= marks.lit) and t < marks.lit + 0.5 then
 		jolt = 0.25
-	end
-	if now("turn", marks.turn) then
-		Sounds.play("guardBreath")
-	end
-	for storey = 1, 4 do
-		if cue(`storey {storey}`, moment.storeys >= storey - 0.5) then
-			Sounds.play("ring", 0.62 + storey * 0.05, 0.9)
-		end
 	end
 	return moment
 end
@@ -1094,6 +1076,9 @@ RunService.PreRender:Connect(function(dt)
 	else
 		-- After the entrance the view goes on from its last picture, also when it was skipped.
 		local ended = entrance.stop()
+		if ended and enteredFor < rules.enter.seconds - 0.5 then
+			Sounds.stop("entrance") -- skipped; otherwise its last echo rings out
+		end
 		hold(false, ground(guard), if ended then entrance.ending else nil)
 		power = 1
 		blinding.BackgroundTransparency = 1

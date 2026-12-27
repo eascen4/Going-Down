@@ -58,6 +58,7 @@ local clips: { [string]: Clip } = {
 	["lap-2"] = { asset = 133175392370824, volume = 1, voices = 1, fight = true, music = true },
 	["lap-3"] = { asset = 138105118716138, volume = 1, voices = 1, fight = true, music = true },
 	six = { asset = 128108243100131, volume = 1, voices = 1, fight = true },
+	entrance = { asset = 130114047888915, volume = 1, voices = 1, fight = true },
 	blackout = { asset = 96293022518216, volume = 1, voices = 1, fight = true },
 	marks = { asset = 134317664120009, volume = 0.89, voices = 1, fight = true },
 	ring = { asset = 118288959016645, volume = 0.89, voices = 5, fight = true },
@@ -139,6 +140,12 @@ function Sounds.hush()
 				voice:Stop()
 			end
 		end
+	end
+end
+
+function Sounds.stop(name: string)
+	for _, voice in voices[name] do
+		voice:Stop()
 	end
 end
 
