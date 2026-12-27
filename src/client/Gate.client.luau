@@ -12,6 +12,9 @@ local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
 local T = Balance.gate
 local FLOOR = Balance.floorThree.room.bottom
+local BACK = Balance.floorThree.room.back
+-- The scene was staged with the gate at -24. Everything around it moves with the gate.
+local MOVED = BACK + 24
 local rgb = Color3.fromRGB
 
 local room = workspace:WaitForChild("FloorThree")
@@ -22,6 +25,10 @@ local lamp = behind:WaitForChild("FarLamp") :: BasePart
 local lampLight = lamp:WaitForChild("PointLight") :: PointLight
 
 local function above(x: number, up: number, z: number): Vector3
+	return Vector3.new(x, FLOOR + up, z + MOVED)
+end
+-- The same, for the elevator, which stays where it is.
+local function atCar(x: number, up: number, z: number): Vector3
 	return Vector3.new(x, FLOOR + up, z)
 end
 -- From 0 to 1 over some seconds, slow at both ends.
@@ -40,7 +47,7 @@ local function killLamp()
 end
 
 -- It opens away from the room, on the hinges at its left.
-local hinge = CFrame.new(-3.2, FLOOR, -24)
+local hinge = CFrame.new(-3.2, FLOOR, BACK)
 local gateRest = hinge:ToObjectSpace(gate:GetPivot())
 local function swing(open: number)
 	gate:PivotTo(hinge * CFrame.Angles(0, math.rad(102) * open, 0) * gateRest)
@@ -110,12 +117,12 @@ local views: { View } = {
 		-- What the player sees through the mesh.
 		from = T.leaves,
 		fov = 40,
-		zoom = 17,
+		zoom = 14.5,
 		at = function(t)
 			local k = smooth(T.leaves, T.black - T.leaves, t)
 			return CFrame.lookAt(
 				above(0, 6.4, mix(-34, -32.4, k)),
-				above(0.1, mix(4.6, 3.6, k), 20)
+				atCar(0.1, mix(4.6, 3.6, k), 20)
 			)
 		end,
 	},
@@ -131,7 +138,7 @@ local function viewAt(t: number): View
 end
 
 -- The sweeper: beside the player, past them, and into the elevator, where it turns around.
-local BOARD = T.leaves + 5
+local BOARD = T.ding
 local function walker(t: number): (CFrame, number)
 	if t < T.passes then
 		return CFrame.lookAt(BESIDE, BESIDE + Vector3.zAxis), 0
@@ -141,7 +148,7 @@ local function walker(t: number): (CFrame, number)
 	end
 	local z = math.min(25.5, 25.5 - (BOARD - t) * T.pace)
 	local turn = smooth(BOARD, 0.8, t)
-	return CFrame.new(above(0.2, 0, z)) * CFrame.Angles(0, math.pi * (1 - turn), 0),
+	return CFrame.new(atCar(0.2, 0, z)) * CFrame.Angles(0, math.pi * (1 - turn), 0),
 		if t < BOARD then T.pace else 0
 end
 
@@ -414,7 +421,7 @@ local function play(started: number)
 			local part = item.light.Parent :: BasePart
 			local stretch = #stretchEnds
 			for index = #stretchEnds, 1, -1 do
-				if part.Position.Z < stretchEnds[index] then
+				if part.Position.Z < stretchEnds[index] + MOVED then
 					stretch = index
 				end
 			end
