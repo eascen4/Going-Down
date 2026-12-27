@@ -70,3 +70,9 @@ The clips are in `C:/Users/easce/Projects/Improvement&Research/references/going-
   - A wall lists all 18 titles with odds, from common to 1 in 10 million, and how many you have. A board sells Title Luck (20 levels) and Roll Speed (8 levels).
   - Rarer titles give bigger boosts, and you equip your best ones from the inventory. Equipped titles show over your head with their odds.
   - It sells two things for Robux: Title Master (639: 1.5 times luck, one more equip slot, 1.5 times faster rolls) and Roll Anywhere (45). Both are planned for ours later; see `LATER.md`.
+- **Titles inventory, for putting badges on** (user's second clip, 26 December 2026; still frames only). Both clips are in the folder above, as `depth-titles-rolling.mp4` and `depth-titles-inventory.mp4`.
+  - An Inventory button on the left of the screen opens it anywhere. Each title is a card with its name in color, its boosts, its odds and "Tap to equip". Equipped cards turn gold.
+  - A bar along the top names the equipped titles, two at once here, with their boosts together. "Unequip All" sits at the bottom left.
+  - Common titles boost one or two currencies a little; rarer ones boost more currencies by far more. The first room's go from 1.7 times cash to 32 times cash and 5.7 times worms.
+  - Titles are grouped in tabs by set. Ones not found show "???", "Bonus hidden" and their odds.
+  - A side panel counts titles found, 94 of 252. Every title found adds 2.5% title luck, so a new common one still helps.
