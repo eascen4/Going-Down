@@ -1,6 +1,7 @@
--- The Night Guard's body for the gray test: tall, thin and faceless, posed by a script every frame.
-local rgb = Color3.fromRGB
-local COAT, SKIN, DARK = rgb(58, 68, 88), rgb(206, 208, 204), rgb(30, 34, 44)
+-- The Night Guard's body: the model from Blender, posed joint by joint by a script every frame.
+local Storage = game:GetService("ReplicatedStorage")
+local GuardJoints = require(script.Parent:WaitForChild("GuardJoints"))
+local turn = GuardJoints.turn
 
 export type Pose = {
 	-- Where he floats, and which way he faces.
@@ -11,26 +12,36 @@ export type Pose = {
 	aiming: number,
 	-- 1 while he bends down to the floor.
 	bending: number,
-	-- Where his left hand is, and from 0 to 1 how much it is there instead of hanging.
+	-- Where his left wrist is, and from 0 to 1 how much it is there instead of hanging.
 	hand: Vector3,
 	reaching: number,
+	-- How far his left hand has closed over the punch clock.
+	closing: number,
 	-- Where his right hand lifts the flashlight to in a scene, to shine it at what he looks at.
 	lamp: Vector3?,
 	-- How far his head lies to one side, in radians.
 	tilt: number,
 	-- What he looks at.
 	watching: Vector3,
-	-- 1 is fully there.
-	presence: number,
 	clock: number,
 }
 
 local GuardFigure = {}
 
 local UPPER, LOWER = 4.7, 5.4
--- A joint at `from` whose limb hangs toward `to`.
-local function hang(from: Vector3, to: Vector3): CFrame
-	return CFrame.lookAt(from, to) * CFrame.Angles(math.pi / 2, 0, 0)
+local HIPS = 6.4
+local DOWN = Vector3.new(0, -1, 0)
+local FINGERS = { "Index", "Middle", "Ring", "Little" }
+-- How his left hand lies on top of the punch clock, seen from the way he faces.
+local OVER = turn(math.rad(42), 0, 0)
+	* GuardJoints.convert(
+		CFrame.fromMatrix(Vector3.zero, Vector3.zAxis, Vector3.xAxis, Vector3.yAxis)
+	)
+
+-- This rotation, turned the shortest way until what hangs from it points along `along`.
+local function swing(from: CFrame, along: Vector3): CFrame
+	local rotation = from.Rotation
+	return CFrame.fromRotationBetweenVectors(rotation * DOWN, along.Unit) * rotation
 end
 -- Where the elbow goes when the arm runs from the shoulder to this wrist, bending toward `out`.
 local function elbowFor(shoulder: Vector3, wrist: Vector3, out: Vector3): Vector3
@@ -42,140 +53,196 @@ local function elbowFor(shoulder: Vector3, wrist: Vector3, out: Vector3): Vector
 	return shoulder + straight * before + aside * math.sqrt(math.max(UPPER ^ 2 - before ^ 2, 0))
 end
 
+-- Something loose that hangs: it lags behind, swings past and settles.
+type Loose = { angle: Vector3, speed: Vector3 }
+local function settle(loose: Loose, wish: Vector3, stiff: number, damp: number, dt: number)
+	local steps = math.max(1, math.ceil(dt * 90))
+	local slice = dt / steps
+	for _ = 1, steps do
+		loose.speed += ((wish - loose.angle) * stiff - loose.speed * damp) * slice
+		loose.angle += loose.speed * slice
+	end
+end
+local function loose(): Loose
+	return { angle = Vector3.zero, speed = Vector3.zero }
+end
+
 function GuardFigure.new(parent: Instance)
-	local model = Instance.new("Model")
+	local template = Storage:WaitForChild("NightGuardFigure") :: Model
+	local model = template:Clone()
 	model.Name = "NightGuard"
-	local parts: { BasePart } = {}
-	local function piece(name: string, size: Vector3, color: Color3, round: boolean?): BasePart
-		local part = Instance.new("Part")
-		part.Name = name
-		part.Size = size
-		part.Color = color
-		part.Material = Enum.Material.SmoothPlastic
-		part.Anchored = true
-		part.CanCollide, part.CanTouch, part.CanQuery = false, false, false
-		if round then
-			local mesh = Instance.new("SpecialMesh")
-			mesh.MeshType = Enum.MeshType.Sphere
-			mesh.Parent = part
-		end
-		part.Parent = model
-		table.insert(parts, part)
-		return part
+
+	-- Every joint, and where its piece sits on it.
+	local parts: { [string]: BasePart } = {}
+	local offsets: { [string]: CFrame } = {}
+	local world: { [string]: CFrame } = {}
+	local places: { [string]: CFrame } = {}
+	for _, joint in GuardJoints.list do
+		local on = if joint.parent then world[joint.parent] else CFrame.identity
+		world[joint.name] = on * CFrame.new(joint.place) * joint.rest
+		places[joint.name] = CFrame.new(joint.place)
+		local part = model:FindFirstChild(joint.name) :: BasePart
+		parts[joint.name] = part
+		offsets[joint.name] = world[joint.name]:Inverse() * part.CFrame
 	end
-	local legs = {
-		piece("LeftLeg", Vector3.new(0.75, 6.4, 0.8), DARK),
-		piece("RightLeg", Vector3.new(0.75, 6.4, 0.8), DARK),
-	}
-	local tail = piece("CoatTail", Vector3.new(2.5, 5.6, 1.35), COAT)
-	local chest = piece("Chest", Vector3.new(2.3, 4.9, 1.25), COAT)
-	local shoulders = piece("Shoulders", Vector3.new(4, 0.8, 1.2), COAT)
-	local badge = piece("Badge", Vector3.new(0.4, 0.5, 0.1), rgb(200, 160, 80))
-	local neck = piece("Neck", Vector3.new(0.5, 1.4, 0.5), SKIN)
-	local head = piece("Head", Vector3.new(1.35, 2, 1.4), SKIN, true)
-	local cap = piece("Cap", Vector3.new(1.7, 0.75, 1.7), DARK)
-	local brim = piece("Brim", Vector3.new(1.7, 0.12, 2.5), DARK)
-	local arms = {}
-	for side = -1, 1, 2 do
-		arms[side] = {
-			upper = piece("UpperArm", Vector3.new(0.6, 4.8, 0.65), COAT),
-			lower = piece("LowerArm", Vector3.new(0.5, 5, 0.55), COAT),
-			hand = piece("Hand", Vector3.new(0.45, 1.5, 0.3), SKIN),
-		}
-	end
-	local torch = piece("Torch", Vector3.new(0.6, 0.6, 2.2), DARK)
-	local lens = piece("Lens", Vector3.new(0.9, 0.9, 0.3), rgb(255, 226, 160))
-	lens.Material = Enum.Material.Neon
+	local lens = parts.Lens
+	-- The light itself, at the lens and pointing out of it.
+	local lamp = Instance.new("Part")
+	lamp.Name = "Lamp"
+	lamp.Size = Vector3.new(0.1, 0.1, 0.1)
+	lamp.Transparency = 1
+	lamp.Anchored = true
+	lamp.CanCollide, lamp.CanTouch, lamp.CanQuery = false, false, false
+	lamp.Parent = model
 	model.Parent = parent
 
 	local turned = CFrame.identity
-	local figure = { model = model, lens = lens, leftHand = CFrame.identity }
+	local coat, keys = loose(), loose()
+	local singles: { [string]: Loose } =
+		{ KeyMaster = loose(), KeyRoom = loose(), KeyService = loose() }
+	local before = 0
+	local figure = { model = model, lens = lens, lamp = lamp }
 
 	function figure.pose(pose: Pose)
-		local drift = pose.drift
-		local bob = math.sin(pose.clock * 1.3) * 0.25
-		local bend = pose.bending
+		local dt = math.clamp(pose.clock - before, 0, 0.1)
+		before = pose.clock
+		local clock, drift, bend = pose.clock, pose.drift, pose.bending
+		-- Rotations set here replace a joint's own; the rest keep theirs.
+		local set: { [string]: CFrame } = {}
+		-- Whole places in the world, for what doesn't simply follow its parent.
+		local fixed: { [string]: CFrame } = {}
+
 		-- He leans into the way he moves, and everything loose trails behind.
 		local leanX = math.clamp(drift.Z * 0.012, -0.4, 0.4)
 		local leanZ = math.clamp(-drift.X * 0.01, -0.35, 0.35)
-		local hips = pose.at * CFrame.new(0, 6.4 + bob - bend * 1.6, 0)
+		local bob = math.sin(clock * 1.3) * 0.2 + 0.15
+		local hips = pose.at * CFrame.new(0, HIPS + bob - bend * 1.6, 0)
 		local body = hips * CFrame.Angles(leanX - bend * 1.15, 0, leanZ)
-		local trail = CFrame.Angles(-leanX * 1.7, 0, -leanZ * 1.7)
-		for index, leg in legs do
-			local side = if index == 1 then -1 else 1
-			local swing = math.sin(pose.clock * 1.1 + index) * 0.05
-			leg.CFrame = hips
-				* CFrame.new(side * 0.55, 0, bend * 0.8)
-				* trail
-				* CFrame.Angles(swing, 0, 0)
-				* CFrame.new(0, -3.2, 0)
+		fixed.Chest = body
+
+		local trail = Vector3.new(
+			math.clamp(drift.Z * 0.016, -0.6, 0.6),
+			0,
+			math.clamp(-drift.X * 0.014, -0.5, 0.5)
+		)
+		settle(coat, trail, 38, 5, dt)
+		settle(keys, trail * 1.4, 60, 2.6, dt)
+		local flare = 0.03 + math.min(drift.Magnitude * 0.003, 0.12)
+		for index, name in
+			{ "CoatTailFrontLeft", "CoatTailFrontRight", "CoatTailBackLeft", "CoatTailBackRight" }
+		do
+			local side = if index % 2 == 1 then -1 else 1
+			local front = if index <= 2 then 1 else -1
+			local ripple = math.sin(clock * 1.7 + index * 1.9) * (0.015 + flare * 0.25)
+			fixed[name] = hips
+				* CFrame.Angles(
+					coat.angle.X + front * flare + ripple,
+					0,
+					coat.angle.Z + side * flare * 0.7
+				)
 		end
-		tail.CFrame = hips * trail * CFrame.new(0, -1.9, 0)
-		chest.CFrame = body * CFrame.new(0, 2.7, 0)
-		shoulders.CFrame = body * CFrame.new(0, 5.1, 0)
-		badge.CFrame = body * CFrame.new(-0.6, 4, -0.66)
-		local collar = body * CFrame.new(0, 5.4, 0)
-		neck.CFrame = collar * CFrame.new(0, 0.6, 0)
+		for index, name in { "LeftLeg", "RightLeg" } do
+			local sway = math.sin(clock * 1.1 + index) * 0.04
+			fixed[name] = hips
+				* places[name]
+				* CFrame.Angles(coat.angle.X * 0.7 - bend * 0.9 + sway, 0, coat.angle.Z * 0.7)
+		end
+		-- The keys hang straight down whatever he does, but never into the coat.
+		local ring = body * places.Keys
+		local out = math.max(keys.angle.X, coat.angle.X + flare)
+		fixed.Keys = CFrame.new(ring.Position)
+			* pose.at.Rotation
+			* CFrame.Angles(out, 0, keys.angle.Z)
+		local stiff = 70
+		for name, single in singles do
+			settle(single, keys.angle - keys.speed * 0.05, stiff, 2, dt)
+			stiff += 26
+			local apart = single.angle - keys.angle
+			set[name] = CFrame.Angles(math.max(apart.X, -0.05), 0, apart.Z)
+		end
+
 		-- The head turns a little later than the body, tilted to one side.
-		local top = collar * CFrame.new(0, 1.9, 0)
+		local top = body * CFrame.new(0, 7.3, 0)
 		local look = top:PointToObjectSpace(pose.watching)
 		local yaw = math.clamp(math.atan2(-look.X, -look.Z), -1.5, 1.5)
 		local pitch = math.clamp(math.atan2(look.Y, math.sqrt(look.X ^ 2 + look.Z ^ 2)), -0.7, 0.5)
-		turned = turned:Lerp(CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, pose.tilt), 0.07)
-		local face = top * turned
-		head.CFrame = face
-		cap.CFrame = face * CFrame.new(0, 0.95, 0.05)
-		brim.CFrame = face * CFrame.new(0, 0.6, -0.4)
+		turned = turned:Lerp(
+			CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, pose.tilt),
+			1 - math.exp(-dt * 4.4)
+		)
+		set.Neck = CFrame.new():Lerp(turned, 0.35)
+		set.Head = set.Neck:Inverse() * turned
+
+		-- The arms hang and trail, until a hand has somewhere to be.
 		for side = -1, 1, 2 do
-			local arm = arms[side]
-			local lift, fold = 0.08 + math.sin(pose.clock * 0.9 + side) * 0.05, 0.12
-			if side == 1 then
-				lift += pose.aiming * 1.25
-				fold += pose.aiming * 0.15
-			end
-			lift += bend * 1.3
-			local shoulder = body
-				* CFrame.new(side * 2, 5.1, 0)
-				* CFrame.Angles(lift - leanX * 1.4, 0, side * 0.07 - leanZ * 1.4)
-			-- The left arm comes down from above; the right lifts the light from below.
-			local wrists = if side == -1 then pose.hand else pose.lamp
-			local held = if side == -1 then pose.reaching else pose.aiming
-			local bent = nil :: Vector3?
-			if wrists and held > 0 then
-				bent = elbowFor(
-					shoulder.Position,
-					wrists,
-					if side == -1
-						then body.UpVector - body.RightVector * 0.6
-						else body.RightVector * 0.6 - body.UpVector
+			local name = if side == -1 then "Left" else "Right"
+			local shoulder = body * places[name .. "UpperArm"]
+			local idle = math.sin(clock * 0.9 + side) * 0.04
+			local upper = shoulder
+				* CFrame.Angles(
+					idle + 0.21 * -1 + coat.angle.X * 0.5 - leanX + bend,
+					0,
+					side * (0.06 + flare) + coat.angle.Z * 0.6 - leanZ
 				)
+			local lower = upper * CFrame.new(0, -UPPER, 0) * CFrame.Angles(0.6 + idle, 0, 0)
+			local wrist: Vector3?, held, toward = nil, 0, Vector3.zero
+			if side == -1 then
+				if pose.reaching > 0 then
+					-- From above, elbow high.
+					wrist, held = pose.hand, pose.reaching
+					toward = body.UpVector - body.RightVector * 0.6
+				end
+			elseif pose.aiming > 0.001 then
+				-- The elbow goes up and out, and the forearm hangs from it with the light.
+				wrist = pose.lamp or (shoulder * CFrame.new(1.3, -2.6, -4.6)).Position
+				held = pose.aiming
+				toward = body.UpVector + body.RightVector * 0.8
 			end
-			if bent and wrists then
-				shoulder = shoulder:Lerp(hang(shoulder.Position, bent), held)
+			if wrist then
+				local elbow = elbowFor(shoulder.Position, wrist, toward)
+				local bent = swing(upper, elbow - shoulder.Position)
+				upper = upper:Lerp(CFrame.new(shoulder.Position) * bent, held)
+				local joint = (upper * CFrame.new(0, -UPPER, 0)).Position
+				local fore = swing(lower, wrist - joint)
+				lower = CFrame.new(joint) * lower.Rotation:Lerp(fore, held)
 			end
-			arm.upper.CFrame = shoulder * CFrame.new(0, -2.4, 0)
-			local elbow = shoulder * CFrame.new(0, -UPPER, 0) * CFrame.Angles(fold, 0, 0)
-			if bent and wrists then
-				elbow = elbow:Lerp(hang(elbow.Position, wrists), held)
-			end
-			arm.lower.CFrame = elbow * CFrame.new(0, -2.4, 0)
-			local wrist = elbow * CFrame.new(0, -LOWER, 0)
-			arm.hand.CFrame = wrist
-			if side == 1 then
-				local grip = wrist * CFrame.new(0, -0.5, 0) * CFrame.Angles(-math.pi / 2, 0, 0)
-				-- When he aims, the light points level instead of along the arm.
-				local level = if pose.lamp
-					then CFrame.lookAt(grip.Position, pose.watching)
-					else CFrame.new(grip.Position) * pose.at.Rotation
-				torch.CFrame = grip:Lerp(level, pose.aiming)
-				lens.CFrame = torch.CFrame * CFrame.new(0, 0, -1.2)
+			fixed[name .. "UpperArm"], fixed[name .. "LowerArm"] = upper, lower
+			local palm = lower * places[name .. "Palm"]
+			if side == -1 then
+				local hang = palm * turn(0.087, 0, 0.401)
+				local over = CFrame.new(palm.Position) * pose.at.Rotation * OVER
+				fixed.LeftPalm = hang:Lerp(over, pose.reaching)
+				for index, finger in FINGERS do
+					local slow = math.sin(clock * 0.8 + index * 0.9) * 0.07
+					local rest = turn((index - 2.5) * 0.06, 0.1 + index * 0.05 + slow, 0)
+					local open = turn((index - 2.5) * 0.21, 0.02 * index - 0.12 + slow, 0)
+					local shut = turn((index - 2.5) * 0.122, math.rad(34 + 2 * index), 0)
+					set["Left" .. finger] = rest:Lerp(open, pose.reaching):Lerp(shut, pose.closing)
+					set["Left" .. finger .. "Tip"] = turn(0, 0.24 + index * 0.05 + slow, 0)
+				end
+				set.LeftThumb = turn(-0.367, 0.419, 0):Lerp(
+					turn(-0.94, 0.44, 0),
+					math.max(pose.reaching, pose.closing)
+				)
 			else
-				figure.leftHand = wrist * CFrame.new(0, -1, 0)
+				-- Hanging, his light lies loosely toward the floor; aiming, it points level.
+				local hang = palm * turn(math.rad(71), 0, math.rad(-34)) * turn(0, math.rad(41), 0)
+				local ahead = if pose.lamp
+					then pose.watching - palm.Position
+					else (pose.at.Rotation * CFrame.Angles(-0.1, 0, 0)).LookVector
+				local level = CFrame.lookAlong(palm.Position, ahead, -(lower.Rotation * DOWN))
+				fixed.RightPalm = hang:Lerp(level, pose.aiming)
 			end
 		end
-		for _, part in parts do
-			part.Transparency = 1 - pose.presence
+
+		for _, joint in GuardJoints.list do
+			local name = joint.name
+			local at = fixed[name]
+				or (world[joint.parent :: string] * places[name] * (set[name] or joint.rest))
+			world[name] = at
+			parts[name].CFrame = at * offsets[name]
 		end
+		lamp.CFrame = world.Lens * CFrame.new(0, 0, -0.15)
 	end
 
 	return figure

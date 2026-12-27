@@ -75,48 +75,58 @@ local function turnClock(progress: number)
 end
 
 -- The light on the floor -----------------------------------------------------------------------------
--- A fan of thin triangles, cut off where a pillar stands, so what is dark is safe.
-local FAR, EPS = 118, 0.0008
-local sheets: { WedgePart } = {}
+-- A fan of flat rays, cut off where a pillar stands, so what is dark is safe. It grows faint toward
+-- its own edges, on the lit side only.
+local FAR, SOFT = 118, math.rad(1.4)
+local WIDEST, THINNEST, STEPS = math.rad(2.5), 0.0015, 7
+type Ray = { beam: Beam, from: Attachment, to: Attachment }
+local rays: { Ray } = {}
 local used = 0
-local function sheet(size: Vector3, at: CFrame)
+-- `clear` is how see-through a ray is, and `past` the same from `split` studs on, behind a pillar.
+local function castRay(
+	guard: Vector3,
+	angle: number,
+	half: number,
+	long: number,
+	clear: number,
+	split: number,
+	past: number,
+	color: Color3
+)
 	used += 1
-	local wedge = sheets[used]
-	if not wedge then
-		wedge = Instance.new("WedgePart")
-		wedge.Name = "Light"
-		wedge.Material = Enum.Material.Neon
-		wedge.Anchored = true
-		wedge.CastShadow = false
-		wedge.CanCollide, wedge.CanTouch, wedge.CanQuery = false, false, false
-		wedge.Parent = folder
-		sheets[used] = wedge
+	local ray = rays[used]
+	if not ray then
+		local from, to = Instance.new("Attachment"), Instance.new("Attachment")
+		from.Parent, to.Parent = workspace.Terrain, workspace.Terrain
+		local beam = Instance.new("Beam")
+		beam.Name = "Light"
+		beam.Attachment0, beam.Attachment1 = from, to
+		beam.FaceCamera = false
+		beam.LightEmission, beam.LightInfluence = 0.6, 0
+		beam.Segments = 24
+		beam.Parent = folder
+		ray = { beam = beam, from = from, to = to }
+		rays[used] = ray
 	end
-	wedge.Size, wedge.CFrame = size, at
-end
-local function triangle(a: Vector3, b: Vector3, c: Vector3)
-	local ab, ac, bc = b - a, c - a, c - b
-	if ab.Magnitude > ac.Magnitude and ab.Magnitude > bc.Magnitude then
-		a, c = c, a
-	elseif ac.Magnitude > bc.Magnitude then
-		a, b = b, a
-	end
-	ab, ac, bc = b - a, c - a, c - b
-	local right = ac:Cross(ab).Unit
-	local up = bc:Cross(right).Unit
-	local back = bc.Unit
-	local tall = math.abs(ab:Dot(up))
-	if tall < 0.01 then
-		return
-	end
-	sheet(
-		Vector3.new(0.05, tall, math.abs(ab:Dot(back))),
-		CFrame.fromMatrix((a + b) / 2, right, up, back)
-	)
-	sheet(
-		Vector3.new(0.05, tall, math.abs(ac:Dot(back))),
-		CFrame.fromMatrix((a + c) / 2, -right, up, -back)
-	)
+	local along = Vector3.new(math.cos(angle), 0, math.sin(angle))
+	local across = along:Cross(Vector3.yAxis)
+	local near = math.min(1.5, long * 0.5)
+	-- A ray lies flat: it runs along its attachments' X, and its width along their Y.
+	local flat = CFrame.fromMatrix(guard, along, across, -Vector3.yAxis)
+	ray.from.WorldCFrame, ray.to.WorldCFrame = flat + along * near, flat + along * long
+	ray.beam.Width0, ray.beam.Width1 = 2 * near * math.tan(half), 2 * long * math.tan(half)
+	ray.beam.Color = ColorSequence.new(color)
+	-- It begins softly at his feet, and fades where it leaves the arena.
+	local at = math.clamp(split / long, 0.2, 0.7)
+	ray.beam.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(math.min(0.12, 6 / long), clear),
+		NumberSequenceKeypoint.new(at, clear),
+		NumberSequenceKeypoint.new(at + 0.06, past),
+		NumberSequenceKeypoint.new(0.8, past),
+		NumberSequenceKeypoint.new(1, if long >= FAR then 1 else past),
+	})
+	ray.beam.Enabled = true
 end
 local function drawLight(
 	phase: NightGuard.Phase,
@@ -128,91 +138,111 @@ local function drawLight(
 )
 	used = 0
 	if clear < 1 then
-		local blockers: { { x: number, z: number, away: number } } = {}
-		local angles = { beam.aim - beam.half, beam.aim + beam.half }
-		local steps = math.ceil(beam.half * 2 / math.rad(4))
-		for step = 1, steps - 1 do
-			table.insert(angles, beam.aim - beam.half + step * 2 * beam.half / steps)
+		local blockers: { { x: number, z: number, away: number, turn: number, side: number } } = {}
+		-- Every direction where something changes, counted from the middle of the light.
+		local cuts = { -beam.half, beam.half }
+		local function edge(at: number, into: number)
+			for step = 0, STEPS do
+				local cut = at + into * SOFT * step / STEPS
+				if math.abs(cut) < beam.half then
+					table.insert(cuts, cut)
+				end
+			end
 		end
+		edge(-beam.half, 1)
+		edge(beam.half, -1)
 		for _, pillar in phase.pillars do
 			if pillar.broken and t >= pillar.broken then
 				continue
 			end
 			local dx, dz = pillar.x - guard.x, pillar.z - guard.z
 			local away = math.sqrt(dx * dx + dz * dz)
-			table.insert(blockers, { x = dx, z = dz, away = away })
 			local turn = math.atan2(dz, dx) - beam.aim
 			turn = (turn + math.pi) % (2 * math.pi) - math.pi
 			local side = math.asin(rules.pillarRadius / away)
-			for _, edge in { turn - side, turn + side } do
-				for _, nudge in { -EPS, EPS } do
-					if math.abs(edge + nudge) < beam.half then
-						table.insert(angles, beam.aim + edge + nudge)
-					end
-				end
-			end
+			table.insert(blockers, { x = dx, z = dz, away = away, turn = turn, side = side })
+			edge(turn - side, -1)
+			edge(turn + side, 1)
 		end
-		table.sort(angles)
-		local function reach(angle: number): number
-			local dx, dz = math.cos(angle), math.sin(angle)
-			local nearest = FAR
-			for _, pillar in blockers do
-				local along = pillar.x * dx + pillar.z * dz
-				local inside = rules.pillarRadius ^ 2 - (pillar.away ^ 2 - along ^ 2)
-				if along > 0 and inside > 0 then
-					nearest = math.min(nearest, along - math.sqrt(inside))
-				end
-			end
-			return nearest
-		end
-		local from = ground(guard, 0.06)
-		for index = 1, #angles - 1 do
-			local a, b = angles[index], angles[index + 1]
-			if b - a <= EPS * 2.5 then
+		table.sort(cuts)
+		local from = ground(guard, 0.08)
+		local start = -beam.half
+		for index = 2, #cuts do
+			local wide = cuts[index] - start
+			-- What is too thin to see goes with the next piece, so it never shows as a line.
+			if wide < THINNEST then
 				continue
 			end
-			-- Measured just inside the slice, so an edge belongs to one side only.
-			local first, second = reach(a + EPS / 4), reach(b - EPS / 4)
-			triangle(
-				from,
-				from + Vector3.new(math.cos(a), 0, math.sin(a)) * first,
-				from + Vector3.new(math.cos(b), 0, math.sin(b)) * second
-			)
+			local pieces = math.ceil(wide / WIDEST)
+			for piece = 1, pieces do
+				local middle = start + wide * (piece - 0.5) / pieces
+				local angle = beam.aim + middle
+				local dx, dz = math.cos(angle), math.sin(angle)
+				local long = FAR
+				local bright = math.clamp((beam.half - math.abs(middle)) / SOFT, 0, 1)
+				local beyond, split = bright, FAR
+				for _, pillar in blockers do
+					local past = math.abs(middle - pillar.turn) - pillar.side
+					if past >= SOFT then
+						continue
+					elseif past >= 0 then
+						beyond = math.min(beyond, past / SOFT)
+						split = math.min(split, pillar.away)
+					else
+						local along = pillar.x * dx + pillar.z * dz
+						local inside = rules.pillarRadius ^ 2 - (pillar.away ^ 2 - along ^ 2)
+						long = math.min(long, along - math.sqrt(math.max(inside, 0)))
+					end
+				end
+				local shine = (1 - clear) * (0.25 + 0.75 * bright)
+				local later = (1 - clear) * (0.25 + 0.75 * beyond)
+				castRay(from, angle, wide / pieces / 2, long, 1 - shine, split, 1 - later, color)
+			end
+			start = cuts[index]
 		end
 	end
-	for index, wedge in sheets do
-		wedge.Transparency = if index <= used then clear else 1
-		wedge.Color = color
+	for index = used + 1, #rays do
+		rays[index].beam.Enabled = false
 	end
 end
 
 -- Him ------------------------------------------------------------------------------------------------
 local figure = GuardFigure.new(folder)
-Sounds.fight(figure.lens)
+Sounds.fight(figure.lamp)
+-- It shines from just in front of him, not from his hand, so a pillar's shadow falls exactly where
+-- the rules say it is safe.
+local spotAt = Instance.new("Attachment")
+spotAt.Parent = workspace.Terrain
 local spot = Instance.new("SpotLight")
 spot.Face = Enum.NormalId.Front
 spot.Range = 60
 spot.Color = LIGHT
 spot.Shadows = true
 spot.Brightness = 0
-spot.Parent = figure.lens
+spot.Parent = spotAt
 -- A little cold light of his own, so he never disappears into the dark.
 local rimSpot = Instance.new("Attachment")
 rimSpot.Parent = workspace.Terrain
 local rim = Instance.new("PointLight")
-rim.Color, rim.Range, rim.Brightness = rgb(170, 200, 240), 26, 3
+rim.Color, rim.Range, rim.Brightness = rgb(170, 200, 240), 26, 1.6
 rim.Parent = rimSpot
--- The shaft of light in the air.
-local shaft = Instance.new("Beam")
+-- The shaft of light in the air: several inside each other, so its edges are soft. It ends before it
+-- can hang over a pillar's shadow.
+local SHAFT = 30
 local shaftFrom, shaftTo = Instance.new("Attachment"), Instance.new("Attachment")
-shaftFrom.Parent = figure.lens
+shaftFrom.Parent = figure.lamp
 shaftTo.Parent = workspace.Terrain
-shaft.Attachment0, shaft.Attachment1 = shaftFrom, shaftTo
-shaft.FaceCamera = true
-shaft.LightEmission = 1
-shaft.LightInfluence = 0
-shaft.Width0 = 1
-shaft.Parent = folder
+local SHAFTS = 10
+local shafts: { Beam } = {}
+for index = 1, SHAFTS do
+	local shaft = Instance.new("Beam")
+	shaft.Attachment0, shaft.Attachment1 = shaftFrom, shaftTo
+	shaft.FaceCamera = true
+	shaft.LightEmission, shaft.LightInfluence = 1, 0
+	shaft.Width0 = 0.6 * index / SHAFTS
+	shaft.Parent = folder
+	shafts[index] = shaft
+end
 
 -- The pillars ----------------------------------------------------------------------------------------
 -- Each is a stack of rings that comes up one ring at a time, inside a circle of marks like a dial's.
@@ -349,8 +379,6 @@ end
 local glow = Instance.new("PointLight")
 glow.Color, glow.Range, glow.Brightness = AMBER, 16, 2
 glow.Parent = case
--- How far the punch clock's top is above its foot.
-local TOP = 4.4
 local sparks = Instance.new("ParticleEmitter")
 sparks.Color = ColorSequence.new(rgb(255, 214, 130))
 sparks.LightEmission = 1
@@ -649,11 +677,14 @@ end
 
 -- From where the punch clock stood to where he holds it, out to his side.
 local HELD = Vector3.new(3.5, 3.4, 0.4)
+-- His left wrist when his hand lies on top of the punch clock, seen from its foot.
+local GRIP = Vector3.new(-0.18, 5.27, 0.39)
 
 type Take = {
 	-- His left hand, and how much it is there.
 	hand: Vector3,
 	reaching: number,
+	closing: number,
 	bending: number,
 	aiming: number,
 	-- The punch clock once it is his, and the light in its dial's surroundings.
@@ -663,8 +694,9 @@ type Take = {
 local function playTake(now: NightGuard.Phase, t: number): Take
 	local part, k = NightGuard.turnAt(rules, t)
 	local base = ground(now.spot)
-	local grip = base + Vector3.new(0, TOP + 0.7, 0)
-	local take: Take = { hand = grip, reaching = 0, bending = 0, aiming = 0, clock = nil, seen = 1 }
+	local grip = base + GRIP
+	local take: Take =
+		{ hand = grip, reaching = 0, closing = 0, bending = 0, aiming = 0, clock = nil, seen = 1 }
 	local from, look, wide = base, base, 50
 	blinding.BackgroundTransparency = 1
 	if cue("scene", true) then
@@ -688,6 +720,7 @@ local function playTake(now: NightGuard.Phase, t: number): Take
 		local creep = Vector3.new(math.sin(t * 7) * 0.05, math.sin(t * 9) * 0.04, 0)
 		take.hand = grip + Vector3.new(1.2, 5.2, -0.8) * (1 - down) + creep
 		take.reaching = 1
+		take.closing = smooth(0.76, 0.88, k)
 		take.bending = 0.32 * smooth(0, 0.8, k)
 		if cue("clamp", k > 0.84) then
 			jolt = 0.12
@@ -703,10 +736,11 @@ local function playTake(now: NightGuard.Phase, t: number): Take
 		local shiver = Vector3.new(math.random() - 0.5, math.random() * 0.4, math.random() - 0.5)
 			* (0.35 * strain * (1 - loose))
 		take.hand = grip + shiver + HELD * loose
-		take.reaching = 1
+		take.reaching, take.closing = 1, 1
 		take.bending = 0.32 + 0.2 * strain - 0.52 * loose
-		take.clock = CFrame.new(take.hand - Vector3.new(0, TOP + 0.7, 0))
+		take.clock = CFrame.new(take.hand)
 			* CFrame.Angles(shiver.X * 0.3, 0, shiver.Z * 0.4 - 0.25 * loose * (1 - k))
+			* CFrame.new(-GRIP)
 		if cue("loose", k > 0.46) then
 			jolt = 1.1
 			sparks:Emit(60)
@@ -719,15 +753,16 @@ local function playTake(now: NightGuard.Phase, t: number): Take
 		hold(part == "loom", ground(NightGuard.guardAt(rules, now, t)))
 		power = 1
 		take.hand = grip + HELD
-		take.reaching = 1
+		take.reaching, take.closing = 1, 1
 		take.aiming = if part == "loom" then smooth(0.42, 0.72, k) else 1 - k
 		if part == "blind" then
-			take.reaching = 0
+			take.reaching, take.closing = 0, 0
 			take.seen = 0
 			blinding.BackgroundTransparency = smooth(0.15, 1, k)
 		else
-			take.clock = CFrame.new(take.hand - Vector3.new(0, TOP + 0.7, 0))
+			take.clock = CFrame.new(take.hand)
 				* CFrame.Angles(0, 0, math.sin(t * 2.4) * 0.06)
+				* CFrame.new(-GRIP)
 			blinding.BackgroundTransparency = 1 - smooth(0.88, 0.98, k)
 			if cue("torch", k > 0.88) then
 				jolt = 0.3
@@ -854,16 +889,16 @@ RunService.PreRender:Connect(function(dt)
 		bending = if take then take.bending else 0,
 		hand = if take then take.hand else target,
 		reaching = if take then take.reaching else 0,
+		closing = if take then take.closing else 0,
 		lamp = if take and take.reaching > 0
 			then ground(now.spot) + Vector3.new(-3.2, 9.6, -0.6)
 			else nil,
 		tilt = if take and take.reaching > 0 then 0.42 else 0.16,
 		watching = target + Vector3.new(0, 1.5, 0),
-		presence = 1 - math.clamp(drift.Magnitude / 90, 0, 0.55),
 		clock = os.clock(),
 	})
 
-	rim.Brightness = 3 * shownPower
+	rim.Brightness = 1.6 * shownPower
 	rimSpot.WorldPosition = (body * CFrame.new(3, 17, -9)).Position
 
 	-- His light.
@@ -876,12 +911,21 @@ RunService.PreRender:Connect(function(dt)
 	figure.lens.Color = if beam.on then LIGHT else rgb(90, 74, 48):Lerp(LIGHT, lit * shownPower)
 	spot.Angle = math.clamp(math.deg(beam.half) * 2, 10, 120)
 	spot.Brightness = if beam.on then 8 else 0
-	shaft.Enabled = beam.on or warning > 0
-	shaft.Color = ColorSequence.new(color)
-	local thin = if beam.on then 0.72 else 0.97
-	shaft.Transparency = NumberSequence.new(thin, 1)
-	shaft.Width1 = math.min(2 * math.tan(beam.half) * 70, 40)
-	shaftTo.WorldPosition = place + Vector3.new(math.cos(beam.aim) * 70, 1, math.sin(beam.aim) * 70)
+	-- The punch clock dims in his light, so the shadow it stands in stays dark.
+	glow.Brightness += ((if beam.on then 0.4 else 2) - glow.Brightness) * math.min(1, dt * 6)
+	local strong = if beam.on then 0.05 else 0.008
+	for index, shaft in shafts do
+		shaft.Enabled = beam.on or warning > 0
+		shaft.Color = ColorSequence.new(color)
+		shaft.Transparency = NumberSequence.new(1 - strong, 1)
+		shaft.Width1 = math.min(2 * math.tan(beam.half) * SHAFT, 18) * index / SHAFTS
+	end
+	local along = Vector3.new(math.cos(beam.aim), 0, math.sin(beam.aim))
+	local lamp = figure.lamp.Position
+	shaftTo.WorldPosition = Vector3.new(place.X, lamp.Y * 0.6 + place.Y * 0.4, place.Z)
+		+ along * SHAFT
+	local from = Vector3.new(place.X, lamp.Y, place.Z) + along * 3
+	spotAt.WorldCFrame = CFrame.lookAlong(from, along - Vector3.yAxis * 0.14)
 	if beam.on and not wasOn then
 		Sounds.play("beam")
 		GuardMusic.duck(2.6, 0.5)
