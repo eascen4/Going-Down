@@ -389,11 +389,45 @@ sparks.SpreadAngle = Vector2.new(70, 70)
 sparks.Rate = 0
 sparks.Parent = case
 machine.Parent = folder
--- A thin column of light above it, so it can be found from anywhere.
-local column = block("Column", Vector3.new(60, 0.7, 0.7), AMBER)
-column.Shape = Enum.PartType.Cylinder
-column.Material = Enum.Material.Neon
-column.CastShadow = false
+-- A soft column of light above it, so it can be found from anywhere.
+-- Faint layers, each wider than the last, give it soft edges. It fades out at both ends.
+local COLUMN = { layers = 14, wide = 2.4, strength = 0.048, from = 3, to = 64 }
+local columnFrom, columnTo = Instance.new("Attachment"), Instance.new("Attachment")
+columnFrom.Parent, columnTo.Parent = workspace.Terrain, workspace.Terrain
+local column: { Beam } = {}
+for index = 1, COLUMN.layers do
+	local layer = Instance.new("Beam")
+	layer.Name = "Column"
+	layer.Attachment0, layer.Attachment1 = columnFrom, columnTo
+	layer.FaceCamera = true
+	layer.Color = ColorSequence.new(AMBER)
+	layer.LightEmission, layer.LightInfluence = 1, 0
+	layer.Width0 = COLUMN.wide * index / COLUMN.layers
+	layer.Width1 = layer.Width0
+	layer.Segments = 20
+	layer.Enabled = false
+	layer.Parent = folder
+	column[index] = layer
+end
+local shine = 0 -- how far the light has come up
+local function lightColumn(ready: boolean, dt: number)
+	local goal = math.clamp(shine + (if ready then dt / 0.6 else -dt / 0.3), 0, 1)
+	if goal == shine then
+		return
+	end
+	shine = goal
+	local full = 1 - COLUMN.strength * shine
+	local fade = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.15, full),
+		NumberSequenceKeypoint.new(0.5, full),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	for _, layer in column do
+		layer.Transparency = fade
+		layer.Enabled = shine > 0
+	end
+end
 local ring = Instance.new("CylinderHandleAdornment")
 ring.Adornee = workspace.Terrain
 ring.Color3 = AMBER
@@ -959,7 +993,7 @@ local function drawMachine(
 	standing = stands
 	local taken = take and take.clock
 	local ready = at ~= nil and at.up >= 1 and not now.done and now.kind ~= "turn"
-	column.Transparency = if ready then 0.55 else 1
+	lightColumn(ready, dt)
 	ring.Visible = ready
 	glow.Enabled = at ~= nil or taken ~= nil
 	glow.Range = if take then 7 else 16
@@ -969,7 +1003,8 @@ local function drawMachine(
 			then CFrame.new(ground(at))
 			else CFrame.lookAt(ground(at), ground(guard))
 		machine:PivotTo(face * CFrame.new(0, (at.up - 1) * 5, 0))
-		column.CFrame = CFrame.new(ground(at, 34)) * CFrame.Angles(0, 0, math.pi / 2)
+		columnFrom.WorldPosition = ground(at, COLUMN.from)
+		columnTo.WorldPosition = ground(at, COLUMN.to)
 		ring.CFrame = workspace.Terrain.CFrame:ToObjectSpace(
 			CFrame.new(ground(at, 0.1)) * CFrame.Angles(math.pi / 2, 0, 0)
 		)
