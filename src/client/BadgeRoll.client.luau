@@ -161,7 +161,7 @@ resultOdds.Size = UDim2.new(1, 0, 0, 24)
 local fit = 1
 local function resize()
 	local size = gui.AbsoluteSize
-	fit = math.clamp(math.min(size.X / 1000, size.Y / 620), 0.72, 1.6)
+	fit = math.clamp(math.min(size.X / 1000, size.Y / 780), 0.72, 1.6)
 	menuScale.Scale = fit
 	resultScale.Scale = fit
 	result.Position = UDim2.new(0.5, 0, 1, -12 - (HEIGHT + 14) * fit)
@@ -348,20 +348,34 @@ local function onPlate(): Vector3?
 	return if at and FloorFour.onPlate(rules, { x = at.X, y = at.Y, z = at.Z }) then at else nil
 end
 
-local shaken: Humanoid? = nil
-local function shake(by: Vector3)
+-- On the plate the view rises, so the eye at the top of the machine is in it. In first person it
+-- stays where it is. Rare badges also shake it.
+local RISE = 3
+local risen = 0
+local function moveView(up: boolean, jolt: number, dt: number)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if humanoid and (by ~= Vector3.zero or shaken == humanoid) then
-		humanoid.CameraOffset = by
-		shaken = if by == Vector3.zero then nil else humanoid
+	local head = character and character:FindFirstChild("Head") :: BasePart?
+	if not humanoid or not head then
+		return
+	end
+	local camera = workspace.CurrentCamera
+	local behind = (camera.CFrame.Position - head.Position).Magnitude > 5
+	local goal = if up and behind then RISE else 0
+	risen += (goal - risen) * (1 - math.exp(-dt * 4))
+	if goal == 0 and risen < 0.01 then
+		risen = 0
+	end
+	local offset = Vector3.new(0, risen + jolt, 0)
+	if humanoid.CameraOffset ~= offset then
+		humanoid.CameraOffset = offset
 	end
 end
 
 local dealt = false
 RunService.PreRender:Connect(function(dt)
 	local here = player:GetAttribute("Floor") == 4
-	if not here and not slide and not menu.Visible then
+	if not here and not slide and not menu.Visible and not pressed and risen == 0 then
 		result.Visible = false
 		return
 	end
@@ -416,6 +430,7 @@ RunService.PreRender:Connect(function(dt)
 	end
 
 	-- The press, the light on it, and a jolt for the rare ones.
+	local jolt = 0
 	if pressed then
 		local t = now - pressed.at
 		local down = if t < DOWN
@@ -428,20 +443,17 @@ RunService.PreRender:Connect(function(dt)
 			light.Color = calm.color:Lerp(pressed.color, math.min(fade * 1.2, 1))
 			light.Brightness = calm.brightness * (1 + 1.6 * fade)
 		end
-		shake(
-			if fade > 0.02
-				then Vector3.new(0, 0.35 * fade * math.sin(after * 55), 0)
-				else Vector3.zero
-		)
+		jolt = if fade > 0.02 then 0.35 * fade * math.sin(after * 55) else 0
 		if t > DOWN + 0.08 + UP and fade <= 0.02 then
 			pressed = nil
 			setPress(0)
-			shake(Vector3.zero)
 			if light and calm then
 				light.Color, light.Brightness = calm.color, calm.brightness
 			end
 		end
 	end
+
+	moveView(at ~= nil, jolt, dt)
 
 	-- The eye: on the player while the names slide, otherwise drifting over the room.
 	local wish: Vector3

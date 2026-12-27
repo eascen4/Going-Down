@@ -10,7 +10,7 @@ local Kit = require(script.Parent:WaitForChild("Kit"))
 local player = Players.LocalPlayer
 local rules = Balance.floorFour
 local rgb = Color3.fromRGB
-local MUTED = rgb(128, 112, 88)
+local MUTED = rgb(160, 142, 112)
 
 -- The list: two columns of ten, in the order of the odds.
 local panel = workspace:WaitForChild("FloorFour"):WaitForChild("StaffList"):WaitForChild("Panel")
@@ -50,9 +50,9 @@ for index, badge in rules.badges do
 	Kit.round(light, UDim.new(0, 6))
 	rows[badge.key] = {
 		light = light,
-		name = text(33, x + 12, y + 8, 320, Enum.TextXAlignment.Left),
-		odds = text(29, x + 330, y + 11, 140, Enum.TextXAlignment.Center),
-		count = text(29, x + 470, y + 11, 104, Enum.TextXAlignment.Right),
+		name = text(40, x + 12, y + 4, 340, Enum.TextXAlignment.Left),
+		odds = text(34, x + 345, y + 8, 135, Enum.TextXAlignment.Center),
+		count = text(34, x + 480, y + 8, 96, Enum.TextXAlignment.Right),
 	}
 end
 
