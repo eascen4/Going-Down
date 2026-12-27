@@ -60,6 +60,9 @@ An incremental game on Roblox with a story. You ride an old hotel's elevator dow
   - As the player turns their head toward the open doors, cut directly to first person looking out into the service room. The doors close, then the elevator descends to floor two.
   - The repaired elevator descends smoothly, with a gentle vibration and a steady motor hum. Keep the lights steady and leave out the creaks so the player can feel the repair worked.
   - For step 3, end at arrival with the doors closed. The reveal waits for floor two in step 4.
+- **New models, animations and cutscenes for floors one to three and the lobby** (user, 27 December 2026): everything in the showcase goes into the game: the elevator, vending machine, generator, bulbs, luggage and its room, coins, keys and belongings, the lobby's main pieces, floor one's doors, lamps and boards, the character animations, and the new opening, elevator repairs and gate scene. They live in `Assets/GoingDown/`, each with a `card.json` that lists what changed; `showcase/index.html` shows them beside the old ones.
+  - Two corrections before their scenes go in. The opening: much less camera movement, so you always know what is going on. The later repair: no tap on the elevator, and the shots before and after it become one, so it has two shots instead of four.
+  - `showcase/check/report.md` says what each model needs and in which order to bring them in. Not part of this: the extra ride between floors with a hallway, which was only an idea.
 - **Fast travel between floors** (being settled, 21 December 2026):
   - Icon buttons on the left side of the screen, in the middle. One, Teleport, opens a menu of floors to travel to. The user's references are *Depth Incremental*'s side buttons and Teleport menu.
   - Teleport is the only button for now. Add others when a feature needs one.
