@@ -136,15 +136,15 @@ local function sceneLamps(parent: Instance): { [string]: { Lit } }
 		end
 	end
 	add("one", 2.6, above(1.5, 9.6, -47.9), "9dc0c8", 15, above(0.2, 3.4, -52.3), 88)
-	add("close", 1.3, above(4.6, 7.2, -30.2), "ffd6a0", 10)
-	add("face", 2.1, above(2.5, 7.5, -41), "a5c4cb", 15)
-	add("mesh", 1.8, above(-2.4, 5.2, -28.6), "ffcf98", 13)
+	add("close", 0.82, above(4.6, 7.2, -30.2), "ffd6a0", 10)
+	add("face", 1.55, above(2.5, 7.5, -41), "a5c4cb", 15)
+	add("mesh", 1.1, above(-2.4, 5.2, -28.6), "ffcf98", 13)
 	for _, x in { -7.5, -14, -21 } do
 		add("slit", 6, above(x, 13.4, -46.8), "a9cdd6", 24, above(x, 0, -46.8), 100)
 	end
 	add("rim", 5, above(-5.5, 9.5, -46.8), "bfe0e8", 16, above(0, 3.5, -46.8), 80)
 	add("car", 1.3, above(0.6, 7.6, 22.6), "ffd9a8", 9)
-	add("edge", 2.2, above(1.2, 7.6, -45.6), "b4d0d8", 13)
+	add("edge", 1.45, above(1.2, 7.6, -45.6), "b4d0d8", 13)
 	return groups
 end
 
@@ -299,73 +299,21 @@ local function play(started: number)
 		for name, group in lamps do
 			setLights(group, row[`light.{name}`][1])
 		end
-		Cars.setPower(car, row["light.elevator"][1])
+		Cars.setPower(car, row["light.elevator"][1] * 0.52)
 		-- The far lamp's glass goes with its light.
 		lamp.Color = glass:Lerp(shine, row["light.lamp"][1])
 		Lighting.Ambient = Color3.new():Lerp(ambient, row["light.ambient"][1])
 		dark.BackgroundTransparency = 1 - row.black[1]
 	end)
 
-	-- Today's sounds, where one fits. The rest stays silent until the final ones are made.
-	local drone = Sounds.loop("drone")
-	local buzz = Sounds.motor()
-	buzz.PlaybackSpeed = 0.8
-	local beats: { Shot.Beat } = {}
-	local function sound(moment: number, name: string, pitch: number, loudness: number)
-		table.insert(beats, {
-			at = moment,
-			act = function()
-				Sounds.play(name, pitch, loudness)
-			end,
-		})
-	end
-	sound(M.keyIn, "lock", 1, 1)
-	sound(M.clunk, "unlock", 0.85, 1)
-	sound(M.clunk + 0.02, "jam", 0.7, 0.6)
-	sound(M.gives, "creak", 0.55, 1.2)
-	sound(M.stop, "gate", 0.7, 0.6)
-	table.insert(beats, { at = M.lampDies, act = killLamp })
-	sound(M.lampDies, "out", 0.6, 0.45)
-	for index, moment in { M.dark1, M.dark2, M.dark3, M.dark4 } do
-		sound(moment, "out", 0.62 - 0.04 * index, 0.45 + 0.2 * index)
-	end
-	sound(M.there, "press", 1.4, 0.2)
-	sound(M.there2, "press", 1.4, 0.25)
-	sound(M.flinch, "breath", 1.1, 0.7)
-	sound(25, "breath", 0.8, 1)
-	sound(M.shuts, "creak", 0.75, 1.2)
-	sound(M.slams, "gate", 0.85, 1.2)
-	sound(M.mesh, "rattle", 0.8, 0.8)
-	sound(M.doors - 0.05, "bell", 1, 0.8)
-	sound(M.doors, "doors", 0.9, 1)
-	sound(M.doorsShut, "jam", 0.6, 0.5)
-	for _, moment in film.lists.playerSteps do
-		sound(
-			moment,
-			"step",
-			0.95 + math.random() * 0.1,
-			if moment > 26 and moment < 28 then 0.9 else 0.55
-		)
-	end
-	-- Both get smaller as it walks away.
-	local function near(moment: number): number
-		return 1 - 0.7 * smooth(M.slams, 4.3, moment)
-	end
-	for _, moment in film.lists.ghostSteps do
-		sound(moment, "step", 0.62 + math.random() * 0.06, 0.8 * near(moment))
-	end
-	for _, moment in film.lists.strokes do
-		sound(moment, "broom", 0.6, 1.3 * near(moment))
-	end
-
-	local step = Shot.beats(beats)
+	local track = Sounds.film("gateFilm")
+	local grade = ScenePieces.grade()
+	grade(1)
+	local step = Shot.beats({ { at = M.lampDies, act = killLamp } })
 	repeat
 		local t = elapsed()
 		step(t)
-		local hush = if t < M.silence then 1 else 0
-		drone.Volume = 0.3 * smooth(M.firstStep, 5, t) * hush
-			+ 0.4 * smooth(M.light, 1, t) * (1 - smooth(M.slams, M.looksUp - M.slams, t))
-		buzz.Volume = if t < M.lampDies then 0.16 * smooth(M.backGlance, 1.5, t) else 0
+		track(t)
 		RunService.PreRender:Wait()
 	until elapsed() >= film.frames / film.fps
 
@@ -373,8 +321,8 @@ local function play(started: number)
 	over = true
 	view:Disconnect()
 	posing:Disconnect()
-	drone:Stop()
-	buzz:Destroy()
+	Sounds.stop("gateFilm")
+	grade(0)
 	if ghost then
 		ghost.destroy()
 	end
