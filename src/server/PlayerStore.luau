@@ -1,6 +1,8 @@
 local Storage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Http = game:GetService("HttpService")
+local Moments = require(Storage.Shared.Moments)
+local Playtest = require(script.Parent.Playtest)
 local Session = require(Storage.Shared.Session)
 local Saves = require(Storage.Shared.Saves)
 local rules = require(Storage.Shared.Balance).saves
@@ -15,7 +17,8 @@ function PlayerStore.open(player: Player): Handle?
 	local key = "User_" .. userId
 	local sandbox = studio
 		and (
-			workspace:GetAttribute("TestSaves") ~= true
+			Playtest.moment ~= nil
+			or workspace:GetAttribute("TestSaves") ~= true
 			or workspace:GetAttribute("TestCoins") ~= nil
 		)
 	local memory: Session.Record? = nil
@@ -27,7 +30,11 @@ function PlayerStore.open(player: Player): Handle?
 	if typeof(away) == "number" then
 		paid = 3
 	end
-	if sandbox and (paid == true or paid == 2 or paid == 3) then
+	local moment = Playtest.moment
+	if moment then
+		local data = Moments.save(moment, os.time())
+		memory = if data then { version = 1, expires = 0, data = data } else nil
+	elseif sandbox and (paid == true or paid == 2 or paid == 3) then
 		local sample = Saves.new()
 		local savedAt = os.time() - (if typeof(away) == "number" then math.round(away * 60) else 0)
 		if paid == true then

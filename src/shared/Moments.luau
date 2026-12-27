@@ -1,0 +1,79 @@
+-- The moments the playtest panel can jump to, each as a save with what a player would have by then.
+-- Knows nothing about Studio.
+local Balance = require("./Balance")
+local Saves = require("./Saves")
+
+local Moments = {}
+
+-- In the order of the game.
+Moments.list = {
+	{ key = "new", name = "New player" },
+	{ key = "repair", name = "Elevator repair" },
+	{ key = "dark", name = "Floor two, dark" },
+	{ key = "bulbs", name = "Floor two, finished" },
+	{ key = "luggage", name = "Floor three" },
+	{ key = "gate", name = "The gate" },
+	{ key = "away", name = "Back after 2 hours" },
+	{ key = "boss", name = "Night Guard" },
+}
+
+function Moments.known(key: unknown): boolean
+	for _, moment in Moments.list do
+		if moment.key == key then
+			return true
+		end
+	end
+	return false
+end
+
+-- Nil for a new player, who has no save, and for anything unknown.
+function Moments.save(key: string, now: number): Saves.Data?
+	if key == "new" or not Moments.known(key) then
+		return nil
+	end
+	local data = Saves.snapshot(Saves.new(), now)
+	local function finish(upgrades: { Balance.Upgrade })
+		for _, upgrade in upgrades do
+			data.levels[upgrade.key] = #upgrade.values
+		end
+	end
+	-- Nobody repairs the elevator before buying out floor one.
+	finish(Balance.upgrades)
+	if key == "repair" then
+		data.cash = Balance.repairCost
+		return data
+	end
+	data.repaired, data.at = true, 2
+	if key == "dark" then
+		return data
+	end
+	finish(Balance.floorTwo.upgrades)
+	for _, bulb in Balance.floorTwo.bulbs do
+		data.bulbs[bulb.key] = bulb.limit
+	end
+	data.highest = 2
+	if key == "bulbs" then
+		data.cash = Balance.floorTwo.repairCost
+		return data
+	end
+	data.highest, data.at = 3, 3
+	local three = { keys = 0, opened = false, paid = true, sweeper = false :: boolean? }
+	data.three = three
+	if key == "luggage" then
+		return data
+	end
+	finish(Balance.floorThree.upgrades)
+	three.opened = true -- the first trunk has burst
+	if key == "gate" then
+		three.keys = Balance.floorThree.gateCost
+		return data
+	end
+	three.sweeper = true
+	if key == "away" then
+		data.at = 1 -- where the sweeper is
+		data.savedAt = now - Balance.sweeper.away.most
+	end
+	return data
+end
+
+return Moments

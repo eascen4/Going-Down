@@ -16,6 +16,9 @@ $placeId, $gameId = '122839479902519', '10791586939'
 
 function Get-Window { @(Get-Process RobloxStudioBeta -ErrorAction Ignore | Where-Object MainWindowTitle) }
 
+# Keep the user's playtest notes before Studio deletes its old logs.
+if ($Action -ne 'name') { [void](& "$PSScriptRoot/playtest-notes.ps1") }
+
 switch ($Action) {
     'list' {
         Get-Window | ForEach-Object { "$($_.Id)  $($_.MainWindowTitle)" }

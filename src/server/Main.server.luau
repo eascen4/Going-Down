@@ -11,6 +11,7 @@ local Opening = require(Storage.Shared.Opening)
 local Saves = require(Storage.Shared.Saves)
 local Sweeper = require(Storage.Shared.Sweeper)
 local PlayerStore = require(script.Parent.PlayerStore)
+local Playtest = require(script.Parent.Playtest)
 local Travel = require(Storage.Shared.Travel)
 
 type Floor = typeof(FloorOne.new(Balance, math.random))
@@ -36,7 +37,10 @@ local floors: { [Player]: Floor } = {}
 local generators: { [Player]: Generator } = {}
 local luggage: { [Player]: Luggage } = {}
 local trips: { [Player]: Trip } = {}
-local testCoins = Opening.testCoins(RunService:IsStudio(), workspace:GetAttribute("TestCoins"))
+-- A jump from the playtest panel brings its own save, so these test starts don't apply.
+local testCoins = if Playtest.moment
+	then nil
+	else Opening.testCoins(RunService:IsStudio(), workspace:GetAttribute("TestCoins"))
 -- For testing: with TestCoins set, the attribute TestFloor (2 or 3) starts Play on that floor.
 local testFloor: any = workspace:GetAttribute("TestFloor")
 -- And TestKeys starts with that many keys.
