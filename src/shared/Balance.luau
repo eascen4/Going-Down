@@ -521,44 +521,10 @@ return table.freeze({
 		away = { most = 7200, least = 60, coinsASecond = 3.9 },
 	},
 
-	-- The gate opening, in seconds from the payment.
+	-- The gate opening is a film as well (client/shots/Gate). In seconds from the payment: the film,
+	-- half a second in the dark while everything goes back, and the light returning.
 	gate = {
-		-- Each view of the scene and the second it starts, from the payment.
-		-- The key goes in and turns.
-		keyIn = 0.7,
-		keyTurns = 1.7,
-		-- The gate opens and the player walks through.
-		door = 2.8,
-		opens = 2.9,
-		opensSeconds = 1.5,
-		walks = 3.9,
-		-- From the side, between two rows: into the hall, and a look around.
-		side = 5,
-		arrives = 7.1,
-		-- Looking back at the player, small in front of the way out.
-		facing = 8.8,
-		-- Into the dark. The lamp goes, then the hall, one stretch after another.
-		dark = 11.4,
-		steps = 12.4,
-		lampDies = 13.2,
-		stretches = { 14.4, 15.3, 16.1, 16.8 },
-		-- Silence, then one light, and it is there.
-		silence = 16.8,
-		there = 18.1,
-		flinch = 18.55,
-		-- It walks past.
-		passes = 19.9,
-		-- Through the shut gate, to the elevator.
-		leaves = 22.6,
-		shuts = 23.2,
-		shutsSeconds = 0.5,
-		ding = 28.6,
-		doors = 29.1,
-		doorsSeconds = 1.6,
-		black = 31.1,
-		seconds = 32.2,
-		-- Studs a second: slow, but not creeping.
-		pace = 7,
+		seconds = 36.2,
 		-- Where the player stands afterwards, in front of the gate.
 		stand = { x = 0, y = -77, z = -28.5 },
 	},

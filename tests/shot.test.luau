@@ -2,6 +2,7 @@
 -- fitting the picture to a narrow screen, and keeping the films in step with the server's times.
 local Balance = require("../src/shared/Balance")
 local Shot = require("../src/shared/Shot")
+local Gate = require("../src/client/shots/Gate")
 local Opening = require("../src/client/shots/Opening")
 local RepairFirst = require("../src/client/shots/RepairFirst")
 local RepairLater = require("../src/client/shots/RepairLater")
@@ -100,7 +101,7 @@ assert(list[1].at == 2, "changed the list it was given")
 
 -- The films themselves.
 local films: { [string]: Shot.Film } =
-	{ Opening = Opening, First = RepairFirst, Later = RepairLater }
+	{ Opening = Opening, First = RepairFirst, Later = RepairLater, Gate = Gate }
 for name, film in films do
 	local columns = 0
 	for _, channel in film.channels do
@@ -135,4 +136,6 @@ assert(
 )
 local laterEnd = Balance.laterRepair.rideSeconds + Balance.laterArrival.stepBack
 assert(near(laterEnd, length(RepairLater)), "the later repair ends early or late")
+assert(Balance.gate.seconds >= Gate.frames / Gate.fps, "the gate opens before its film is over")
+assert(Balance.gate.seconds < Gate.frames / Gate.fps + 1, "the player waits after the film")
 print("shot: ok")

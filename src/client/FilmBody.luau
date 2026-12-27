@@ -22,6 +22,8 @@ export type Fit = {
 	grips: Grips?,
 	-- 1 puts the neck where the film has it, for a view through the player's own eyes.
 	eyes: number?,
+	-- How far from the film's own place a hand holds on, where the game's room differs from the film's.
+	nudge: { left: Vector3?, right: Vector3? }?,
 }
 export type Body = {
 	character: Model,
@@ -53,9 +55,14 @@ end
 
 local FilmBody = {}
 
-local function turnOf(row: Shot.Row, name: string): CFrame
-	local q = row[name]
-	return CFrame.new(0, 0, 0, q[1], q[2], q[3], q[4])
+-- How a joint turns. A few also move a little, such as a raised shoulder.
+local function turnOf(row: Shot.Row, name: string, joint: string): CFrame
+	local q, at = row[`{name}.{joint}`], row[`{name}@{joint}`]
+	local x, y, z = 0, 0, 0
+	if at then
+		x, y, z = at[1], at[2], at[3]
+	end
+	return CFrame.new(x, y, z, q[1], q[2], q[3], q[4])
 end
 
 -- Where the film's figure has the middle of a hand, and how it is turned. `side` is "Left" or "Right".
@@ -63,15 +70,15 @@ function FilmBody.palm(row: Shot.Row, name: string, side: string): CFrame
 	local flip = if side == "Left" then Vector3.new(-1, 1, 1) else Vector3.one
 	return Film.place(row, name)
 		* CFrame.new(HIPS)
-		* turnOf(row, name .. ".Root")
+		* turnOf(row, name, "Root")
 		* CFrame.new(WAIST - HIPS)
-		* turnOf(row, name .. ".Waist")
+		* turnOf(row, name, "Waist")
 		* CFrame.new(SHOULDER * flip - WAIST)
-		* turnOf(row, name .. "." .. side .. "Shoulder")
+		* turnOf(row, name, side .. "Shoulder")
 		* CFrame.new((ELBOW - SHOULDER) * flip)
-		* turnOf(row, name .. "." .. side .. "Elbow")
+		* turnOf(row, name, side .. "Elbow")
 		* CFrame.new((WRIST - ELBOW) * flip)
-		* turnOf(row, name .. "." .. side .. "Wrist")
+		* turnOf(row, name, side .. "Wrist")
 		* CFrame.new((PALM - WRIST) * flip)
 end
 
@@ -119,8 +126,9 @@ local function make(character: Model, humanoid: Humanoid, root: BasePart): (Body
 	): Arm
 		local s, e, w = links[side .. "Shoulder"], links[side .. "Elbow"], links[side .. "Wrist"]
 		local wrist = (palm * w.after:Inverse()).Position
-		local base = chest * s.before
-		local shoulder = turns[side .. "Shoulder"]
+		local raised = turns[side .. "Shoulder"].Position
+		local base = chest * s.before * CFrame.new(raised)
+		local shoulder = turns[side .. "Shoulder"].Rotation
 		-- From the shoulder to the wrist, for some bend of the elbow.
 		local upper = s.after * e.before
 		local lower = e.after * w.before.Position
@@ -147,7 +155,7 @@ local function make(character: Model, humanoid: Humanoid, root: BasePart): (Body
 		local forearm = base * turned * upper * elbow * e.after
 		local hand = (forearm * w.before).Rotation:Inverse() * (palm * w.after:Inverse()).Rotation
 		return {
-			shoulder = turned.Rotation,
+			shoulder = CFrame.new(raised) * turned.Rotation,
 			elbow = elbow,
 			wrist = hand,
 			miss = wrist - (forearm * w.before).Position,
@@ -161,7 +169,7 @@ local function make(character: Model, humanoid: Humanoid, root: BasePart): (Body
 		local turns: { [string]: CFrame } = {}
 		for joint in links do
 			if row[name .. "." .. joint] then
-				turns[joint] = turnOf(row, name .. "." .. joint)
+				turns[joint] = turnOf(row, name, joint)
 			end
 		end
 		local lift = (at.Y - fit.ground) * (height / STAND - 1)
@@ -185,6 +193,10 @@ local function make(character: Model, humanoid: Humanoid, root: BasePart): (Body
 				for side, hold in holds do
 					if hold > 0 and links[side .. "Elbow"] and links[side .. "Wrist"] then
 						local palm = FilmBody.palm(row, name, side) + offset
+						local nudge = fit.nudge
+						if nudge then
+							palm += (if side == "Left" then nudge.left else nudge.right) or Vector3.zero
+						end
 						local arm = reach(chest, side, turns, palm)
 						shift += arm.miss * hold
 						sum += hold
@@ -243,6 +255,13 @@ local function make(character: Model, humanoid: Humanoid, root: BasePart): (Body
 		end
 	end
 	return { character = character, root = root, pose = pose, show = show }, whole
+end
+
+-- A figure of the scene's own, such as a copy of the player.
+function FilmBody.of(character: Model): Body
+	local root = character:WaitForChild("HumanoidRootPart") :: BasePart
+	local humanoid = character:FindFirstChildOfClass("Humanoid") :: Humanoid
+	return (make(character, humanoid, root))
 end
 
 -- The player's body as it is now, found again after a reset. Nil while there is none.
