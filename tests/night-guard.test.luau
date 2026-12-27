@@ -443,4 +443,48 @@ test("the entrance from Blender lasts as long as the phase", function()
 	assert(shot.first > shot.cuts[4], "he is there before the light")
 end)
 
+test(
+	"the ending from Blender lasts until the next try, and nothing in it is out of order",
+	function()
+		local shot = require("../src/client/EndingShot")
+		local lasts = (shot.frames - 1) / shot.fps
+		assert(math.abs(lasts - rules.wonSeconds) < 1e-6, `it lasts {lasts} seconds`)
+		local marks = shot.marks
+		local strike = (shot.cuts[1] + 1) / shot.fps
+		assert(math.abs(marks.strike - strike) < 1e-6, "it doesn't strike six on the cut")
+		local before = 0
+		for _, name in
+			{
+				"drop",
+				"land",
+				"rush",
+				"strike",
+				"stamp",
+				"cap",
+				"white",
+				"unlock",
+				"open",
+				"line",
+				"nod",
+				"black",
+			}
+		do
+			assert(marks[name] > before, `{name} comes too early`)
+			before = marks[name]
+		end
+		assert(marks.black <= lasts, "it ends before the picture is black")
+		assert(#shot.steps == 12, `he takes {#shot.steps} steps`)
+	end
+)
+test("only his entrance and his ending can be skipped", function()
+	local fight = new()
+	toLastStep(fight)
+	assert(not fight:skip(), "skipped his last attack")
+	while fight.phase.kind ~= "won" do
+		fight:advance(TICK, worker(fight))
+	end
+	assert(fight:skip(), "can't skip the ending")
+	assert(fight.phase.kind == "enter" and fight.progress == 0, "the next try didn't begin")
+end)
+
 assert(failures == 0, `{failures} failed`)

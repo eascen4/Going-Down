@@ -8,6 +8,7 @@ return {
 	unit = 1000,
 	-- When things happen, in seconds.
 	marks = {} :: { [string]: number },
+	squeezed = false,
 	-- The camera cuts after these frames, counted from zero.
 	cuts = { 50, 119, 158 },
 	places = { "camera", "clock" },

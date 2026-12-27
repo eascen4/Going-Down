@@ -14,6 +14,8 @@ local FAR = 3
 local WIDE = 2 * AWAY * math.tan(math.pi / SIDES)
 local DOORS = 3
 local BAY = WIDE / DOORS
+-- The one door that opens, in the Night Guard's ending: on this wall, on the floor, in the middle.
+local OFFICE = 22
 local GLOW, BULB, WARM = rgb(224, 164, 92), rgb(255, 200, 120), rgb(255, 190, 110)
 local PIECES = {
 	"BayNear",
@@ -35,14 +37,20 @@ local WHITE, OUT = rgb(255, 255, 255), Color3.new()
 export type Clock = { height: number, radius: number }
 
 -- Builds the walls around `center`, and gives back a function that sets how lit they are, from 0 to 1,
--- and how many storeys from the floor up have their lights on.
-function GuardRoom.new(parent: Instance, center: Vector3, clock: Clock): (number, number?) -> ()
+-- and how many storeys from the floor up have their lights on, one that takes the office's closed door out
+-- of its wall, and where that is.
+function GuardRoom.new(
+	parent: Instance,
+	center: Vector3,
+	clock: Clock
+): ((number, number?) -> (), (boolean) -> (), CFrame)
 	local folder = Instance.new("Folder")
 	folder.Name = "Walls"
 	local glows: { { part: MeshPart | SurfaceAppearance, color: Color3, storey: number } } = {}
 	local lights: { { light: PointLight, bright: number, storey: number } } = {}
 	local pieces: { [string]: MeshPart } = {}
 	local level, reached = 1, STOREYS
+	local office: { MeshPart }, taken = {}, false
 	local function shine(storey: number): number
 		return level * math.clamp(reached - storey + 1, 0, 1)
 	end
@@ -115,15 +123,26 @@ function GuardRoom.new(parent: Instance, center: Vector3, clock: Clock): (number
 						or math.abs(at.X - center.X) >= covered(floor, floor + 14) + 5
 					all = all and open[index]
 					if open[index] and lit then
-						glow(put("DoorLight", at, storey), OUT:Lerp(GLOW, fade), storey)
+						local light = put("DoorLight", at, storey)
+						glow(light, OUT:Lerp(GLOW, fade), storey)
+						if side == OFFICE and storey == 1 and index == 2 then
+							table.insert(office, light)
+						end
 					end
+				end
+				if side == OFFICE and storey == 1 then
+					all = false
 				end
 				if all then
 					put(`Bay{kind}Three`, wall * CFrame.new(0, floor, 0), storey, WIDE)
 				else
 					for index = 1, DOORS do
 						local at = wall * CFrame.new((index - (DOORS + 1) / 2) * BAY, floor, 0)
-						put(if open[index] then `Bay{kind}` else "BayBlank", at, storey, BAY)
+						local bay =
+							put(if open[index] then `Bay{kind}` else "BayBlank", at, storey, BAY)
+						if side == OFFICE and storey == 1 and index == 2 then
+							table.insert(office, bay)
+						end
 					end
 				end
 
@@ -171,7 +190,7 @@ function GuardRoom.new(parent: Instance, center: Vector3, clock: Clock): (number
 	folder.Parent = parent
 	task.spawn(build)
 
-	return function(value: number, storeys: number?)
+	local function light(value: number, storeys: number?)
 		if level == value and reached == (storeys or STOREYS) then
 			return
 		end
@@ -183,6 +202,18 @@ function GuardRoom.new(parent: Instance, center: Vector3, clock: Clock): (number
 			item.light.Brightness = item.bright * shine(item.storey)
 		end
 	end
+	local function take(on: boolean)
+		if on ~= taken then
+			taken = on
+			for _, piece in office do
+				piece.Parent = if on then nil else folder
+			end
+		end
+	end
+	local at = CFrame.new(center)
+		* CFrame.Angles(0, OFFICE * 2 * math.pi / SIDES, 0)
+		* CFrame.new(0, 0, -AWAY)
+	return light, take, at
 end
 
 return GuardRoom

@@ -1,6 +1,6 @@
 -- The Night Guard's fight in plain gray shapes, to find out whether it is fun. It runs only in Studio
 -- with the attribute TestBoss on Workspace (and TestCoins, which skips the opening). With TestGrab too,
--- the first try starts just before he takes the punch clock.
+-- the first try starts just before he takes the punch clock, and with TestEnding it is won at once.
 local Players = game:GetService("Players")
 local PhysicsService = game:GetService("PhysicsService")
 local RunService = game:GetService("RunService")
@@ -131,6 +131,8 @@ local function start(player: Player, entry: Entry, root: BasePart)
 	if workspace:GetAttribute("TestGrab") == true and not entry.tried then
 		entry.fight.stage, entry.fight.progress = 2, rules.marks[2] - 0.04
 		entry.fight:skip()
+	elseif workspace:GetAttribute("TestEnding") == true and not entry.tried then
+		entry.fight:win()
 	end
 	entry.tried = true
 	publish(player, entry.fight)
@@ -179,8 +181,13 @@ RunService.Heartbeat:Connect(function(dt)
 end)
 skip.OnServerEvent:Connect(function(player)
 	local entry = entries[player]
+	local won = entry and entry.fight.phase.kind == "won"
 	if entry and entry.fight:skip() then
-		show(player, entry)
+		if won and entry.root then
+			start(player, entry, entry.root)
+		else
+			show(player, entry)
+		end
 	end
 end)
 Players.PlayerRemoving:Connect(function(player)

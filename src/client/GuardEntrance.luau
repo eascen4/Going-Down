@@ -2,6 +2,7 @@
 -- player who walks out of it, and the light of every shot. The fight's script moves the camera and him.
 local RunService = game:GetService("RunService")
 local GuardShot = require(script.Parent:WaitForChild("GuardShot"))
+local GuardDouble = require(script.Parent:WaitForChild("GuardDouble"))
 local rig = require(script.Parent:WaitForChild("Rig"))
 local shot = require(script.Parent:WaitForChild("EntranceShot"))
 
@@ -126,54 +127,15 @@ function GuardEntrance.new(parent: Instance, center: Vector3)
 		double, walk = nil, nil
 		table.clear(bends)
 	end
-	local function track(animator: Animator, character: Model, kind: string): AnimationTrack?
-		local script = character:FindFirstChild("Animate")
-		local group = script and script:FindFirstChild(kind)
-		local animation = group and group:FindFirstChildOfClass("Animation")
-		if not animation or animation.AnimationId == "" then
-			return nil
-		end
-		local found = animator:LoadAnimation(animation)
-		found.Looped = true
-		return found
-	end
 	local function copy(character: Model)
 		clear()
-		character.Archivable = true
-		local model = character:Clone()
-		model.Name = "Double"
-		local humanoid = model:FindFirstChildOfClass("Humanoid")
-		local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
-		if not humanoid or not root then
+		local made = GuardDouble.new(character, set)
+		if not made then
 			return
 		end
-		for _, item in model:GetDescendants() do
-			if item:IsA("LuaSourceContainer") or item:IsA("Sound") or item:IsA("BillboardGui") then
-				item:Destroy()
-			elseif item:IsA("BasePart") then
-				item.LocalTransparencyModifier = 0
-				item.CanCollide, item.CanTouch, item.CanQuery = false, false, false
-			elseif item:IsA("Decal") then
-				item.LocalTransparencyModifier = 0
-			end
-		end
-		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
-		humanoid.EvaluateStateMachine = false
-		root.Anchored = true
-		ground = if humanoid.RigType == Enum.HumanoidRigType.R15
-			then humanoid.HipHeight + root.Size.Y / 2
-			else 3
-		model.Parent = set
-		double = model
-		bends = { rig(model), rig(character) }
-		local animator = humanoid:FindFirstChildOfClass("Animator") or Instance.new("Animator")
-		animator.Parent = humanoid
-		local idle = track(animator, character, "idle")
-		if idle then
-			idle.Priority = Enum.AnimationPriority.Idle
-			idle:Play(0)
-		end
-		walk = track(animator, character, "walk")
+		double, ground = made.model, made.ground
+		bends = { made.bend, (rig(character)) }
+		walk = made.track("walk")
 		if walk then
 			walk.Priority = Enum.AnimationPriority.Movement
 			walk:Play(0, 0.01, 0)

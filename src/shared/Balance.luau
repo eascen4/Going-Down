@@ -651,9 +651,10 @@ return table.freeze({
 		-- His entrance, a scene from Blender with one recording, so these can't change without them.
 		-- The waltz starts with the last shot.
 		enter = { seconds = 25, waltz = 21.4 },
-		-- How long the end stays on screen before the next try.
+		-- How long the end stays on screen before the next try. The ending is a scene from Blender, so
+		-- it can't change without it.
 		lostSeconds = 3,
-		wonSeconds = 7,
+		wonSeconds = 43,
 		-- The calm between attacks, with the punch clock out in the open.
 		calmSeconds = 6.5,
 		openRadius = 28,

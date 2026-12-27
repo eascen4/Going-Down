@@ -231,13 +231,20 @@ function GuardFigure.new(parent: Instance)
 		stand(set, fixed)
 	end
 	-- A pose from Blender: where his chest is, and how every other joint is turned on its parent.
-	function figure.show(chest: CFrame, turns: { [string]: CFrame })
+	-- `free` are pieces with their own place in the world: what he let go of, or what may not show.
+	function figure.show(chest: CFrame, turns: { [string]: CFrame }, free: { [string]: CFrame }?)
 		-- A script that takes over goes on from here.
 		local neck, head = turns.Neck :: CFrame?, turns.Head :: CFrame?
 		if neck and head then
 			headBow, headTurn, headTilt = (neck * head):ToEulerAnglesYXZ()
 		end
-		stand(turns, { Chest = chest })
+		local fixed = if free then table.clone(free) else {}
+		fixed.Chest = chest
+		stand(turns, fixed)
+	end
+	-- Where one of his joints is, for a light that follows it.
+	function figure.where(name: string): Vector3
+		return world[name].Position
 	end
 
 	return figure

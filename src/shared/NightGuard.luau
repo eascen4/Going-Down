@@ -367,8 +367,17 @@ function NightGuard.new(rules: Rules, random: typeof(math.random))
 		mercy, taken = 0, false
 		begin(phaseOf("enter", rules.enter.seconds, NORTH))
 	end
-	-- Leaves out the rest of his entrance. Says whether there was any.
+	-- The repair is done, and his ending begins.
+	function fight:win()
+		fight.progress, fight.working = rules.marks[#rules.marks], false
+		begin(phaseOf("won", math.huge, angleAt(rules, fight.phase, fight.elapsed)))
+	end
+	-- Leaves out the rest of his entrance or his ending. Says whether there was any.
 	function fight:skip(): boolean
+		if fight.phase.kind == "won" then
+			fight:restart()
+			return true
+		end
 		if fight.phase.kind ~= "enter" then
 			return false
 		end
@@ -462,7 +471,7 @@ function NightGuard.new(rules: Rules, random: typeof(math.random))
 		if fight.progress >= mark then
 			news.changed = true
 			if fight.stage == #rules.marks then
-				begin(phaseOf("won", math.huge, angleAt(rules, phase, t)))
+				fight:win()
 				return news
 			end
 			phase.done = t

@@ -15,6 +15,7 @@ local GuardMusic = require(script.Parent:WaitForChild("GuardMusic"))
 local GuardFigure = require(script.Parent:WaitForChild("GuardFigure"))
 local GuardShot = require(script.Parent:WaitForChild("GuardShot"))
 local GuardEntrance = require(script.Parent:WaitForChild("GuardEntrance"))
+local GuardEnding = require(script.Parent:WaitForChild("GuardEnding"))
 local clockShot = GuardShot.new(require(script.Parent:WaitForChild("ClockShot")))
 local GuardRoom = require(script.Parent:WaitForChild("GuardRoom"))
 local RepairWrench = require(script.Parent:WaitForChild("RepairWrench"))
@@ -73,13 +74,14 @@ local function build(): (MeshPart, MeshPart, (number) -> ())
 	highlight.Parent = at
 	local dial = put("Dial"):FindFirstChildOfClass("SurfaceAppearance") :: SurfaceAppearance
 	local function light(level: number)
-		bezel.Color = Color3.new():Lerp(rgb(87, 73, 51), level)
-		pin.Color = Color3.new():Lerp(rgb(228, 61, 32), level)
+		bezel.Color = Color3.new():Lerp(rgb(87, 73, 51), math.min(level, 1))
+		pin.Color = Color3.new():Lerp(rgb(228, 61, 32), math.min(level, 1))
 		highlight.Brightness = 0.88 * level
 		-- Both tint and emission dim the dial. Split the fade between them so it starts to
 		-- show behind him as he pulls the clock loose, before the room comes back.
 		local dialPower = math.sqrt(level)
-		dial.Color = Color3.new(dialPower, dialPower, dialPower)
+		local tint = math.min(dialPower, 1)
+		dial.Color = Color3.new(tint, tint, tint)
 		dial.EmissiveStrength = FACE_LIT * dialPower
 	end
 	light(1)
@@ -87,14 +89,17 @@ local function build(): (MeshPart, MeshPart, (number) -> ())
 end
 local hourHand, minuteHand, lightClock = build()
 -- The walls end at the clock's rim.
-local lightRoom = GuardRoom.new(folder, CENTER, { height = 62, radius = 64 })
+local lightRoom, openWall, office = GuardRoom.new(folder, CENTER, { height = 62, radius = 64 })
 local shownProgress = 0
-local function turnClock(progress: number)
+local function setClock(hour: number, minute: number)
 	local function set(hand: MeshPart, degrees: number)
 		hand:PivotTo(FACE * CFrame.Angles(0, 0, -math.rad(degrees)))
 	end
-	set(hourHand, (5.75 + 0.25 * progress) * 30)
-	set(minuteHand, 270 + 90 * progress)
+	set(hourHand, hour)
+	set(minuteHand, minute)
+end
+local function turnClock(progress: number)
+	setClock((5.75 + 0.25 * progress) * 30, 270 + 90 * progress)
 end
 
 -- The light on the floor -----------------------------------------------------------------------------
@@ -549,7 +554,7 @@ end
 local timeText, heartText = label(0.07, 34, CREAM), label(0.13, 30, DANGER)
 local hint = label(0.76, 24, CREAM)
 heartText.RichText = true
--- Leaves out the entrance: a click, a tap, or B on a controller.
+-- Leaves out the entrance or the ending: a click, a tap, or B on a controller.
 local skipRequest = Storage:WaitForChild("GuardSkip") :: RemoteEvent
 local skipButton = Instance.new("TextButton")
 skipButton.Name = "Skip"
@@ -566,7 +571,7 @@ skipButton.ZIndex = 4
 skipButton.Visible = false
 skipButton.Parent = gui
 local skipping = Instance.new("InputContext")
-skipping.Name = "NightGuardEntrance"
+skipping.Name = "NightGuardScene"
 skipping.Enabled = false
 do
 	local action = Instance.new("InputAction")
@@ -583,6 +588,21 @@ do
 	skipping.Parent = gui
 end
 
+-- What somebody says in a scene, as in the opening.
+local spoken = Instance.new("TextLabel")
+spoken.AnchorPoint = Vector2.new(0.5, 1)
+spoken.Position, spoken.Size = UDim2.fromScale(0.5, 0.92), UDim2.fromScale(0.86, 0.1)
+spoken.BackgroundTransparency = 1
+spoken.FontFace = Font.new("rbxasset://fonts/families/Merriweather.json", Enum.FontWeight.Bold)
+spoken.TextScaled = true
+spoken.TextColor3, spoken.TextStrokeTransparency = rgb(244, 234, 212), 0
+spoken.Text = ""
+spoken.ZIndex = 3
+spoken.Parent = gui
+local spokenSize = Instance.new("UITextSizeConstraint")
+spokenSize.MaxTextSize = 56
+spokenSize.Parent = spoken
+
 -- What the server says -------------------------------------------------------------------------------
 local phase: NightGuard.Phase? = nil
 local startedAt = 0
@@ -592,7 +612,6 @@ local HINTS = {
 	sweep = "Hide behind a pillar",
 	circle = "Stay in the pillar's shadow",
 	lost = "He found you",
-	won = "6:00 AM. His shift is over.",
 }
 local function enter()
 	gui.Enabled = true
@@ -619,14 +638,12 @@ began.OnClientEvent:Connect(function(newPhase: NightGuard.Phase, started: number
 	phase, startedAt = newPhase, started
 	if fresh then
 		hint.Text = HINTS[newPhase.kind] or ""
-		local entrance = newPhase.kind == "enter"
-		skipButton.Visible, skipping.Enabled = entrance, entrance
+		local scene = newPhase.kind == "enter" or newPhase.kind == "won"
+		skipButton.Visible, skipping.Enabled = scene, scene
 		if newPhase.kind == "lost" then
 			GuardMusic.fade(rules.music.lost)
 		elseif newPhase.kind == "sweep" or newPhase.kind == "circle" then
 			Sounds.play("marks")
-		elseif newPhase.kind == "won" then
-			GuardMusic.finish("six")
 		end
 	end
 	for index, pillar in newPhase.pillars do
@@ -899,6 +916,61 @@ local function playEntrance(t: number, character: Model?): GuardEntrance.Moment
 	return moment
 end
 
+-- His ending -----------------------------------------------------------------------------------------
+-- Animated in Blender. The player's double, the restocker, the office and the light are GuardEnding's.
+local ending = GuardEnding.new(folder, CENTER, office, openWall)
+local LINE = "I won't forget this."
+local function playEnding(t: number, character: Model?): GuardEnding.Moment
+	if character and cue("double", true) then
+		ending.start(character)
+		GuardMusic.fade(0.5)
+		Sounds.hush()
+	end
+	hold(true)
+	local moment = ending.show(t, figure.where)
+	power, clockPower, storeys = moment.power, moment.clock, 6
+	if held then
+		camera.CFrame = moment.camera
+		camera.FieldOfView = moment.view
+	end
+	blinding.BackgroundTransparency = 1 - moment.white
+	local since = t - ending.marks.line
+	spoken.Text = if since > 0 and t < ending.marks.nod - 1 then LINE else ""
+	spoken.MaxVisibleGraphemes = math.floor(since / 0.05)
+
+	-- Stand-in sounds, until the scene has its own recording. Someone who joins late misses what is past.
+	local marks = ending.marks
+	local function now(name: string, at: number): boolean
+		return cue(name, t >= at) and t < at + 0.5
+	end
+	if now("land", marks.land) then
+		Sounds.play("jam", 1.3, 0.4)
+	end
+	if now("rush", marks.rush) then
+		Sounds.play("glide", 1.3)
+	end
+	if now("strike", marks.strike) then
+		GuardMusic.finish("six")
+		jolt = 0.5
+	end
+	if now("stamp", marks.stamp) then
+		Sounds.play("snap", 0.7)
+		jolt = 0.15
+	end
+	if now("cap", marks.cap) then
+		Sounds.play("thump", 1.2, 0.3)
+	end
+	for index, at in ending.steps do
+		if now(`step {index}`, at) then
+			Sounds.play("step", 0.75)
+		end
+	end
+	if now("unlock", marks.unlock) then
+		Sounds.play("unlock", 1, 0.6)
+	end
+	return moment
+end
+
 -- The Blender scene has him facing -Z; here he faces the other way, toward the player.
 local ABOUT = CFrame.Angles(0, math.pi, 0)
 
@@ -984,7 +1056,8 @@ local function drawMachine(
 	dt: number,
 	guard: NightGuard.Spot,
 	shining: boolean,
-	take: Take?
+	take: Take?,
+	placed: CFrame?
 )
 	local progress = tonumber(player:GetAttribute("GuardProgress")) or 0
 	if progress < mended or now.done or now.kind == "won" or now.kind == "turn" then
@@ -997,7 +1070,7 @@ local function drawMachine(
 		Sounds.play("rise")
 	end
 	standing = stands
-	local taken = take and take.clock
+	local taken = placed or (take and take.clock)
 	local ready = at ~= nil and at.up >= 1 and not now.done and now.kind ~= "turn"
 	lightColumn(ready, dt)
 	ring.Visible = ready
@@ -1017,7 +1090,7 @@ local function drawMachine(
 	else
 		machine:PivotTo(BELOW)
 	end
-	placePieces(dt, take ~= nil)
+	placePieces(dt, take ~= nil or placed ~= nil)
 	-- They stand still while the punch clock shakes, so the pool does too. In his light the pool goes out,
 	-- so the shadow the punch clock stands in is as dark as the rest.
 	pool.Enabled = at ~= nil and not take and not shining
@@ -1043,6 +1116,10 @@ local function drawMachine(
 				glow.side * 2.4
 			)).Position
 			light.Color, light.Range = GLOW, 3.9
+		elseif placed then
+			light.Enabled = glow.side == 1
+			glow.at.WorldPosition = case.CFrame * Vector3.new(-0.9, 1.2, -3.7)
+			light.Color, light.Range = GLOW, 7
 		else
 			light.Enabled = false
 		end
@@ -1064,15 +1141,22 @@ RunService.PreRender:Connect(function(dt)
 	drawPillars(now, t)
 	local take: Take? = nil
 	local moment: GuardEntrance.Moment? = nil
+	local finale: GuardEnding.Moment? = nil
 	clockPower, storeys = nil, nil
 	if math.abs(startedAt - cuesFor) > 0.25 then
 		cuesFor = startedAt
 		table.clear(cues)
 	end
+	if now.kind ~= "won" and ending.stop() then
+		spoken.Text = ""
+		blinding.BackgroundTransparency = 1
+	end
 	if now.kind == "turn" then
 		take = playTake(now, t)
 	elseif now.kind == "enter" then
 		moment = playEntrance(t, character)
+	elseif now.kind == "won" then
+		finale = playEnding(t, character)
 	else
 		-- After the entrance the view goes on from its last picture, also when it was skipped.
 		local ended = entrance.stop()
@@ -1099,7 +1183,7 @@ RunService.PreRender:Connect(function(dt)
 		local turn = camera.CFrame.Rotation
 		camera.CFrame = turn + camera.Focus.Position - turn.LookVector * away
 	end
-	drawMachine(now, t, dt, guard, beam.on, take)
+	drawMachine(now, t, dt, guard, beam.on, take, finale and finale.punchClock)
 	if jolt > 0.01 then
 		local shake = jolt * 0.35
 		camera.CFrame *= CFrame.new((math.random() - 0.5) * shake, (math.random() - 0.5) * shake, 0)
@@ -1107,7 +1191,7 @@ RunService.PreRender:Connect(function(dt)
 	jolt *= math.exp(-dt * 7)
 	if character and (held or hidden) then
 		-- The player's own character stays out of the picture.
-		hidden = held ~= nil and (take ~= nil or (moment ~= nil and moment.double))
+		hidden = held ~= nil and (take ~= nil or finale ~= nil or (moment ~= nil and moment.double))
 		for _, piece in character:GetDescendants() do
 			if piece:IsA("BasePart") or piece:IsA("Decal") then
 				piece.LocalTransparencyModifier = if hidden then 1 else 0
@@ -1146,7 +1230,9 @@ RunService.PreRender:Connect(function(dt)
 	end
 	local body = CFrame.new(place) * CFrame.Angles(0, yaw, 0)
 	local frame = take and take.frame
-	if moment then
+	if finale then
+		figure.show(finale.chest or BELOW, finale.frame.turns, finale.free)
+	elseif moment then
 		figure.show(entering or BELOW, moment.frame.turns)
 	elseif frame and frame.chest and take and take.seen == 1 then
 		figure.show(CFrame.new(ground(now.spot)) * ABOUT * frame.chest, frame.turns)
@@ -1161,7 +1247,7 @@ RunService.PreRender:Connect(function(dt)
 		})
 	end
 
-	rim.Brightness = 1.6 * (if take then shownClock else shownPower)
+	rim.Brightness = if finale then 0 else 1.6 * (if take then shownClock else shownPower)
 	rimSpot.WorldPosition = (body * CFrame.new(3, 17, if moment then 9 else -9)).Position
 
 	-- His light.
@@ -1177,9 +1263,11 @@ RunService.PreRender:Connect(function(dt)
 	spot.Angle = math.clamp(math.deg(beam.half) * 2, 10, 120)
 	spot.Brightness = if beam.on then 4 else 0
 	-- The punch clock dims in his light, so the shadow it stands in stays dark.
-	pool.Brightness = 1 + 3 * spark
+	local lampPower = if finale then finale.glow else 1
+	pool.Brightness = lampPower + 3 * spark
 	for _, glow in dials do
-		glow.light.Brightness = (if take then 1.55 elseif beam.on then 0.9 else 1.4) + 3 * spark
+		glow.light.Brightness = (if take then 1.55 elseif beam.on then 0.9 else 1.4 * lampPower)
+			+ 3 * spark
 	end
 	local strong = if beam.on then 0.05 else 0.008
 	for index, shaft in shafts do
@@ -1226,7 +1314,11 @@ RunService.PreRender:Connect(function(dt)
 	-- The clock and the screen.
 	local progress = tonumber(player:GetAttribute("GuardProgress")) or 0
 	shownProgress += (progress - shownProgress) * math.min(1, dt * 5)
-	turnClock(shownProgress)
+	if finale then
+		setClock(finale.hour, finale.minute)
+	else
+		turnClock(shownProgress)
+	end
 	local minutes = math.floor(45 + 15 * progress + 1e-6)
 	timeText.Text = if minutes >= 60 then "6:00 AM" else `5:{minutes} AM`
 	local hearts = tonumber(player:GetAttribute("GuardHearts")) or 0
@@ -1238,8 +1330,8 @@ RunService.PreRender:Connect(function(dt)
 		dark = smooth(rules.lostSeconds - 1.3, rules.lostSeconds - 0.3, t)
 	elseif moment then
 		dark = moment.black
-	elseif now.kind == "won" then
-		dark = smooth(rules.wonSeconds - 1.3, rules.wonSeconds - 0.3, t)
+	elseif finale then
+		dark = finale.black
 	end
 	black.BackgroundTransparency = 1 - dark
 

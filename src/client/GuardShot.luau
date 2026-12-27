@@ -5,6 +5,8 @@ export type Shot = {
 	fps: number,
 	frames: number,
 	first: number,
+	-- Stored as changes from frame to frame, pressed small, with finer places.
+	squeezed: boolean,
 	unit: number,
 	marks: { [string]: number },
 	cuts: { number },
@@ -23,17 +25,42 @@ export type Frame = {
 	-- How each joint is turned on its parent. His chest's is in `chest`.
 	turns: { [string]: CFrame },
 }
-local PLACE, TURN, NUMBER = 6, 8, 2
+local TURN, NUMBER = 8, 2
 
 local GuardShot = {}
+
+-- Each block holds, for every frame, this many 16-bit numbers. They come one number at a time through
+-- all the frames, as changes; this puts them back in order, frame by frame.
+local function unpress(pressed: buffer, frames: number, blocks: { number }): buffer
+	local from = EncodingService:DecompressBuffer(pressed, Enum.CompressionAlgorithm.Zstd)
+	local data = buffer.create(buffer.len(from))
+	local read, start = 0, 0
+	for _, wide in blocks do
+		for column = 0, wide - 1 do
+			local value, at = 0, start + column * 2
+			for _ = 1, frames do
+				value = (value + buffer.readu16(from, read)) % 65536
+				buffer.writeu16(data, at, value)
+				read += 2
+				at += wide * 2
+			end
+		end
+		start += frames * wide * 2
+	end
+	return data
+end
 
 -- Gives back a function that says what the scene looks like `t` seconds from its start.
 function GuardShot.new(shot: Shot): (number) -> Frame
 	local data = EncodingService:Base64Decode(buffer.fromstring(shot.data))
+	local PLACE = if shot.squeezed then 12 else 6
 	-- First what every frame has, then him, from the first frame he is in.
 	local scene = (PLACE + TURN) * #shot.places + NUMBER * #shot.numbers
 	local body = PLACE + TURN * #shot.moving
 	local his = scene * shot.frames
+	if shot.squeezed then
+		data = unpress(data, shot.frames, { scene / 2, body / 2 })
+	end
 	assert(buffer.len(data) == his + body * (shot.frames - shot.first), "The scene is damaged")
 	local cuts: { [number]: boolean } = {}
 	for _, frame in shot.cuts do
@@ -45,6 +72,13 @@ function GuardShot.new(shot: Shot): (number) -> Frame
 	end
 
 	local function place(at: number): Vector3
+		if shot.squeezed then
+			return Vector3.new(
+				buffer.readi32(data, at),
+				buffer.readi32(data, at + 4),
+				buffer.readi32(data, at + 8)
+			) / shot.unit
+		end
 		return Vector3.new(
 			buffer.readi16(data, at),
 			buffer.readi16(data, at + 2),

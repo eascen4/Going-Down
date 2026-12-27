@@ -16,6 +16,7 @@ return {
 		stare = 19.3,
 		waltz = 21.4,
 	} :: { [string]: number },
+	squeezed = false,
 	-- The camera cuts after these frames, counted from zero.
 	cuts = { 89, 149, 311, 341, 425, 641 },
 	places = { "camera" },
