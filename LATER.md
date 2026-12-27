@@ -198,9 +198,15 @@ Nothing here is needed for the first build in `BRIEF.md`. Don't build from it un
 - **Floor four, badge machine:** stand on a mat and an old machine stamps a random staff title, shown over your head.
   - It is a rolling game, like the popular ones on Roblox (user, 26 December 2026). Standing on the plate opens a menu where you roll for badges. This replaces a machine that stamps by itself while you stand there.
   - The rarest badge is extremely hard to get. It takes several layers of upgrades before it is realistic, and a player may finish the game without it (user, 26 December 2026).
-  - Reference: the Titles room in *Depth Incremental*, from the user's clip of 26 December 2026; see `references/README.md`. Being settled: what a roll costs, what badges boost, the upgrades, the names and odds, and the look.
+  - Reference: the Titles room in *Depth Incremental*, from the user's clip of 26 December 2026; see `references/README.md`. Being settled: what badges boost, how many you wear, the exact upgrades, the names and odds, and the look.
+  - Rolls cost coins and the floor's upgrades cost keys (user, 26 December 2026, over rolls for keys or free rolls). A roll stays cheap, because players will want to leave Auto on.
+  - Players choose which badges to put on their character (user, 26 December 2026). The user has a second reference for this; it had not arrived yet.
 - **First boss, the Night Guard:** a tall, faceless guard with a flashlight. You never attack, and it never hits you, because that would be too violent with a human-like figure. Repair the clock before time runs out (see "Winning a boss"), through a sweeping beam, freezing while it looks, lights out with a few safe lit spots, and flashing floor sections. Upgrades give more hearts.
 - **Restart:** a boss win rescues someone and always sends you back to the top. Permanent upgrades must be strong enough to skip the early floors or make them much faster. Bulbs found stay lit, but their boosts reset.
+- **Selling things for Robux** (user, 26 December 2026): the offers in the Titles reference are planned for our badge machine too, but come later, not with the floor's first version. The reference's prices are only examples; ours are open.
+  - *A badge pass* like its Title Master (639 Robux there): 1.5 times the badge luck, one more badge worn at once, and 1.5 times faster rolls.
+  - *Roll Anywhere* (45 Robux there): Auto keeps rolling on every floor, not only on the plate.
+  - Build the floor so these fit in later: luck, roll speed, the number of worn badges and where Auto works are values that can be raised. See "Rules to respect" for selling luck.
 - **Rebirth tokens** come from beating the same boss again on later runs. Rescued people forget you and sell permanent upgrades for tokens.
 - **First rescue, the restocker:** went down for more stock. In the guard's office: "I won't forget this." After the restart, at the machine: "Oh, hi. First day?"
 - **Second rescue, the front desk person:** sells upgrades for the whole hotel. Each run they hand you a numbered shift card and greet you as new. The lobby is a full room by then.
@@ -223,7 +229,7 @@ The first win over each boss restarts the run. Beating that boss again pays toke
 - **Currencies:** one main money per layer, earned on its Earn floor and spent on everything in that layer; finds are never spent. Coins, keys (luggage and the sweeper), stamps (layer two), one new money per deeper layer, and tokens from beating a boss again.
 - **Bulbs for later generator rooms**, shown to the user but not chosen yet: Kitchen (greenish humming tube), Candle (ballroom, gold, sways as if people danced above), Heartbeat (beats faster as you approach), Cut wire (glows although its wire is cut), Descent (elevator; its filament is an arrow pointing down, brighter on deeper floors), Dark (black glass that dims the lamps around it).
 - **Luggage:** some cases carry the last repairman's name tag.
-- **Badges** give the luck for rare bulbs and cost only earned currency. The rarest is "The Last Repairman".
+- **Badges** give the luck for rare bulbs. The rarest is "The Last Repairman".
 - **Night Guard:** an empty ballroom with pillars. When the repaired clock reaches 6:00 AM, the guard walks away and the office unlocks.
 - **Restart:** resets coins, wall upgrades, keys, and bulb boosts. Keeps lit bulbs, badges, tokens, and rescued people. The first win also pays a few tokens, so there is something to buy at once.
 - **Restocker sells** double coins, a machine that starts fast, and a head start. **Front desk sells** already repaired floors and perhaps more hearts. **Electrician sells** keeping part of the bulb boosts; the user suggested such an upgrade but was not sure.
@@ -234,7 +240,10 @@ The first win over each boss restarts the run. Beating that boss again pays toke
 
 ## Rules to respect
 
-- Roblox [bans simulated gambling](https://about.roblox.com/community-standards), and [selling random items or luck](https://create.roblox.com/docs/production/monetization/paid-random-items) brings extra rules. Keep bulbs and badges payable only with earned currency.
+- Roblox [bans simulated gambling](https://about.roblox.com/community-standards), and [selling random items or luck](https://create.roblox.com/docs/production/monetization/paid-random-items) brings extra rules. Keep bulbs payable only with earned currency. The user plans to sell badge luck (26 December 2026), which that page allows with conditions (checked 26 December 2026):
+  - Before the purchase, show in numbers what the boost does. Show every badge's true chance as a percentage, adding up to 100%, and update it while the boost is active. "1 in 500" alone is not enough.
+  - Check `ArePaidRandomItemsRestricted` for each player. Where it is true, hide the luck offer or block buying it.
+  - Selling coins for Robux would turn every roll into a paid random item, with the same rules.
 - No wine, champagne or bar anywhere. Showing alcohol, even wine bottles, puts a game in Roblox's strictest age group ([content maturity](https://create.roblox.com/docs/production/promotion/content-maturity), checked 24 December 2026). The ripening cellar therefore holds cheese (the user liked it, 24 December 2026). Suggested with it: big wheels on dark shelves that change color as they age and get stranger the longer they are left.
 - Nothing is ruled out for being too scary, jumpscares included (user, 26 December 2026). This replaces the earlier aim for a Mild rating. What it costs, from Roblox's [content ratings](https://create.roblox.com/docs/production/promotion/content-ratings) (checked 26 December 2026): Moderate allows moderate fear, but players aged 5 to 8 can't play; Restricted is 18 and over only. Answer the questionnaire truthfully before release.
 

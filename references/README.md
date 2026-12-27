@@ -69,4 +69,4 @@ The clips are in `C:/Users/easce/Projects/Improvement&Research/references/going-
   - Three names stop at the marker and the best one shows large above the menu, in its own color. A roll takes under a second once upgraded.
   - A wall lists all 18 titles with odds, from common to 1 in 10 million, and how many you have. A board sells Title Luck (20 levels) and Roll Speed (8 levels).
   - Rarer titles give bigger boosts, and you equip your best ones from the inventory. Equipped titles show over your head with their odds.
-  - It also sells luck and rolling from anywhere for Robux. Ours doesn't: badges cost only earned currency.
+  - It sells two things for Robux: Title Master (639: 1.5 times luck, one more equip slot, 1.5 times faster rolls) and Roll Anywhere (45). Both are planned for ours later; see `LATER.md`.
