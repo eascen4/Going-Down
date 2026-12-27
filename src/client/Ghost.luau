@@ -171,7 +171,7 @@ function Ghost.new(): Ghost
 		end
 		local frame = if clip == lean
 			then leanFrame(age)
-			elseif clip == walk then ghost.speed / 5 * age * walk.fps / skeleton.lift
+			elseif clip == walk then ghost.speed / 5 * age * walk.fps / skeleton.size
 			else stroked % 1 * clip.frames
 		local loop = clip ~= lean
 		local shape = Clips.pose(clip, frame, loop)

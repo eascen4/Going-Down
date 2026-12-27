@@ -645,7 +645,7 @@ Bodies.add("carry", 40, function(who, dt)
 	local quick = math.min(1, dt * 10)
 	carrier.age += dt
 	carrier.stood += dt
-	carrier.ran += who.speed * dt / (STRIDE * who.skeleton.lift)
+	carrier.ran += who.speed * dt / (STRIDE * who.skeleton.size)
 	carrier.pace += (math.clamp(who.speed / 8, 0, 1) - carrier.pace) * quick
 	-- In the air, or stepping sideways, the legs do what Roblox makes them do.
 	local along = who.root.AssemblyLinearVelocity:Dot(who.root.CFrame.LookVector)

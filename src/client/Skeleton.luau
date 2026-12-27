@@ -23,9 +23,8 @@ export type Shape = {
 
 type Joint = Motor6D | AnimationConstraint
 export type Skeleton = {
-	-- How large the body is next to the recorded one, and how high its middle stands.
+	-- How tall the body is next to the recorded one.
 	size: number,
-	lift: number,
 	-- Goes on with the movement, or eases back into Roblox's animations without one.
 	show: (dt: number, shape: Shape?) -> (),
 	-- Lets go at once.
@@ -152,10 +151,16 @@ function Skeleton.new(character: Model): Skeleton
 		wrist.Transform = (lowerTurn * wrist0.Rotation):Inverse() * hand.Rotation
 	end
 
+	-- GetScale doesn't know about the height a player gave their avatar.
+	local function measure(): number
+		local classic = humanoid.RigType == Enum.HumanoidRigType.R6
+		return (root.Size.Y / 2 + (if classic then 2 else humanoid.HipHeight)) / STAND
+	end
+
 	skeleton = {
-		size = 1,
-		lift = 1,
+		size = measure(),
 		show = function(dt: number, shape: Shape?)
+			skeleton.size = measure()
 			local new = if shape then shape.key else nil
 			if new ~= key then
 				-- A body that Roblox still animates starts from where that has it now.
@@ -177,15 +182,13 @@ function Skeleton.new(character: Model): Skeleton
 			end
 			eased = math.min(eased + dt / math.max(blend, 0.001), 1)
 			local k = smooth(eased)
-			skeleton.size = character:GetScale()
-			skeleton.lift = (root.Size.Y / 2 + humanoid.HipHeight) / STAND
 			for name, joint in joints do
 				local goal = joint.Transform
 				local pose = shape and shape.pose[name]
 				if shape and pose then
 					local basis = basisOf(joint)
 					local turn = basis:Inverse()
-						* (pose.Rotation + pose.Position * skeleton.lift)
+						* (pose.Rotation + pose.Position * skeleton.size)
 						* basis
 					goal = goal:Lerp(turn, if LOWER[name] then shape.lower else shape.upper)
 				end
