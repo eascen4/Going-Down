@@ -467,6 +467,8 @@ return table.freeze({
 		riseSeconds = 1.25,
 		pillarRings = 5,
 		sinkSeconds = 0.7,
+		-- How long the pieces of a broken pillar lie on the floor, and then fade.
+		debris = { lie = 4, fade = 1 },
 		-- How far into the shadow the punch clock stands.
 		shadowGap = 1.8,
 

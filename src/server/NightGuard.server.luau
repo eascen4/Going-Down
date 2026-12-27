@@ -2,6 +2,7 @@
 -- with the attribute TestBoss on Workspace (and TestCoins, which skips the opening). With TestGrab too,
 -- the first try starts just before he takes the punch clock.
 local Players = game:GetService("Players")
+local PhysicsService = game:GetService("PhysicsService")
 local RunService = game:GetService("RunService")
 local Storage = game:GetService("ReplicatedStorage")
 require(script.Parent.Playtest) -- a jump to him sets TestBoss
@@ -25,6 +26,12 @@ local skip = remote("GuardSkip")
 local CENTER = Vector3.new(rules.center.x, rules.center.y, rules.center.z)
 local START = CFrame.new(CENTER + Vector3.new(0, 3.2, rules.arena * 0.85))
 
+-- Pieces of broken pillars land on the floor and touch nothing else.
+PhysicsService:RegisterCollisionGroup("GuardFloor")
+PhysicsService:RegisterCollisionGroup("GuardDebris")
+PhysicsService:CollisionGroupSetCollidable("GuardDebris", "Default", false)
+PhysicsService:CollisionGroupSetCollidable("GuardDebris", "GuardDebris", false)
+
 local arena = Instance.new("Folder")
 arena.Name = "NightGuardArena"
 local function disc(name: string, radius: number, top: number, color: Color3): Part
@@ -36,6 +43,7 @@ local function disc(name: string, radius: number, top: number, color: Color3): P
 	part.Anchored = true
 	part.Color = color
 	part.Material = Enum.Material.Slate
+	part.CollisionGroup = "GuardFloor"
 	part.Parent = arena
 	return part
 end

@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Storage = game:GetService("ReplicatedStorage")
 local Lighting = game:GetService("Lighting")
+local TweenService = game:GetService("TweenService")
 if workspace:GetAttribute("TestBoss") ~= true then
 	return
 end
@@ -285,6 +286,9 @@ local function fling(at: NightGuard.Spot, piece: BasePart, height: number)
 	piece.CFrame = CFrame.new(ground(at, 1 + math.random() * height))
 		* CFrame.Angles(math.random() * 6, math.random() * 6, 0)
 		* CFrame.new(math.random() * 2.5, 0, 0)
+	-- They land on the floor and lie there, but nobody can trip over them.
+	piece.CollisionGroup = "GuardDebris"
+	piece.CanCollide = true
 	piece.Anchored = false
 	piece.Parent = folder
 	piece.AssemblyLinearVelocity =
@@ -294,7 +298,20 @@ local function fling(at: NightGuard.Spot, piece: BasePart, height: number)
 		math.random() - 0.5,
 		math.random() - 0.5
 	) * 16
-	task.delay(1.6, function()
+	local debris = rules.debris
+	TweenService:Create(
+		piece,
+		TweenInfo.new(
+			debris.fade,
+			Enum.EasingStyle.Linear,
+			Enum.EasingDirection.Out,
+			0,
+			false,
+			debris.lie
+		),
+		{ Transparency = 1 }
+	):Play()
+	task.delay(debris.lie + debris.fade, function()
 		piece:Destroy()
 	end)
 end
@@ -968,11 +985,13 @@ local function playTake(now: NightGuard.Phase, t: number): Take
 		from, look = base + Vector3.new(1.8, 2.4, 15), base + Vector3.new(0, 7.5 + k, -4.5)
 		wide = 72
 	else
-		-- He stands over you with it, head on one side, and lifts his flashlight.
+		-- He leans over you with it, head on one side, and lifts his flashlight.
 		hold(part == "loom", ground(NightGuard.guardAt(rules, now, t)))
 		take.hand = grip + HELD
 		take.reaching, take.closing = 1, 1
 		take.aiming = if part == "loom" then smooth(0.42, 0.72, k) else 1 - k
+		-- He leans down toward you, so it is plain that he looks at you.
+		take.bending = 0.34 * smooth(0, 0.4, if part == "loom" then k else 1)
 		if part == "blind" then
 			take.reaching, take.closing = 0, 0
 			take.seen = 0
@@ -1124,9 +1143,11 @@ RunService.PreRender:Connect(function(dt)
 		lamp = if take and take.reaching > 0
 			then ground(now.spot) + Vector3.new(-3.2, 9.6, -0.6)
 			else nil,
-		tilt = if reveal then reveal.tilt elseif take and take.reaching > 0 then 0.42 else 0.16,
+		tilt = if reveal then reveal.tilt elseif take and take.reaching > 0 then 0.24 else 0.16,
 		head = if reveal then reveal.head elseif now.kind == "enter" then 0 else nil,
-		watching = target + Vector3.new(0, 1.5, 0),
+		-- In the scene his face is blank, so it bows a little past the camera: the peak of his cap comes
+		-- down toward you, and that reads as looking.
+		watching = target + Vector3.new(0, if take then -3 else 1.5, 0),
 		clock = os.clock(),
 	})
 
