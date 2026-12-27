@@ -12,6 +12,7 @@ local Balance = require(Storage:WaitForChild("Shared"):WaitForChild("Balance"))
 local NightGuard = require(Storage.Shared:WaitForChild("NightGuard"))
 local GuardMusic = require(script.Parent:WaitForChild("GuardMusic"))
 local GuardFigure = require(script.Parent:WaitForChild("GuardFigure"))
+local GuardRoom = require(script.Parent:WaitForChild("GuardRoom"))
 local RepairWrench = require(script.Parent:WaitForChild("RepairWrench"))
 local rig = require(script.Parent:WaitForChild("Rig"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
@@ -63,6 +64,8 @@ local function build(): (Part, Part, Part)
 	return hour, minute, face
 end
 local hourHand, minuteHand, clockFace = build()
+-- The walls end at the clock's rim.
+local lightRoom = GuardRoom.new(folder, CENTER, { height = 62, radius = 64 })
 local shownProgress = 0
 local function turnClock(progress: number)
 	local function set(hand: Part, degrees: number)
@@ -647,6 +650,7 @@ local function setPower(value: number)
 		end
 	end
 	clockFace.Color = rgb(4, 3, 2):Lerp(FACE_LIT, value)
+	lightRoom(value)
 	local ambient = rgb(5, 6, 8):Lerp(AMBIENT, value)
 	Lighting.Ambient, Lighting.OutdoorAmbient = ambient, ambient
 end
