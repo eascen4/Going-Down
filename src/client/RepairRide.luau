@@ -1,0 +1,185 @@
+-- A repair as it was filmed: the player at the open hatch, the knock, the ride down in first person, and
+-- the doors opening on the next floor. The step back into the normal view is left to whoever plays it.
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Storage = game:GetService("ReplicatedStorage")
+local Shot = require(Storage:WaitForChild("Shared"):WaitForChild("Shot"))
+local Cars = require(script.Parent:WaitForChild("Cars"))
+local Film = require(script.Parent:WaitForChild("Film"))
+local FilmBody = require(script.Parent:WaitForChild("FilmBody"))
+local RepairWrench = require(script.Parent:WaitForChild("RepairWrench"))
+local ScenePieces = require(script.Parent:WaitForChild("ScenePieces"))
+local Sounds = require(script.Parent:WaitForChild("Sounds"))
+local player = Players.LocalPlayer
+local camera = workspace.CurrentCamera
+
+export type Ride = {
+	film: Shot.Film,
+	from: Cars.Car,
+	to: Cars.Car,
+}
+local WRENCH = "RepairWrench"
+
+-- How firmly a hand holds the wrench in the film: fully with the palm on its handle, not at all once it
+-- has let go.
+local function grip(row: Shot.Row, wrench: CFrame, side: string): number
+	local at = wrench:PointToObjectSpace(FilmBody.palm(row, "body", side).Position)
+	local along = at - Vector3.new(0, 0, math.clamp(at.Z, -2, 0.7))
+	return math.clamp((0.95 - along.Magnitude) / 0.4, 0, 1)
+end
+
+local RepairRide = {}
+
+-- Runs from the payment, `started` on the server's clock, until the player steps back.
+function RepairRide.play(ride: Ride, started: number)
+	local film, from, to = ride.film, ride.from, ride.to
+	local at, M = Film.load(film), film.marks
+	local seconds = film.frames / film.fps
+	-- The films stand on floor one.
+	local offset = Vector3.new(0, from.height, 0)
+	local function elapsed(): number
+		return workspace:GetServerTimeNow() - started
+	end
+
+	local set = Instance.new("Folder")
+	set.Name = "RepairScene"
+	set.Parent = workspace
+	local hatch = ScenePieces.hatch(set, from.height)
+	local passing = ScenePieces.passing(set, from.height, 0.5)
+	local wrench = RepairWrench.build()
+	wrench.Name = WRENCH
+	-- The shot of the dial needs a little light of its own.
+	local dial = ScenePieces.lamp(
+		set,
+		Vector3.new(0.6, 12.6, 15.5) + offset,
+		Color3.fromRGB(255, 200, 130),
+		9,
+		Vector3.new(0, 12.7, 19) + offset,
+		60
+	)
+
+	-- When the scene starts late, or the server is about to take the character to the next floor, the
+	-- body is left alone.
+	local last = if M.glance then 10.2 else M.firstPerson
+	local bodyNow = FilmBody.follow(player)
+	local posing = RunService.PreSimulation:Connect(function()
+		local body, t = bodyNow(), elapsed()
+		if not body or t >= last then
+			return
+		end
+		local row = at(t)
+		local held = row.wrenchSeen[1] == 1
+		local place = Film.place(row, "wrench")
+		local grips = {
+			left = if held then grip(row, place, "Left") else 0,
+			right = if held then grip(row, place, "Right") else 0,
+		}
+		local inside = row.shown[1] ~= 1
+		body.pose(row, "body", {
+			ground = 0,
+			offset = offset,
+			grips = grips,
+			eyes = if inside then 1 else 0,
+		})
+	end)
+
+	local motor = Sounds.motor()
+	local function hum(t: number): number
+		local gone = math.clamp((t - M.motor) / 0.5, 0, 1)
+		local down = math.clamp(math.min(t - M.descent, M.arrive - t) / (M.arrive - M.brake), 0, 1)
+		return if t < M.arrive then 0.16 * gone + 0.26 * down else 0
+	end
+
+	local view = RunService.PreRender:Connect(function()
+		local t = elapsed()
+		local row = at(t)
+		local size = camera.ViewportSize
+		local place = Film.place(row, "camera") + offset
+		-- Straight from the front, the whole entrance stays in view on a narrow screen as well.
+		if math.abs(row.cameraTurn[2]) > 0.9995 and math.abs(row.camera[1] - 0.7) < 0.3 then
+			local wide, back = Shot.entrance(size.X, size.Y)
+			camera.CFrame = place * CFrame.new(0, 0, back)
+			camera.FieldOfView = if wide > Shot.entrance(1920, 1080) then wide else row.view[1]
+		else
+			camera.CFrame = place
+			camera.FieldOfView = Shot.wide(row.view[1], size.X, size.Y)
+		end
+		camera.Focus = camera.CFrame * CFrame.new(0, 0, -10)
+
+		Cars.setDoors(from, row.doors[1])
+		Cars.setDoors(to, row.doorsNext[1])
+		Cars.setPower(from, row.power[1])
+		Cars.setNeedle(from, row.needle[1])
+		Cars.setInner(from, from.rest + row.needle[1] * Cars.STEP / 24)
+		local swing = row.chandelier[1] * 0.45
+		Cars.sway(from, row.cabin[1], swing, swing * 0.4)
+		hatch.set(row.cabin[1], row.nut[1])
+		passing.set(row.passing[1], row.passingLight[1] * math.sin(row.passing[1] % 1 * math.pi))
+		dial.Brightness = if M.needle and t >= 4.46 and t < 5.06 and M.glance then 0.55 else 0
+
+		if row.wrenchSeen[1] == 1 then
+			wrench:PivotTo(Film.place(row, "wrench") + offset)
+			wrench.Parent = set
+		else
+			wrench.Parent = nil
+		end
+		local body = bodyNow()
+		if body then
+			local shown = row.shown[1]
+			body.show(if shown == 1 then "all" elseif shown == 2 then "arm" else "none")
+		end
+		motor.Volume = hum(t)
+	end)
+
+	local function sound(
+		moment: number?,
+		name: string,
+		pitch: number?,
+		loudness: number?
+	): Shot.Beat
+		return {
+			at = moment or math.huge,
+			act = function()
+				Sounds.play(name, pitch, loudness)
+			end,
+		}
+	end
+	-- Today's sounds, at the film's moments. The rest waits for the final ones.
+	local first = M.glance ~= nil
+	local step = Shot.beats({
+		sound(M.clunk, "jam", 0.8, if first then 0.7 else 0.35),
+		sound(M.rattle, "rattle", 0.85, if first then 0.6 else 0.4),
+		sound(if first then M.motor else nil, "jam", 0.9, 0.3),
+		sound(M.ding, "bell"),
+		sound(M.doors, "rattle", 0.7, 0.35),
+		sound(M.bell, "bell"),
+		sound(M.open, "rattle", 0.7, 0.35),
+	})
+	local parked = false
+	repeat
+		local t = elapsed()
+		step(t)
+		-- Out of sight, back to where the server has the character, until it moves on.
+		if t >= last and not parked then
+			parked = true
+			posing:Disconnect()
+			local body = bodyNow()
+			if body and t < M.arrive then
+				body.root.CFrame = CFrame.new(0, 3, 26.6) + offset
+			end
+		end
+		RunService.PreRender:Wait()
+	until elapsed() >= seconds
+
+	view:Disconnect()
+	posing:Disconnect()
+	motor:Destroy()
+	set:Destroy()
+	wrench:Destroy()
+	Cars.reset(from)
+	-- The repaired elevator stands open on both floors from now on.
+	Cars.setDoors(from, 0)
+	Cars.setDoors(to, 0)
+end
+
+return RepairRide

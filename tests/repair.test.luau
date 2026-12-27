@@ -1,18 +1,28 @@
 local Balance = require("../src/shared/Balance")
 local FloorOne = require("../src/shared/FloorOne")
-local T = Balance.repair
+local film = require("../src/client/shots/RepairFirst")
+local T, M = Balance.repair, film.marks
 local floor = FloorOne.new(Balance, math.random)
 floor.cash = Balance.repairCost
 assert(floor:pressElevator(), "funded repair rejected")
-floor:advance(T.firstPerson)
+local cut = M.firstPerson :: number
+floor:advance(cut)
 assert(floor.riding and floor.floor == 1, "arrived at the first-person cut, before descent")
-assert(T.shake == 3 and T.firstPerson == 5 and T.descent == 7, "repair beats changed")
+-- The film the user approved on 27 December 2026.
+assert(M.clunk == 3 and M.firstPerson == 5.8 and M.descent == 7.65, "repair beats changed")
 assert(
-	T.shake < T.stand and T.stand < T.upright and T.upright < T.ding and T.ding < T.firstPerson,
+	M.clunk < M.wrenchOff
+		and M.wrenchOff < M.rise
+		and M.rise < M.motor
+		and M.motor < M.ding
+		and M.ding < M.firstPerson
+		and M.firstPerson < M.doors
+		and M.shut < M.descent
+		and M.descent < Balance.rideSeconds,
 	"reaction out of order"
 )
 assert(T.hold > 0 and Balance.rideSeconds == 11, "hold or total duration changed")
-floor:advance(5.99)
+floor:advance(Balance.rideSeconds - cut - 0.01)
 assert(floor.riding and not floor:pressElevator(), "accepted a repeat during braking")
 floor:advance(0.02)
 assert(not floor.riding and floor.floor == 2 and floor.cash == 0, "arrival or payment incorrect")
