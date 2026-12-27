@@ -177,7 +177,7 @@ old.four, old.highest, old.at = nil, 3, 3
 old.levels.badgeLuck, old.levels.rolls = nil, nil
 assert(Saves.valid(old), "a save from before floor four is refused")
 assert(Saves.new(old).trip.highest == 4, "the gate is paid but floor four is shut")
-assert(old.three)
+assert(old.three, "floor three is in the save")
 old.three.sweeper = false
 assert(Saves.new(old).trip.highest == 3, "floor four is open without the gate")
 

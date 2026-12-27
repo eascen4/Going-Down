@@ -9,6 +9,7 @@ local UserInputService = game:GetService("UserInputService")
 local Balance = require(Storage:WaitForChild("Shared"):WaitForChild("Balance"))
 local FloorTwo = require(Storage.Shared:WaitForChild("FloorTwo"))
 local Rules = require(Storage.Shared:WaitForChild("Travel"))
+local BadgeBook = require(script.Parent:WaitForChild("BadgeBook"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
 local ask = Storage:WaitForChild("Travel") :: RemoteFunction
 local player = Players.LocalPlayer
@@ -262,6 +263,9 @@ local function percent(number: number): number
 		return FloorTwo.percent(Balance.floorTwo, function(key)
 			return tonumber(player:GetAttribute("bulb_" .. key)) or 0
 		end)
+	end
+	if number == 4 then
+		return math.floor(100 * BadgeBook.kinds() / #Balance.floorFour.badges)
 	end
 	return Rules.percent(
 		if number == 3 then Balance.floorThree.upgrades else Balance.upgrades,

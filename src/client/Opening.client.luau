@@ -623,7 +623,7 @@ if skipped then
 	if player:GetAttribute("Repaired") then
 		setDoors(bottom, 0)
 	end
-	if player:GetAttribute("Highest") == 3 then
+	if ((player:GetAttribute("Highest") :: number?) or 1) >= 3 then
 		setDoors(deepest, 0)
 	end
 end
@@ -778,7 +778,7 @@ if not player:GetAttribute("Repaired") then
 		depth = Vector3.zero,
 	}, paid("RepairStarted"))
 end
-if player:GetAttribute("Highest") ~= 3 then
+if ((player:GetAttribute("Highest") :: number?) or 1) < 3 then
 	repairRide({
 		beats = Balance.laterRepair,
 		seconds = Balance.laterRepair.rideSeconds,

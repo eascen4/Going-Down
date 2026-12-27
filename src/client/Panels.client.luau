@@ -397,7 +397,8 @@ end)
 repairSign(workspace:WaitForChild("FloorTwo"), two.repairCost, "IT WON'T GO ANY LOWER", function()
 	return player:GetAttribute("CanTravel") == true
 end, function()
-	return player:GetAttribute("LaterRepairStarted") ~= nil or player:GetAttribute("Highest") == 3
+	return player:GetAttribute("LaterRepairStarted") ~= nil
+		or ((player:GetAttribute("Highest") :: number?) or 1) >= 3
 end)
 
 local cellar = workspace:WaitForChild("FloorThree")
