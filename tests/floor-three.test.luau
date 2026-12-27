@@ -14,10 +14,11 @@ end
 
 local Y = Balance.floors[3].arrive.y
 local function rolling(): typeof(math.random)
-	local seed = 0
+	-- The same rolls every time, without repeating for longer than any test runs.
+	local seed = 1
 	return function(): number
-		seed = (seed * 7 + 3) % 101
-		return seed / 101
+		seed = (seed * 48271) % 2147483647
+		return seed / 2147483647
 	end :: any
 end
 local function new()
@@ -253,6 +254,20 @@ test("A case stays where it is until it bursts, and pays once", function()
 	assert(swing.hits[1].keys == rules.kinds.case.keys, "the burst doesn't say what it pays")
 	assert(not room:swing(case.x, Y, case.z), "burst twice")
 	assert(room.keys == rules.kinds.case.keys, "paid twice")
+end)
+
+test("The board works in the far corner, and luggage stays clear of the walls", function()
+	local room = new()
+	room.keys = 1000
+	assert(room:buyAt("swing", 1, 22, Y, -33), "refused in the far corner")
+	local floor, chute, inside = rules.floor, rules.chute, rules.room
+	assert(floor.left + inside.halfX > 3 and inside.halfX - floor.right > 3, "too near a wall")
+	assert(floor.back - inside.back > 4, "too near the gate")
+	assert(math.abs(rules.chuteEnd.z - (chute.back + chute.front) / 2) < 0.01, "chute not clear")
+	assert(rules.chuteEnd.x > chute.left, "cases may land on the chute")
+	local stand = Balance.gate.stand
+	assert(FloorThree.inRoom(rules, stand.x, stand.y, stand.z), "the scene ends outside the room")
+	assert(math.abs(stand.z - inside.back) < rules.gateDistance, "the scene ends far from the gate")
 end)
 
 test("The board takes keys, from anywhere in the room", function()

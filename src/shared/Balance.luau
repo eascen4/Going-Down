@@ -229,14 +229,15 @@ return table.freeze({
 
 	-- The lost luggage, straight below floor two. Positions are the player's middle.
 	floorThree = {
-		room = { halfX = 19, back = -24, front = 20, bottom = -80, top = -66 },
-		-- Where cases come to rest, clear of the walls, the gate and the elevator.
-		floor = { left = -16, right = 16, back = -20, front = 14 },
+		room = { halfX = 23.5, back = -34, front = 20, bottom = -80, top = -64 },
+		-- Where cases come to rest: the middle of the room, no wider than before the room grew, so
+		-- a swing still reaches as many.
+		floor = { left = -15, right = 16, back = -25, front = 9 },
 		-- The bottom of the chute, kept clear, and where cases come out of the wall.
-		chute = { left = 10.5, back = -13.5, front = -3.5 },
-		chuteTop = { x = 21, y = -75, z = -8.5 },
-		chuteEnd = { x = 13.5, y = -79.3, z = -8.5 },
-		trunk = { x = -11, z = -15, turn = 0.35 },
+		chute = { left = 15, back = -16, front = -6 },
+		chuteTop = { x = 25.5, y = -75, z = -11 },
+		chuteEnd = { x = 18, y = -79.3, z = -11 },
+		trunk = { x = -12, z = -20, turn = 0.35 },
 		-- How far apart cases try to land.
 		spacing = 4.5,
 		-- Half a case, so touching one with the circle is enough.
@@ -363,15 +364,15 @@ return table.freeze({
 		leaves = 22.6,
 		shuts = 23.2,
 		shutsSeconds = 0.5,
-		ding = 27.6,
-		doors = 28.1,
+		ding = 28.6,
+		doors = 29.1,
 		doorsSeconds = 1.6,
-		black = 30.1,
-		seconds = 31.2,
+		black = 31.1,
+		seconds = 32.2,
 		-- Studs a second: slow, but not creeping.
 		pace = 7,
 		-- Where the player stands afterwards, in front of the gate.
-		stand = { x = 0, y = -77, z = -18.5 },
+		stand = { x = 0, y = -77, z = -28.5 },
 	},
 
 	-- Reaching floor two for the first time, in seconds after the ride: the bell, the doors sliding
