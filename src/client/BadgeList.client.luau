@@ -97,7 +97,10 @@ title.Parent = player.PlayerGui
 local function refreshTitle()
 	local worn = BadgeBook.worn()
 	local badge = worn and FloorFour.badge(worn)
-	title.Enabled = badge ~= nil and not player:GetAttribute("InScene")
+	-- At the machine it would hang in front of the badge that flies to the player.
+	title.Enabled = badge ~= nil
+		and not player:GetAttribute("InScene")
+		and not player:GetAttribute("AtBadgeMachine")
 	if badge then
 		wornName.Text = badge.name
 		BadgeBook.paint(wornName, badge.key)
@@ -113,6 +116,7 @@ if player.Character then
 end
 
 player:GetAttributeChangedSignal("InScene"):Connect(refreshTitle)
+player:GetAttributeChangedSignal("AtBadgeMachine"):Connect(refreshTitle)
 BadgeBook.changed:Connect(function()
 	refreshList()
 	refreshTitle()

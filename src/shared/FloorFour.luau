@@ -184,7 +184,10 @@ function FloorFour.new(rules: Rules, random: typeof(math.random))
 		if not room.auto then
 			return {}
 		end
-		if wallet.cash < rules.rollCost or not FloorFour.onPlate(rules, at) then
+		if not FloorFour.onPlate(rules, at) then
+			return {} -- it goes on when the player steps back on
+		end
+		if wallet.cash < rules.rollCost then
 			room.auto = false
 			return {}
 		end

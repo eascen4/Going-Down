@@ -95,7 +95,7 @@ assert(mixed:boost("coins") == worn.coins and mixed:boost("keys") == worn.keys, 
 mixed.bulbLuck = 3
 assert(near(mixed:rollLuck(), 3 * mixed:luck() * mixed:value("badgeLuck")), "luck of a roll")
 
--- Auto goes on until it is switched off, the player steps off, or the coins run out.
+-- Auto goes on until it is switched off or the coins run out. Off the plate it only waits.
 local auto = FloorFour.new(rules, lucky)
 local purse = { cash = rules.rollCost * 3 }
 assert(#auto:advance(60, purse, on) == 0, "rolled without being asked")
@@ -112,7 +112,11 @@ assert(#auto:advance(60, purse, on) == 0, "Auto started again by itself")
 auto:setAuto(true, on)
 auto:advance(0.1, purse, on)
 auto:advance(0.1, purse, off)
-assert(not auto.auto, "Auto goes on off the plate")
+assert(
+	#auto:advance(60, purse, off) == 0 and #auto:advance(60, purse, nil) == 0,
+	"rolled off the plate"
+)
+assert(auto.auto and #auto:advance(0.1, purse, on) == 1, "Auto goes on back on the plate")
 auto:setAuto(true, on)
 auto:setAuto(false, on)
 assert(#auto:advance(60, purse, on) == 0, "Auto goes on after it was switched off")
