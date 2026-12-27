@@ -90,7 +90,8 @@ An incremental game on Roblox with a story. You ride an old hotel's elevator dow
   - Bulbs before luck: Service common, Frosted 1 in 4, Switchboard 1 in 8, Moth 1 in 120, Guard's 1 in 8,000, Window 1 in 500,000. The rule is in `src/shared/Luck.luau`, for badges too: checked from the rarest down, luck divides the number, and no kind takes more than half of what gets to it, so common ones can always be found.
   - The second repair costs 60,000. In simulation: first repair about 4:18, second about 6 minutes after floor two opens, four kinds full about 7, the Guard's bulb after about 9 minutes of cranking (22 for the unlucky), the Window bulb after some 4 hours without layer two's luck.
   - The balancing is the agent's to look after. Some things may take a little long, but not excessively (user, 26 December 2026).
-  - The Window bulb's dark socket must not say outright that the player should come back later (user, 26 December 2026).
+  - The Window bulb's dark socket does nothing special: the dark glass and the "? ? ?" with its long odds speak for themselves (user, 26 December 2026, over a half-second glimpse of someone in a lit window, or the moth's shadow settling on it). Nothing may say "come back later".
+  - The room's light stays as it is: with four bulbs it is readable, and the end near the elevator stays dark (the agent's advice, shown in pictures).
 - **Pace of the first five minutes:** see the table. The user approved the sequence; the times are guesses.
 
 | Time | What happens |
