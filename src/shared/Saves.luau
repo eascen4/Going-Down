@@ -24,8 +24,9 @@ export type Data = {
 	-- left during the ride: it plays again, free.
 	-- Its `sweeper` is missing in saves from before the gate opened.
 	three: { keys: number, opened: boolean, paid: boolean, sweeper: boolean? }?,
-	-- Missing in saves from before floor four.
-	four: { badges: { [string]: number }, worn: string? }?,
+	-- Missing in saves from before floor four. `repaired` is only there once its elevator is; whoever
+	-- leaves during the ride repairs it again.
+	four: { badges: { [string]: number }, worn: string?, repaired: boolean? }?,
 	-- What outlasts a run: the tokens, and which bulbs were ever found. Missing before the first win.
 	run: Run?,
 	-- When it was saved, in seconds. Missing in saves from before the sweeper earned while away.
@@ -119,7 +120,9 @@ function Saves.valid(d: any): boolean
 		if type(four) ~= "table" or type(four.badges) ~= "table" then
 			return false
 		end
+		local kinds = 0
 		for key, amount in four.badges do
+			kinds += 1
 			if
 				type(key) ~= "string"
 				or not FloorFour.badge(key)
@@ -127,6 +130,12 @@ function Saves.valid(d: any): boolean
 			then
 				return false
 			end
+		end
+		if
+			four.repaired ~= nil
+			and (four.repaired ~= true or d.highest < 4 or kinds < Balance.restart.badges)
+		then
+			return false
 		end
 		-- Whoever has a badge wears one.
 		if next(four.badges) == nil then
@@ -206,6 +215,7 @@ function Saves.new(data: Data?)
 		end
 		if data.four then
 			badges:restore(data.levels, data.four.badges, data.four.worn)
+			badges.repaired = data.four.repaired == true
 		end
 	end
 	local state = {
@@ -295,8 +305,9 @@ function Saves.snapshot(state: typeof(Saves.new()), now: number?): Data
 		drops = drops,
 		levels = levels,
 		bulbs = bulbs,
-		at = if pending then 1 else state.trip.at,
-		highest = state.trip.highest,
+		-- Whoever leaves during the Night Guard's fight comes back on floor four.
+		at = if pending then 1 else math.min(state.trip.at, 4),
+		highest = math.min(state.trip.highest, 4),
 		repaired = floor.floor == 2 and not pending,
 		pending = pending,
 		three = {
@@ -305,7 +316,11 @@ function Saves.snapshot(state: typeof(Saves.new()), now: number?): Data
 			paid = generator.riding or generator.repaired,
 			sweeper = luggage.sweeper and not luggage.locked,
 		},
-		four = { badges = badges, worn = state.badges.worn },
+		four = {
+			badges = badges,
+			worn = state.badges.worn,
+			repaired = if state.badges.repaired then true else nil,
+		},
 		run = if state.run.wins > 0
 			then {
 				wins = state.run.wins,

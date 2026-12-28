@@ -45,6 +45,7 @@ end
 function Travel.inElevator(floor: number, x: number, y: number, z: number): boolean
 	local info, car = Balance.floors[floor], Balance.travel.car
 	return info ~= nil
+		and floor ~= Balance.restart.floor
 		and math.abs(x) <= car.halfX
 		and z >= car.front
 		and z <= car.back

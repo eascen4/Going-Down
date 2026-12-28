@@ -213,6 +213,75 @@ test("a failed save loses nothing, and saving again pays once", function()
 	assert(not Session.write(moved, "a", before, 10001, true), "the old run came back")
 end)
 
+-- Holds floor four's call button and rides down, if it lets them.
+local T = Balance.repair
+local function repair(state: any): boolean
+	state.badges:beginHold(10)
+	if not state.badges:finishHold(10 + T.hold, T) then
+		return false
+	end
+	assert(state.badges:ride(Balance.laterRepair.rideSeconds + 0.1), "no ride down")
+	return Restart.reach(state)
+end
+
+test("five different badges let the player fix floor four's elevator, once", function()
+	local state: any = Saves.new(ready(4))
+	assert(not repair(state) and state.trip.highest == 4, "fixed with four")
+	local five: any = Saves.new(ready(5))
+	assert(not Restart.reach(five) and five.trip.highest == 4, "open before the repair")
+	five.badges:beginHold(10)
+	five.badges:endHold(10.3)
+	assert(not five.badges:finishHold(11, T), "a short hold was enough")
+	local coins = five.floor.cash
+	assert(repair(five) and five.trip.highest == 5, "still shut after the repair")
+	assert(five.floor.cash == coins, "it cost coins")
+	assert(not repair(five) and not Restart.reach(five), "it was fixed twice")
+end)
+
+test("the ride down ends once, after the film", function()
+	local state: any = Saves.new(ready(5))
+	assert(not state.badges:ride(100), "a ride without a repair")
+	state.badges:beginHold(10)
+	assert(state.badges:finishHold(10 + T.hold, T) and state.badges.riding, "no ride")
+	local seconds = Balance.laterRepair.rideSeconds
+	assert(not state.badges:ride(seconds - 0.1), "too early")
+	assert(state.badges:ride(0.2) and not state.badges:ride(10), "not once")
+end)
+
+test("the repair is saved, and leaving during the ride only means fixing it again", function()
+	local state: any = Saves.new(ready(5))
+	state.badges:beginHold(10)
+	state.badges:finishHold(10 + T.hold, T)
+	local early: any = Saves.new(Saves.snapshot(state, NOW))
+	assert(not Restart.reach(early) and repair(early), "it can't be fixed again")
+	local data: any = Saves.snapshot(early, NOW)
+	assert(Saves.valid(data), "refused")
+	assert(Restart.reach(Saves.new(data)), "shut after coming back")
+	data.four.badges.trainee = nil
+	assert(not Saves.valid(data), "fixed with four badges is allowed")
+end)
+
+test("a new run needs the repair again, but not the badges", function()
+	local state: any = Saves.new(ready(5))
+	repair(state)
+	local after = Restart.win(Saves.snapshot(state, NOW), NOW)
+	assert(after and Saves.valid(after), "no new run")
+	local later: any = Saves.new(again(after))
+	assert(not Restart.reach(later), "open without the repair")
+	assert(repair(later), "the badges no longer count")
+end)
+
+test("leaving during the fight brings the player back to floor four", function()
+	local state = Saves.new(ready(5))
+	repair(state)
+	assert(state.trip:leave(5), "no way down")
+	state.trip:arrive()
+	local data = Saves.snapshot(state, NOW)
+	assert(Saves.valid(data), "refused")
+	assert(data.at == 4 and data.highest == 4, "not on floor four")
+	assert(Restart.win(data, NOW), "he can't be beaten from there")
+end)
+
 -- His fight, already in its ending.
 local function beaten(): any
 	local fight: any = NightGuard.new(Balance.nightGuard, math.random)

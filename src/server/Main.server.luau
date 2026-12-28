@@ -13,6 +13,7 @@ local Saves = require(Storage.Shared.Saves)
 local Sweeper = require(Storage.Shared.Sweeper)
 local PlayerStore = require(script.Parent.PlayerStore)
 local Playtest = require(script.Parent.Playtest)
+local Restart = require(Storage.Shared.Restart)
 local Travel = require(Storage.Shared.Travel)
 
 type Floor = typeof(FloorOne.new(Balance, math.random))
@@ -57,6 +58,8 @@ local testCoins = if Playtest.moment
 local testFloor: any = workspace:GetAttribute("TestFloor")
 -- And TestKeys starts with that many keys.
 local testKeys: any = workspace:GetAttribute("TestKeys")
+-- And TestBadges with that many kinds of badges, all but the commonest: the next roll likely adds it.
+local testBadges: any = workspace:GetAttribute("TestBadges")
 
 local function rootOf(player: Player): BasePart?
 	local character = player.Character
@@ -165,6 +168,12 @@ local function beginLaterRide(player: Player, root: BasePart)
 	checkpoint(player, false)
 end
 
+-- Floor four's repair. The ride goes to the Night Guard.
+local function beginDeepRide(player: Player, root: BasePart)
+	holdInCar(root, 4)
+	player:SetAttribute("DeepRepairStarted", workspace:GetServerTimeNow())
+end
+
 -- What the sweeper just did, for the player's device to draw.
 local function showSweeper(player: Player, news: Sweeper.News, taken: number)
 	local sweeper = sessions[player].state.sweeper
@@ -227,6 +236,7 @@ local function join(player: Player)
 		return
 	end
 	local state = Saves.new(store.data)
+	Restart.reach(state)
 	local away = if store.data then Saves.payAway(state, store.data, os.time()) else 0
 	local session = { store = store, state = state, ready = false, finished = false }
 	sessions[player] = session
@@ -247,6 +257,8 @@ local function join(player: Player)
 			holdInCar(root, 1)
 		elseif trip and state.generator.riding then
 			holdInCar(root, 2)
+		elseif trip and state.badges.riding then
+			holdInCar(root, 4)
 		elseif returning and not trip then
 			placeAt(root, state.trip.at)
 			root.Anchored = true
@@ -279,7 +291,28 @@ local function join(player: Player)
 	if returning then
 		if testCoins and (testFloor == 2 or testFloor == 3 or testFloor == 4) then
 			Saves.reach(state, testFloor)
+			if typeof(testBadges) == "number" and testBadges > 0 then
+				local levels, badges = {}, {}
+				for _, upgrade in Balance.floorFour.upgrades do
+					levels[upgrade.key] = 1
+				end
+				for index = 2, math.min(testBadges + 1, #Balance.floorFour.badges) do
+					badges[Balance.floorFour.badges[index].key] = 1
+				end
+				state.badges:restore(levels, badges, Balance.floorFour.badges[2].key)
+				Saves.share(state)
+				publishBadges(player, state.badges)
+			end
 			publishLuggage(player, room)
+		end
+		if RunService:IsStudio() and workspace:GetAttribute("TestBoss") == true then
+			-- For testing: straight to the Night Guard.
+			if testCoins then
+				Saves.reach(state, 4)
+				publishLuggage(player, room)
+			end
+			state.trip:open(Balance.restart.floor)
+			state.trip:ride(Balance.restart.floor)
 		end
 		state.floor.cash = testCoins or state.floor.cash
 		player:SetAttribute("Away", if testCoins then 0 else away)
@@ -412,6 +445,36 @@ later.Triggered:Connect(function(player)
 	end
 end)
 
+-- Floor four's elevator: free, for whoever has enough different badges.
+local deep, atDeep = repairPrompt("FloorFour")
+local function deepRoom(player: Player): (Badges?, BasePart?)
+	local trip, root = trips[player], atDeep(player)
+	if trip and trip.at == 4 and root then
+		return sessions[player].state.badges, root
+	end
+	return nil, nil
+end
+deep.PromptButtonHoldBegan:Connect(function(player)
+	local badges = deepRoom(player)
+	if badges then
+		badges:beginHold(os.clock())
+		share(player, "pay", "FloorFour")
+	end
+end)
+deep.PromptButtonHoldEnded:Connect(function(player)
+	local session = sessions[player]
+	if session then
+		session.state.badges:endHold(os.clock())
+		share(player, "letGo")
+	end
+end)
+deep.Triggered:Connect(function(player)
+	local badges, root = deepRoom(player)
+	if badges and root and free(player) and badges:finishHold(os.clock(), Balance.repair) then
+		beginDeepRide(player, root)
+	end
+end)
+
 -- The lock on floor three's gate. Behind it waits the sweeper.
 local lock = workspace
 	:WaitForChild("FloorThree")
@@ -498,6 +561,9 @@ travel.OnServerInvoke = function(player: Player, number: unknown): boolean
 	if not floor or floor.riding or generators[player].riding or watching(player) then
 		return false
 	end
+	if sessions[player].state.badges.riding then
+		return false
+	end
 	if not root or not trip or not trip:leave(number) then
 		return false
 	end
@@ -559,8 +625,9 @@ local function showRoll(player: Player, floor: Floor, badges: Badges, roll: Floo
 	rolled:FireClient(player, roll.badge.key, roll.new, badges:value("rolls"))
 	share(player, "roll", roll.badge.key, badges:value("rolls"))
 	publishBadges(player, badges)
-	if roll.new and roll.badge.oneIn >= 1000 then
-		checkpoint(player, false) -- too rare to lose to a stopped server
+	local enough = roll.new and badges:kinds() == Balance.restart.badges
+	if enough or (roll.new and roll.badge.oneIn >= 1000) then
+		checkpoint(player, false) -- too much to lose to a stopped server
 	end
 end
 
@@ -660,6 +727,19 @@ local function reachFloorThree(player: Player, trip: Trip)
 	checkpoint(player, false)
 end
 
+-- Down with the Night Guard: his own script takes over from here.
+local function reachGuard(player: Player, trip: Trip)
+	Restart.reach(sessions[player].state)
+	trip:ride(Balance.restart.floor)
+	publishTrip(player, trip)
+	local root = rootOf(player)
+	if root then
+		placeAt(root, trip.at)
+		root.Anchored = false
+	end
+	checkpoint(player, false)
+end
+
 local function crank(player: Player, trip: Trip, dt: number)
 	local generator, root = generators[player], rootOf(player)
 	if not root or root.Anchored then
@@ -739,6 +819,9 @@ RunService.Heartbeat:Connect(function(dt)
 		end
 		if generators[player]:ride(dt) then
 			reachFloorThree(player, trip)
+		end
+		if sessions[player].state.badges:ride(dt) then
+			reachGuard(player, trip)
 		end
 		-- It sweeps wherever the player is.
 		if luggage[player].sweeper and not watching(player) then

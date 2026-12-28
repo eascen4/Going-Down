@@ -18,6 +18,16 @@ function Restart.open(data: Saves.Data): boolean
 	return kinds >= Balance.restart.badges
 end
 
+-- Opens the way down once floor four's elevator is repaired. Says whether it just did.
+function Restart.reach(state: typeof(Saves.new())): boolean
+	local trip, floor = state.trip, Balance.restart.floor
+	if trip.highest ~= floor - 1 or not state.badges.repaired then
+		return false
+	end
+	trip:open(floor)
+	return true
+end
+
 -- The save after a win, waiting in the lobby. Nil if there was nothing to win: he can't be reached
 -- again until the new run gets that far, so no win pays twice.
 function Restart.win(data: Saves.Data, now: number): Saves.Data?

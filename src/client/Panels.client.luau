@@ -393,7 +393,12 @@ local function priceSign(
 		title.Text = if share == 1 then words.enough else words.problem
 		if share == 1 and not rang then
 			rang = true
-			Sounds.play("bell")
+			-- The gate only leads to the ghost. Its elevator rings after that scene.
+			if money == COINS then
+				Sounds.ready()
+			else
+				Sounds.play("bell")
+			end
 		end
 	end)
 end

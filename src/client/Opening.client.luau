@@ -629,3 +629,43 @@ if ((player:GetAttribute("Highest") :: number?) or 1) < 3 then
 	local ride = { film = require(shots:WaitForChild("RepairLater")), from = bottom, to = deepest }
 	repairRide(ride, Balance.laterArrival, paid("LaterRepairStarted"))
 end
+-- The last ride ends in black, and the Night Guard's entrance shows where it went.
+if ((player:GetAttribute("Highest") :: number?) or 1) < Balance.restart.floor then
+	local started = paid("DeepRepairStarted")
+	player:SetAttribute("InScene", true)
+	hideScreens()
+	camera.CameraType = Enum.CameraType.Scriptable
+	local screen = Instance.new("ScreenGui")
+	screen.Name = "RideCurtain"
+	screen.DisplayOrder = 50
+	screen.IgnoreGuiInset = true
+	screen.ResetOnSpawn = false
+	local curtain = Instance.new("Frame")
+	curtain.Size = UDim2.fromScale(1, 1)
+	curtain.BackgroundColor3 = Color3.new()
+	curtain.BackgroundTransparency = 1
+	curtain.BorderSizePixel = 0
+	curtain.Parent = screen
+	screen.Parent = player.PlayerGui
+	local laterFilm = require(shots:WaitForChild("RepairLater"))
+	local restoreLight = RepairRide.play(
+		{ film = laterFilm, from = Cars.get(workspace:WaitForChild("FloorFour")), to = nil },
+		started,
+		curtain
+	)
+	-- Behind the black everything is as the player left it. His fight puts it away by itself.
+	restoreLight(1)
+	showCharacter("all")
+	for _, other in hidden do
+		other.Enabled = true
+	end
+	table.clear(hidden)
+	camera.CameraType = Enum.CameraType.Custom
+	local fight = player.PlayerGui:WaitForChild("NightGuard") :: ScreenGui
+	local waited = os.clock()
+	while not fight.Enabled and os.clock() - waited < 5 do
+		RunService.PreRender:Wait()
+	end
+	RunService.PreRender:Wait()
+	screen:Destroy()
+end

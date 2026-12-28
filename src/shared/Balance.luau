@@ -115,6 +115,12 @@ return table.freeze({
 			picture = "rbxassetid://101029970604842",
 			arrive = { x = 0, y = -117, z = 15 },
 		},
+		{
+			-- The Night Guard's arena: nobody says who is there.
+			name = "? ? ?",
+			picture = "",
+			arrive = { x = 0, y = -296.8, z = 35.7 },
+		},
 	},
 
 	-- Fast travel, in seconds after choosing a floor: the brass doors slide shut, stay shut and open.
@@ -545,6 +551,8 @@ return table.freeze({
 
 	-- Beating him and starting over. The tokens are stand-ins until the balancing.
 	restart = {
+		-- His place in the list of floors. It has no elevator to walk into, and isn't saved.
+		floor = 5,
 		-- How many different badges open the way down to him.
 		badges = 5,
 		-- What the first win pays, and every later one.

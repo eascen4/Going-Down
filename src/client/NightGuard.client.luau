@@ -1,15 +1,25 @@
 -- The Night Guard's fight on the player's device, in plain gray shapes: him and his light, the pillars,
 -- the punch clock, the giant clock and the hearts. The server decides everything; this only shows it.
--- Runs only with the attribute TestBoss on Workspace.
+-- It gets ready once floor four's elevator can be repaired, and shows only while the player is there.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Storage = game:GetService("ReplicatedStorage")
 local Lighting = game:GetService("Lighting")
 local TweenService = game:GetService("TweenService")
-if workspace:GetAttribute("TestBoss") ~= true then
-	return
-end
 local Balance = require(Storage:WaitForChild("Shared"):WaitForChild("Balance"))
+do
+	local player = Players.LocalPlayer
+	local BadgeBook = require(script.Parent:WaitForChild("BadgeBook"))
+	local floor = Balance.restart.floor
+	local function near(): boolean
+		local highest = (player:GetAttribute("Highest") :: number?) or 1
+		return highest >= floor
+			or (highest == floor - 1 and BadgeBook.kinds() >= Balance.restart.badges)
+	end
+	while not near() do
+		task.wait(0.5) -- the last badge only counts once its name has stopped sliding
+	end
+end
 local NightGuard = require(Storage.Shared:WaitForChild("NightGuard"))
 local GuardMusic = require(script.Parent:WaitForChild("GuardMusic"))
 local GuardFigure = require(script.Parent:WaitForChild("GuardFigure"))
@@ -591,6 +601,17 @@ do
 	skipping.Parent = gui
 end
 
+-- During the fight itself the same corner leaves it, back up to floor four.
+local leaveButton = skipButton:Clone()
+leaveButton.Name, leaveButton.Text = "Leave", "Leave"
+leaveButton.Parent = gui
+leaveButton.Activated:Connect(function()
+	(Storage:WaitForChild("LeaveFight") :: BindableEvent):Fire()
+end)
+-- It comes a moment after a scene, so a second press on Skip doesn't leave.
+local LEAVE_AFTER = 2
+local leaveFrom = 0
+
 -- What somebody says in a scene, as in the opening.
 local spoken = Instance.new("TextLabel")
 spoken.AnchorPoint = Vector2.new(0.5, 1)
@@ -616,15 +637,24 @@ local HINTS = {
 	circle = "Stay in the pillar's shadow",
 	lost = "He found you",
 }
+local KEPT = {
+	NightGuard = true,
+	TouchGui = true,
+	LoadingCurtain = true,
+	TravelDoors = true,
+	RideCurtain = true,
+}
+local put: { ScreenGui } = {}
 local function enter()
 	gui.Enabled = true
 	-- The other floors' buttons and boards stay out of the way.
 	task.spawn(function()
-		while true do
+		while gui.Enabled do
 			player:SetAttribute("InScene", true)
 			for _, other in (player.PlayerGui :: Instance):GetChildren() do
-				if other:IsA("ScreenGui") and other ~= gui and other.Name ~= "TouchGui" then
-					other.Enabled = other.Name == "LoadingCurtain"
+				if other:IsA("ScreenGui") and other.Enabled and not KEPT[other.Name] then
+					other.Enabled = false
+					table.insert(put, other)
 				end
 			end
 			task.wait(0.5)
@@ -633,9 +663,6 @@ local function enter()
 end
 local began = Storage:WaitForChild("GuardPhase") :: RemoteEvent
 began.OnClientEvent:Connect(function(newPhase: NightGuard.Phase, started: number)
-	if not gui.Enabled then
-		enter()
-	end
 	local old = phase
 	local fresh = not old or math.abs(started - startedAt) > 0.25 or old.kind ~= newPhase.kind
 	phase, startedAt = newPhase, started
@@ -813,7 +840,11 @@ local function setPower(value: number)
 	local face, reached = clockPower or value, storeys or math.huge
 	-- Keep the hotel's light outside the arena. Floor two also updates Ambient during travel.
 	if (camera.CFrame.Position - CENTER).Magnitude < 190 then
-		inArena = true
+		if not inArena then
+			inArena = true
+			ambient, outdoor = Lighting.Ambient, Lighting.OutdoorAmbient
+			reflections = Lighting.EnvironmentSpecularScale
+		end
 		local fill = Color3.new():Lerp(AMBIENT:Lerp(SAFE, mood.warmth), value)
 		Lighting.Ambient, Lighting.OutdoorAmbient = fill, fill
 		-- A reflection of the sky would trace the balconies in blue even in a blackout.
@@ -883,6 +914,10 @@ local function hold(on: boolean, toward: Vector3?, from: CFrame?)
 	end
 	local plain = not on and not skipButton.Visible
 	timeText.Visible, heartText.Visible, hint.Visible = plain, plain, plain
+	if not plain then
+		leaveFrom = os.clock() + LEAVE_AFTER
+	end
+	leaveButton.Visible = os.clock() >= leaveFrom
 end
 
 -- His entrance ---------------------------------------------------------------------------------------
@@ -1125,10 +1160,56 @@ local function drawMachine(
 	end
 end
 
+-- The player went back up: everything of his goes quiet, and the hotel gets its screen and light back.
+local function leave()
+	phase = nil
+	entrance.stop()
+	ending.stop()
+	for _, name in { "entrance", "ending", "blackout" } do
+		Sounds.stop(name)
+	end
+	Sounds.hush()
+	GuardMusic.fade(0.3)
+	hold(false)
+	skipButton.Visible, skipping.Enabled = false, false
+	spoken.Text = ""
+	spreadGlow(0)
+	gui.Enabled = false
+	for _, other in put do
+		other.Enabled = true
+	end
+	table.clear(put)
+	wrench.Parent = nil
+	backlight.Brightness = 0
+	hurt, jolt, effort, swing, standing = 0, 0, 0, 0, nil
+	if inArena then
+		inArena = false
+		Lighting.Ambient, Lighting.OutdoorAmbient = ambient, outdoor
+		Lighting.EnvironmentSpecularScale = reflections
+	end
+	local character = player.Character
+	for _, piece in if character then character:GetDescendants() else {} do
+		if piece:IsA("BasePart") or piece:IsA("Decal") then
+			piece.LocalTransparencyModifier = 0
+		end
+	end
+	hidden = false
+end
+
 RunService.PreRender:Connect(function(dt)
+	if player:GetAttribute("Floor") ~= Balance.restart.floor then
+		if gui.Enabled then
+			leave()
+		end
+		GuardMusic.step(dt)
+		return
+	end
 	local now = phase
 	if not now then
 		return
+	end
+	if not gui.Enabled then
+		enter()
 	end
 	local t = workspace:GetServerTimeNow() - startedAt
 	local character = player.Character

@@ -82,9 +82,16 @@ layer.Size = UDim2.fromOffset(110, 26)
 layer.TextXAlignment = Enum.TextXAlignment.Left
 box(menu, rgb(88, 70, 49), UDim2.fromOffset(142, 104), UDim2.new(1, -170, 0, 2))
 
-local travel: (number) -> ()
+local travel: (number, boolean?) -> ()
 
-type Card = { button: TextButton, stroke: UIStroke, dim: Frame, here: TextLabel, done: TextLabel }
+type Card = {
+	button: TextButton,
+	stroke: UIStroke,
+	dim: Frame,
+	name: TextLabel,
+	here: TextLabel,
+	done: TextLabel,
+}
 local cards: { Card } = {}
 for number, floor in Balance.floors do
 	local button = Instance.new("TextButton")
@@ -119,7 +126,14 @@ for number, floor in Balance.floors do
 	local here = write(button, "You are here", 16, CREAM)
 	here.Position = UDim2.new(0, 0, 1, -36)
 	here.Size = UDim2.new(1, 0, 0, 20)
-	cards[number] = { button = button, stroke = stroke, dim = dim, here = here, done = done }
+	cards[number] = {
+		button = button,
+		stroke = stroke,
+		dim = dim,
+		name = name,
+		here = here,
+		done = done,
+	}
 	button.Activated:Connect(function()
 		travel(number)
 	end)
@@ -147,6 +161,7 @@ local function floorNow(): number
 	return tonumber(player:GetAttribute("Floor")) or 1
 end
 
+local BOSS = Balance.restart.floor
 local function percent(number: number): number
 	if number == 2 then
 		return FloorTwo.percent(Balance.floorTwo, function(key)
@@ -176,7 +191,7 @@ local function refresh()
 		card.button.Active = not here
 		card.button.Selectable = not here
 		card.here.Visible = here
-		card.done.Text = `{percent(number)}% complete`
+		card.done.Text = if number == BOSS then "" else `{percent(number)}% complete`
 		card.dim.BackgroundTransparency = if here then 0.45 else 0.75
 		card.stroke.Color = if here then rgb(88, 70, 49) else BRASS
 	end
@@ -240,10 +255,11 @@ local function resize()
 end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
 local function widen()
-	-- A fourth card would make the menu too wide for a phone, so they get narrower.
-	local wide = if openFloors() > 3 then 226 else 295
+	-- More than three cards would make the menu too wide for a phone, so they get narrower.
+	local wide = if openFloors() > 4 then 178 elseif openFloors() > 3 then 226 else 295
 	menuWidth = 42 + openFloors() * (wide + 14)
 	for number, card in cards do
+		card.name.TextSize = if wide < 200 then 26 else 30
 		card.button.Position = UDim2.fromOffset(28 + (number - 1) * (wide + 14), 128)
 		card.button.Size = UDim2.fromOffset(wide, 264)
 	end
@@ -475,8 +491,9 @@ local function hum(volume: number, seconds: number)
 	TweenService:Create(voice, TweenInfo.new(seconds), { Volume = volume }):Play()
 end
 
-function travel(number: number)
-	if busy or player:GetAttribute("InScene") or number == floorNow() then
+-- `anyway` also leaves a fight, which otherwise counts as a scene.
+function travel(number: number, anyway: boolean?)
+	if busy or (player:GetAttribute("InScene") and not anyway) or number == floorNow() then
 		return
 	end
 	busy = true
@@ -509,7 +526,9 @@ function travel(number: number)
 		while (root.Position - place).Magnitude > 6 and os.clock() - started < T.answerLimit do
 			RunService.PreRender:Wait()
 		end
-		faceRoom(root)
+		if number ~= BOSS then
+			faceRoom(root)
+		end
 	elseif root then
 		root.Anchored = false
 	end
@@ -519,5 +538,14 @@ function travel(number: number)
 	slide(1, 0, T.open, Enum.EasingDirection.Out)
 	doors.Enabled = false
 	busy = false
-	player:SetAttribute("InScene", false)
+	-- With the Night Guard it stays a scene: his script has the screen.
+	player:SetAttribute("InScene", floorNow() == BOSS)
 end
+
+-- Leaving the Night Guard's fight goes back up to floor four.
+local giveUp = Instance.new("BindableEvent")
+giveUp.Name = "LeaveFight"
+giveUp.Event:Connect(function()
+	travel(BOSS - 1, true)
+end)
+giveUp.Parent = Storage

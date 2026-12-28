@@ -366,7 +366,7 @@ local function play(started: number)
 	while not comeBack do
 		RunService.PreRender:Wait()
 	end
-	Sounds.play("bell")
+	Sounds.ready()
 	task.wait(0.7)
 	Sounds.play("doors", 0.9, 0.8)
 	openDoors()

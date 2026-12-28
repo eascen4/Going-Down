@@ -1,6 +1,7 @@
 -- Floor four's rules: rolling for badges on the plate, which one is worn, and what it does.
 -- Knows nothing about Studio.
 local Balance = require("./Balance")
+local Hold = require("./Hold")
 local Luck = require("./Luck")
 
 -- `luck`, `coins` and `keys` multiply while the badge is worn. `oneIn` is the odds before luck.
@@ -53,8 +54,16 @@ function FloorFour.luck(rules: Rules, worn: string?, kinds: number): number
 end
 
 function FloorFour.new(rules: Rules, random: typeof(math.random))
-	-- `bulbLuck` comes from floor two.
-	local room = { worn = nil :: string?, auto = false, bulbLuck = 1 }
+	-- `bulbLuck` comes from floor two. `riding` lasts from the elevator's repair until the Night Guard's
+	-- floor; `repaired` is from then on.
+	local room = {
+		worn = nil :: string?,
+		auto = false,
+		bulbLuck = 1,
+		riding = false,
+		repaired = false,
+	}
+	local rideElapsed = 0
 	local counts: { [string]: number } = {}
 	local untilRoll = 0
 	local levels: { [string]: number } = {}
@@ -193,6 +202,41 @@ function FloorFour.new(rules: Rules, random: typeof(math.random))
 		end
 		local roll = room:roll(wallet, at)
 		return if roll then { roll } else {}
+	end
+
+	-- The repair costs nothing but enough different badges.
+	local hold = Hold.new()
+	function room:beginHold(now: number)
+		hold:begin(now)
+	end
+	function room:endHold(now: number)
+		hold:stop(now)
+	end
+	function room:finishHold(
+		now: number,
+		timing: { read hold: number, read holdTolerance: number }
+	): boolean
+		if not hold:complete(now, timing) or room.riding or room.repaired then
+			return false
+		end
+		if room:kinds() < Balance.restart.badges then
+			return false
+		end
+		room.riding, rideElapsed = true, 0
+		return true
+	end
+
+	-- True once, when the ride down ends.
+	function room:ride(seconds: number): boolean
+		if not room.riding then
+			return false
+		end
+		rideElapsed += seconds
+		if rideElapsed < Balance.laterRepair.rideSeconds then
+			return false
+		end
+		room.riding, room.repaired = false, true
+		return true
 	end
 
 	return room

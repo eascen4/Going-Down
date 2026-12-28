@@ -2,6 +2,7 @@
 local Balance = require("../src/shared/Balance")
 local Saves = require("../src/shared/Saves")
 local Moments = require("../src/shared/Moments")
+local Restart = require("../src/shared/Restart")
 
 local NOW = 1_800_000_000
 local listed = {}
@@ -48,6 +49,10 @@ assert(not luggage.luggage.sweeper, "no sweeper yet")
 local gate = load("gate")
 assert(gate.trip.at == 3 and not gate.luggage.sweeper, "the gate is still shut")
 assert(gate.luggage.keys >= Balance.floorThree.gateCost, "the gate can be paid")
+
+local boss, before = load("boss")
+assert(Restart.open(before), "too few badges to fix the elevator down to him")
+assert(not boss.badges.repaired and not Restart.reach(boss), "it is already fixed")
 
 local away, data = load("away")
 assert(away.luggage.sweeper, "the sweeper earns while away")
