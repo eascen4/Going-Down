@@ -239,7 +239,7 @@ end
 
 local function restoreSockets()
 	for key, socket in sockets do
-		-- Found in this run or an earlier one: those stay lit, but give nothing until found again.
+		-- Found in this run or an earlier one: those stay lit.
 		local again = player:GetAttribute("Repaired")
 			and ((player:GetAttribute("bulb_" .. key) :: number?) or 0) > 0
 		if not socket.lit and (again or player:GetAttribute("lit_" .. key)) then

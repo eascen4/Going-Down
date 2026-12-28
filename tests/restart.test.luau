@@ -68,15 +68,35 @@ test("badges and the worn one stay", function()
 	end
 end)
 
-test("found bulbs stay lit, but give nothing until found again", function()
+test("every bulb found in an earlier run counts once from the start", function()
 	local before = ready(5)
+	before.bulbs.guard, before.bulbs.window = 0, 0
 	local state = Saves.new(Restart.win(before, NOW))
 	for _, bulb in Balance.floorTwo.bulbs do
 		local lit = (state :: any).run.lit[bulb.key] == true
 		assert(lit == (before.bulbs[bulb.key] > 0), `{bulb.key} has the wrong light`)
-		assert(state.generator:count(bulb.key) == 0, `{bulb.key} still counts`)
+		assert(state.generator:count(bulb.key) == (if lit then 1 else 0), `{bulb.key} count`)
 	end
-	assert(state.generator:coinBoost() == 1 and state.generator:luck() == 1, "a boost stayed")
+	assert(state.generator:coinBoost() > 1 and state.floor.coinBoost > 1, "no boost")
+	-- They are saved with the rest, and more of the same add to them.
+	local data: any = Saves.snapshot(state, NOW)
+	assert(Saves.valid(data) and data.highest == 1, "refused, or a floor opened by itself")
+	assert(Saves.new(data).generator:count("service") == 1, "it grew by coming back")
+	data.at, data.repaired, data.highest, data.bulbs.service = 2, true, 2, 2
+	assert(Saves.valid(data), "refused on floor two")
+	assert(Saves.new(data).generator:count("service") == 2, "a found one was lost")
+	-- On floor two, before the first bulb of this run.
+	data.highest, data.bulbs.service = 1, 1
+	assert(Saves.valid(data), "refused before this run's first bulb")
+end)
+
+test("a run that began before bulbs counted gets them when it loads", function()
+	local data: any = Restart.win(ready(5), NOW)
+	for key in data.bulbs do
+		data.bulbs[key] = 0
+	end
+	assert(Saves.valid(data), "an older save is refused")
+	assert(Saves.new(data).generator:count("moth") == 1, "still nothing")
 end)
 
 test("a bulb lit in an earlier run stays lit after the next win", function()

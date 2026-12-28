@@ -176,6 +176,10 @@ function Saves.valid(d: any): boolean
 		end
 		found = found or d.bulbs[bulb.key] > 0
 	end
+	if d.run then
+		-- A later run starts with bulbs, so they say nothing about how far it has come.
+		found = d.highest >= 2
+	end
 	-- Before the first bulb the player is on floor two, which isn't open for travel yet.
 	return (d.highest >= 2) == found
 		and d.at <= math.max(d.highest, 2)
@@ -217,7 +221,12 @@ function Saves.new(data: Data?)
 	local trip = Travel.new(#Balance.floors)
 	local run: Run = { wins = 0, tokens = 0, lit = {}, bought = {}, heard = {} }
 	if data then
-		generator:restore(data.levels, data.bulbs)
+		local bulbs = table.clone(data.bulbs)
+		for key in if data.run then data.run.lit else {} do
+			-- Every kind found in an earlier run counts once from the start.
+			bulbs[key] = math.max(bulbs[key] or 0, 1)
+		end
+		generator:restore(data.levels, bulbs)
 		floor:restore(data.levels, data.pile, data.size, data.drops)
 		floor.cash = data.cash
 		floor.floor = if data.repaired then 2 else 1
