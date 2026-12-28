@@ -41,7 +41,7 @@ Several threads can work at once. Each has its own worktree and its own Studio w
 
 ## Usage
 
-- Run `pwsh -File scripts/usage.ps1` before launching threads, and look at the week as well as the 5-hour window. Ask the user only if it fails. Run one high-effort Astra thread at a time, and start none above about 70%.
+- Run `pwsh -File scripts/usage.ps1` before launching threads, and look at the week as well as the 5-hour window. Ask the user only if it fails. Run one high-effort Astra thread at a time, and start none above about 80%.
 - Start only as many Claude threads as can finish in the usage window: about three big ones in a fresh window (six until 3 January 2027).
 - Save results to files as they appear. After a stop of over an hour, continue a long thread in a new one that reads those files, unless it was nearly done.
 
