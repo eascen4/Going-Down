@@ -27,6 +27,8 @@ function Sweeper.new(rules: Rules, floor: Floor)
 		z = grate.z,
 		toX = grate.x,
 		toZ = grate.z,
+		-- How much faster it is than usual, from the restocker.
+		pace = 1,
 		-- What it is pushing.
 		value = 0,
 		drops = 0,
@@ -79,7 +81,7 @@ function Sweeper.new(rules: Rules, floor: Floor)
 		local x = math.clamp(bestX + dx / away * behind, room.left, room.right)
 		local z = math.clamp(bestZ + dz / away * behind, room.back, room.front)
 		local path = math.sqrt((x - sweeper.x) ^ 2 + (z - sweeper.z) ^ 2)
-		begin("walk", x, z, path / rules.walkSpeed)
+		begin("walk", x, z, path / (rules.walkSpeed * sweeper.pace))
 	end
 
 	local function push()
@@ -88,7 +90,7 @@ function Sweeper.new(rules: Rules, floor: Floor)
 		local away = math.max(math.sqrt(dx * dx + dz * dz), 0.01)
 		local path = math.max(away - rules.ahead, 0)
 		local x, z = sweeper.x + dx / away * path, sweeper.z + dz / away * path
-		begin("push", x, z, path / rules.pushSpeed)
+		begin("push", x, z, path / (rules.pushSpeed * sweeper.pace))
 	end
 
 	-- The middle of the pile, in front of its feet on the way to the grate.

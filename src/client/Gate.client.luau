@@ -386,7 +386,15 @@ end
 player:GetAttributeChangedSignal("Sweeper"):Connect(returned)
 returned()
 player:GetAttributeChangedSignal("GatePaid"):Connect(function()
-	play(player:GetAttribute("GatePaid") :: number)
+	local paid = player:GetAttribute("GatePaid") :: number?
+	if paid then
+		play(paid)
+	end
+end)
+-- In a new run the elevator stands here again, able to go no lower.
+player:GetAttributeChangedSignal("Run"):Connect(function()
+	Cars.reset(car)
+	Cars.setDoors(car, 0)
 end)
 -- Whoever has been through this finds the needle where it stopped.
 if comeBack then

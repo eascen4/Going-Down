@@ -5,9 +5,18 @@ local FloorThree = require("./FloorThree")
 local FloorFour = require("./FloorFour")
 local Sweeper = require("./Sweeper")
 local Travel = require("./Travel")
+local Perks = require("./Perks")
+local Talk = require("./Talk")
 local Saves = {}
 
-export type Run = { wins: number, tokens: number, lit: { [string]: boolean } }
+export type Run = {
+	wins: number,
+	tokens: number,
+	lit: { [string]: boolean },
+	-- What was bought from the restocker, and how many of their lines people have said.
+	bought: Perks.Owned,
+	heard: Talk.Heard,
+}
 -- `at` is the floor, or 0 in the lobby.
 export type Data = {
 	cash: number,
@@ -28,7 +37,14 @@ export type Data = {
 	-- leaves during the ride repairs it again.
 	four: { badges: { [string]: number }, worn: string?, repaired: boolean? }?,
 	-- What outlasts a run: the tokens, and which bulbs were ever found. Missing before the first win.
-	run: Run?,
+	-- `bought` and `heard` are missing in the first saves with a win.
+	run: {
+		wins: number,
+		tokens: number,
+		lit: { [string]: boolean },
+		bought: Perks.Owned?,
+		heard: Talk.Heard?,
+	}?,
 	-- When it was saved, in seconds. Missing in saves from before the sweeper earned while away.
 	savedAt: number?,
 }
@@ -43,6 +59,8 @@ local function validRun(run: any): boolean
 		or not whole(run.wins, 1, 2 ^ 53 - 1)
 		or not whole(run.tokens, 0, 2 ^ 53 - 1)
 		or type(run.lit) ~= "table"
+		or (run.bought ~= nil and not Perks.valid(run.bought))
+		or (run.heard ~= nil and not Talk.valid(run.heard))
 	then
 		return false
 	end
@@ -168,18 +186,27 @@ function Saves.valid(d: any): boolean
 		)
 end
 
--- Passes on what the bulbs and the worn badge do for the other floors. Call it after either changes.
+-- Passes on what the bulbs, the worn badge and the restocker's boosts do for the other floors. Call it
+-- after any of them changes.
 function Saves.share(state: {
 	floor: typeof(FloorOne.new(Balance, math.random)),
 	generator: typeof(FloorTwo.new(Balance.floorTwo, math.random)),
 	luggage: typeof(FloorThree.new(Balance.floorThree, math.random)),
 	badges: typeof(FloorFour.new(Balance.floorFour, math.random)),
+	sweeper: typeof(Sweeper.new(Balance.sweeper, FloorOne.new(Balance, math.random))),
+	run: Run,
 })
 	local floor, generator, badges = state.floor, state.generator, state.badges
-	local luck = generator:luck() * badges:luck()
-	floor.coinBoost, floor.luck = generator:coinBoost() * badges:boost("coins"), luck
+	local luck, bought = generator:luck() * badges:luck(), state.run.bought
+	floor.coinBoost = generator:coinBoost()
+		* badges:boost("coins")
+		* Perks.value(bought, "shopCoins")
+	floor.luck = luck
 	generator.badgeLuck, badges.bulbLuck = badges:luck(), generator:luck()
-	state.luggage.luck, state.luggage.keyBoost = luck, badges:boost("keys")
+	state.luggage.luck = luck
+	state.luggage.keyBoost = badges:boost("keys") * Perks.value(bought, "shopKeys")
+	state.sweeper.pace = Perks.value(bought, "shopGhost")
+	generator.pace, badges.pace = Perks.value(bought, "shopBulbs"), Perks.value(bought, "shopRolls")
 end
 
 function Saves.new(data: Data?)
@@ -188,7 +215,7 @@ function Saves.new(data: Data?)
 	local luggage = FloorThree.new(Balance.floorThree, math.random)
 	local badges = FloorFour.new(Balance.floorFour, math.random)
 	local trip = Travel.new(#Balance.floors)
-	local run: Run = { wins = 0, tokens = 0, lit = {} }
+	local run: Run = { wins = 0, tokens = 0, lit = {}, bought = {}, heard = {} }
 	if data then
 		generator:restore(data.levels, data.bulbs)
 		floor:restore(data.levels, data.pile, data.size, data.drops)
@@ -207,8 +234,14 @@ function Saves.new(data: Data?)
 			end
 		end
 		if data.run then
-			run =
-				{ wins = data.run.wins, tokens = data.run.tokens, lit = table.clone(data.run.lit) }
+			run = {
+				wins = data.run.wins,
+				tokens = data.run.tokens,
+				lit = table.clone(data.run.lit),
+				bought = table.clone(data.run.bought or {}),
+				heard = table.clone(data.run.heard or {}),
+			}
+			trip.lobby = true
 			-- The ghost from an earlier run is still sweeping, but this run's gate is shut.
 			luggage.locked = not luggage.sweeper
 			luggage.sweeper = true
@@ -263,7 +296,7 @@ function Saves.payAway(state: typeof(Saves.new()), data: Data, now: number): num
 	if not state.luggage.sweeper or away < rules.least then
 		return 0
 	end
-	local earned = state.floor:swept(math.min(away, rules.most))
+	local earned = state.floor:swept(math.min(away, rules.most), state.sweeper.pace)
 	state.floor.cash += earned
 	return earned
 end
@@ -326,6 +359,8 @@ function Saves.snapshot(state: typeof(Saves.new()), now: number?): Data
 				wins = state.run.wins,
 				tokens = state.run.tokens,
 				lit = table.clone(state.run.lit),
+				bought = table.clone(state.run.bought),
+				heard = table.clone(state.run.heard),
 			}
 			else nil,
 		savedAt = now,

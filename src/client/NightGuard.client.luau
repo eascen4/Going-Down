@@ -24,6 +24,7 @@ local NightGuard = require(Storage.Shared:WaitForChild("NightGuard"))
 local GuardMusic = require(script.Parent:WaitForChild("GuardMusic"))
 local GuardFigure = require(script.Parent:WaitForChild("GuardFigure"))
 local GuardShot = require(script.Parent:WaitForChild("GuardShot"))
+local Shot = require(Storage.Shared:WaitForChild("Shot"))
 local GuardEntrance = require(script.Parent:WaitForChild("GuardEntrance"))
 local GuardEnding = require(script.Parent:WaitForChild("GuardEnding"))
 local GuardGlow = require(script.Parent:WaitForChild("GuardGlow"))
@@ -668,7 +669,7 @@ began.OnClientEvent:Connect(function(newPhase: NightGuard.Phase, started: number
 	phase, startedAt = newPhase, started
 	if fresh then
 		hint.Text = HINTS[newPhase.kind] or ""
-		local scene = newPhase.kind == "enter" or newPhase.kind == "won"
+		local scene = NightGuard.canSkip(newPhase.kind, tonumber(player:GetAttribute("Run")) or 0)
 		skipButton.Visible, skipping.Enabled = scene, scene
 		if newPhase.kind == "lost" then
 			GuardMusic.fade(rules.music.lost)
@@ -745,7 +746,9 @@ RunService.PreSimulation:Connect(function(dt)
 		fixes = now
 	end
 	local pose = bend
-	if pose then
+	if pose and phase and phase.kind == "back" then
+		pose("Neck", 14, 0, 0) -- up at the clock
+	elseif pose then
 		pose("RightShoulder", 24 + 110 * up - 86 * down - 24 * rest, 0, 0, 0.55 + 0.45 * effort)
 		pose("RightElbow", 34 + 20 * up - 34 * down + 14 * rest, 0, 0, 0.55 + 0.45 * effort)
 		if effort > 0.05 then
@@ -884,7 +887,7 @@ local function release(from: CFrame, focus: Vector3)
 	camera.CFrame = from
 	settling, released = os.clock() + 0.3, true
 	task.delay(0.3, function()
-		player.CameraMaxZoomDistance, player.CameraMinZoomDistance = 26, 0.5
+		player.CameraMaxZoomDistance, player.CameraMinZoomDistance = Balance.farthestZoom, 0.5
 	end)
 end
 -- The scene takes the camera and holds the player still. Nothing can hurt them during it.
@@ -1003,6 +1006,46 @@ local function playEnding(t: number, character: Model?): GuardEnding.Moment
 		jolt = 0.15
 	end
 	return moment
+end
+
+-- The night runs backwards ----------------------------------------------------------------------------
+-- After the ending: the player from behind, small under the giant clock, whose hands turn back from six
+-- to ten, faster and faster, until its light covers everything. NewRun goes on from the white.
+local YOU = CFrame.new(CENTER + Vector3.new(0, 0, -9))
+local BEHIND = CFrame.lookAt(CENTER + Vector3.new(0, 3.4, 30), CENTER + Vector3.new(0, 44, -170))
+local TICK_GAP = 0.05
+local ticked, tickedAt = 0, 0
+local function playBack(t: number, root: BasePart?)
+	local back = rules.back
+	hold(true)
+	local minutes, glow = NightGuard.minutesBack(back, t)
+	if cue("back", true) then
+		GuardMusic.fade(0.3)
+		Sounds.hush()
+		ticked = 0
+	end
+	if root and cue("place", true) then
+		root.CFrame = YOU + Vector3.yAxis * (root.Position.Y - CENTER.Y)
+		root.AssemblyLinearVelocity = Vector3.zero
+	end
+	power, clockPower, storeys = 0.35, 1 + 0.6 * glow, 6
+	if held then
+		camera.CFrame = BEHIND
+		local size = camera.ViewportSize
+		camera.FieldOfView = Shot.wide(46, size.X, size.Y)
+	end
+	spreadGlow(0.95 * glow)
+	blinding.BackgroundTransparency = 1 - smooth(back.white - 0.7, back.white - 0.05, t)
+	setClock(180 - minutes / 2, -minutes * 6)
+	if t < back.white and minutes >= ticked + 0.5 and os.clock() - tickedAt >= TICK_GAP then
+		-- One heavy tick for each jerk; then they run together and grow higher.
+		ticked, tickedAt = math.max(ticked + 1, math.floor(minutes)), os.clock()
+		local rush = math.clamp((t - back.run) / (back.white - back.run), 0, 1)
+		Sounds.play("clockTick", 0.72 + 0.75 * rush, 1 - 0.35 * rush)
+		jolt = math.max(jolt, if t < back.run then 0.5 else 0.12)
+	elseif cue("hush", t >= back.white) then
+		Sounds.stop("clockTick")
+	end
 end
 
 -- The Blender scene has him facing -Z; here he faces the other way, toward the player.
@@ -1174,6 +1217,7 @@ local function leave()
 	skipButton.Visible, skipping.Enabled = false, false
 	spoken.Text = ""
 	spreadGlow(0)
+	blinding.BackgroundTransparency = 1
 	gui.Enabled = false
 	for _, other in put do
 		other.Enabled = true
@@ -1233,12 +1277,15 @@ RunService.PreRender:Connect(function(dt)
 		spreadGlow(0)
 		Sounds.stop("ending")
 	end
+	local turning = now.kind == "back"
 	if now.kind == "turn" then
 		take = playTake(now, t)
 	elseif now.kind == "enter" then
 		moment = playEntrance(t, character)
 	elseif now.kind == "won" then
 		finale = playEnding(t, character)
+	elseif turning then
+		playBack(t, root)
 	else
 		-- After the entrance the view goes on from its last picture, also when it was skipped.
 		local ended = entrance.stop()
@@ -1250,7 +1297,7 @@ RunService.PreRender:Connect(function(dt)
 		blinding.BackgroundTransparency = 1
 	end
 	setPower(power)
-	backlight.Brightness = if root and (not held or (moment and moment.last))
+	backlight.Brightness = if root and (turning or not held or (moment and moment.last))
 		then 1.4 * power
 		else 0
 	if root then
@@ -1316,6 +1363,8 @@ RunService.PreRender:Connect(function(dt)
 		figure.show(finale.chest or BELOW, finale.frame.turns, finale.free)
 	elseif moment then
 		figure.show(entering or BELOW, moment.frame.turns)
+	elseif turning then
+		figure.show(BELOW, {})
 	elseif frame and frame.chest and take and take.seen == 1 then
 		figure.show(CFrame.new(ground(now.spot)) * ABOUT * frame.chest, frame.turns)
 	else
@@ -1329,7 +1378,9 @@ RunService.PreRender:Connect(function(dt)
 		})
 	end
 
-	rim.Brightness = if finale then 0 else 1.6 * (if take then shownClock else shownPower)
+	rim.Brightness = if finale or turning
+		then 0
+		else 1.6 * (if take then shownClock else shownPower)
 	rimSpot.WorldPosition = (body * CFrame.new(3, 17, if moment then 9 else -9)).Position
 
 	-- His light.
@@ -1398,7 +1449,7 @@ RunService.PreRender:Connect(function(dt)
 	shownProgress += (progress - shownProgress) * math.min(1, dt * 5)
 	if finale then
 		setClock(finale.hour, finale.minute)
-	else
+	elseif not turning then
 		turnClock(shownProgress)
 	end
 	local minutes = math.floor(45 + 15 * progress + 1e-6)

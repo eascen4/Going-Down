@@ -311,4 +311,55 @@ test("skipping the ending counts too, once", function()
 	assert(not late:takeWin(), "skipped after the strike: paid twice")
 end)
 
+-- After the ending the giant clock runs backwards, and then the new run begins.
+local back: any = (Balance.nightGuard :: any).back
+test("the clock turns back after the ending, and the win still counts once", function()
+	local fight = beaten()
+	fight:advance(Balance.nightGuard.wonSeconds, nil)
+	assert(fight:takeWin(), "the strike didn't count")
+	fight:turnBack()
+	assert(fight.phase.kind == "back" and fight.elapsed == 0, "the clock doesn't turn")
+	assert(fight.phase.seconds == back.seconds, "wrong length")
+	fight:advance(back.seconds + 5, nil)
+	assert(fight.phase.kind == "back", "the fight started again")
+	assert(not fight:takeWin(), "it counted twice")
+	local skipped = beaten()
+	skipped:turnBack()
+	assert(skipped:takeWin() and not skipped:takeWin(), "skipping the ending didn't count once")
+end)
+test("only somebody who has won before can skip the clock turning back", function()
+	local canSkip: any = (NightGuard :: any).canSkip
+	assert(canSkip("enter", 0) and canSkip("won", 0), "a scene can't be skipped")
+	assert(not canSkip("back", 0) and canSkip("back", 1), "the clock turning back")
+	assert(not canSkip("calm", 3) and not canSkip("sweep", 3), "skipped the fight")
+end)
+test("the hands go from six back to ten: a jerk, another jerk, then faster and faster", function()
+	local minutesBack: any = (NightGuard :: any).minutesBack
+	local function at(t: number): number
+		return (minutesBack(back, t))
+	end
+	assert(at(0) == 0, "it isn't six when it starts")
+	assert(at(back.jerks[1] - 0.01) == 0, "it moves before the first jerk")
+	assert(math.abs(at(back.jerks[2] - 0.01) - 1) < 1e-6, "not one minute back")
+	assert(math.abs(at(back.run) - 2) < 1e-6, "not two minutes back")
+	assert(math.abs(at(back.white) - 8 * 60) < 1e-6, "not ten o'clock")
+	local before, step = 2, 0
+	for t = back.run, back.white - 0.1, 0.1 do
+		local now = at(t + 0.1)
+		assert(now - before >= step - 1e-6, `slower at {t}`)
+		step, before = now - before, now
+	end
+	local _, dim = minutesBack(back, back.run)
+	local _, bright = minutesBack(back, back.white)
+	assert(dim == 0 and bright == 1, "the light doesn't grow")
+end)
+test("the white lasts about two seconds, on both sides of the change", function()
+	local new: any = (Balance :: any).newRun
+	assert(back.seconds > back.white, "the new run begins before it is white")
+	local white = back.seconds - back.white + new.white
+	assert(white > 1.7 and white < 2.4, `{white} seconds`)
+	assert(new.white < new.ding and new.ding < new.open and new.open < new.opened, "order")
+	assert(new.opened < new.seconds, "no time to step back")
+end)
+
 assert(failures == 0, `{failures} failed`)

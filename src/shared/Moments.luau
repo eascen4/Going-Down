@@ -1,6 +1,7 @@
 -- The moments the playtest panel can jump to, each as a save with what a player would have by then.
 -- Knows nothing about Studio.
 local Balance = require("./Balance")
+local Restart = require("./Restart")
 local Saves = require("./Saves")
 
 local Moments = {}
@@ -16,6 +17,8 @@ Moments.list = {
 	{ key = "away", name = "Back after 2 hours" },
 	{ key = "badges", name = "Floor four" },
 	{ key = "boss", name = "Night Guard" },
+	{ key = "win", name = "Beating him" },
+	{ key = "lobby", name = "Lobby, new run" },
 }
 
 function Moments.known(key: unknown): boolean
@@ -79,7 +82,7 @@ function Moments.save(key: string, now: number): Saves.Data?
 		data.highest, data.at = 4, 4
 		data.cash = 100000
 	end
-	if key == "boss" then
+	if key == "boss" or key == "win" or key == "lobby" then
 		data.highest, data.at = 4, 4
 		local four: any = { badges = {}, worn = nil }
 		for index = 1, Balance.restart.badges do
@@ -88,7 +91,7 @@ function Moments.save(key: string, now: number): Saves.Data?
 		end
 		data.four = four
 	end
-	return data
+	return if key == "lobby" then Restart.win(data, now) else data
 end
 
 return Moments

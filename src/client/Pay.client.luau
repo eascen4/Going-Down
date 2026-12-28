@@ -58,8 +58,6 @@ local function letGo(whose: Player)
 		payment.released = payment.released or os.clock() - payment.began
 	end
 end
-Bodies.hear("pay", begin)
-Bodies.hear("letGo", letGo)
 Players.PlayerRemoving:Connect(function(whose)
 	payments[whose] = nil
 end)

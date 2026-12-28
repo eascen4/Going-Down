@@ -7,6 +7,11 @@ export type Upgrade = {
 	costs: { number },
 }
 
+-- Something the restocker sells for tokens. `text` says what one level does.
+export type Perk = Upgrade & { text: string }
+-- Something a person in the lobby says, once the player has won this often.
+export type Line = { wins: number, text: string }
+
 -- In reading order across the two boards.
 local upgrades: { Upgrade } = {
 	{
@@ -53,6 +58,68 @@ local function inBoardRange(x: number, y: number, z: number): boolean
 	local right = if z >= -28 and z <= -18 then 22 else 19
 	return x >= -19 and x <= right and onFloorOne(y) and z >= -30 and z <= 20
 end
+
+-- What the restocker sells, in the order of his window. The first value is not having it. All of it,
+-- amounts and prices, is a stand-in until the balancing.
+local perks: { Perk } = {
+	{
+		key = "shopCoins",
+		name = "Double Coins",
+		text = "Coins are worth 2× more per level",
+		values = { 1, 2, 4, 8 },
+		costs = { 2, 5, 12 },
+	},
+	{
+		key = "shopKeys",
+		name = "Double Keys",
+		text = "Luggage gives 2× more keys per level",
+		values = { 1, 2, 4, 8 },
+		costs = { 3, 7, 15 },
+	},
+	{
+		key = "shopGhost",
+		name = "Faster Ghost",
+		text = "It sweeps 50% faster per level",
+		values = { 1, 1.5, 2, 2.5 },
+		costs = { 2, 4, 8 },
+	},
+	{
+		key = "shopBulbs",
+		name = "Faster Bulbs",
+		text = "The generator makes bulbs 50% faster per level",
+		values = { 1, 1.5, 2, 2.5 },
+		costs = { 2, 4, 8 },
+	},
+	{
+		key = "shopRolls",
+		name = "Faster Rolls",
+		text = "Badges roll 50% faster per level",
+		values = { 1, 1.5, 2, 2.5 },
+		costs = { 4, 8, 16 },
+	},
+	{
+		key = "startCoins",
+		name = "Starting Coins",
+		text = "Start every run with coins: 500, 2,000, then 10,000",
+		values = { 0, 500, 2000, 10000 },
+		costs = { 1, 3, 6 },
+	},
+	{
+		-- The value is the level every upgrade on that floor starts at.
+		key = "startOne",
+		name = "Floor One Kit",
+		text = "Every floor one upgrade starts a level higher",
+		values = { 1, 2, 3 },
+		costs = { 2, 5 },
+	},
+	{
+		key = "startTwo",
+		name = "Floor Two Kit",
+		text = "Every floor two upgrade starts a level higher",
+		values = { 1, 2, 3 },
+		costs = { 5, 10 },
+	},
+}
 
 return table.freeze({
 	-- `mostCoins` is the most heaps a floor ever held. Never lower it: older saves would be refused.
@@ -122,6 +189,42 @@ return table.freeze({
 			arrive = { x = 0, y = -296.8, z = 35.7 },
 		},
 	},
+
+	-- Straight above floor one. Open from the first win on; its number is 0.
+	lobby = {
+		name = "Lobby",
+		picture = "rbxassetid://135305419482950",
+		arrive = { x = 0, y = 43, z = 15 },
+	},
+	-- The very first view of the game again after a win, in seconds: still white, the white fades until
+	-- `clear`, a ding, the elevator doors open on the lobby, and the view steps back.
+	newRun = {
+		white = 1.1,
+		clear = 2.5,
+		ding = 2.6,
+		open = 3,
+		opened = 4.7,
+		seconds = 6.1,
+	},
+	-- How far players can zoom out, everywhere.
+	farthestZoom = 26,
+
+	-- The restocker in his corner of the lobby, facing the middle of the room.
+	restocker = {
+		at = { x = -13.5, z = -17.5 },
+		-- How close opens his window, and how far closes it again.
+		near = 7,
+		far = 10,
+		items = perks,
+	},
+	-- What the people in the lobby say, in order. Each line is said once.
+	lines = {
+		restocker = {
+			{ wins = 1, text = "Oh, hi. First day? I don't think we've met." },
+		},
+	} :: { [string]: { Line } },
+	-- Seconds the view takes to reach whoever talks, and how long the line stays once it is written out.
+	talk = { reach = 0.6, letter = 0.04, stay = 1.8 },
 
 	-- Fast travel, in seconds after choosing a floor: the brass doors slide shut, stay shut and open.
 	travel = {
@@ -592,6 +695,9 @@ return table.freeze({
 		-- it can't change without it.
 		lostSeconds = 3,
 		wonSeconds = 43,
+		-- After the ending the night runs backwards. The big hand jumps back one minute at each jerk; from
+		-- `run` on, both hands turn faster and faster, to ten o'clock at `white`, when all is light.
+		back = { jerks = { 1.2, 2.2 }, run = 3, white = 6, minutes = 480, seconds = 6.9 },
 		-- The calm between attacks, with the punch clock out in the open.
 		calmSeconds = 6.5,
 		openRadius = 28,

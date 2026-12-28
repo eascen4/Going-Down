@@ -158,7 +158,19 @@ local function dress(look: string, kind: string, gapes: boolean): CaseModel.Case
 	return case
 end
 
-arrived.OnClientEvent:Connect(function(list: { FloorThree.Case })
+-- `fresh` starts a new run: whatever lies here is gone.
+arrived.OnClientEvent:Connect(function(list: { FloorThree.Case }, fresh: boolean?)
+	if fresh then
+		for _, bag in bags do
+			bag.case.model:Destroy()
+			if bag.bar then
+				bag.bar.spot:Destroy()
+				bag.bar.gui:Destroy()
+				bag.bar.board:Destroy()
+			end
+		end
+		table.clear(bags)
+	end
 	for _, arriving in list do
 		local size = if arriving.kind == "big" then rules.bigSize else 1
 		local floor = CFrame.new(arriving.x, FLOOR, arriving.z) * CFrame.Angles(0, arriving.turn, 0)
@@ -630,7 +642,6 @@ local function swingAt(whose: Player, hits: { FloorThree.Hit })
 		carrier.twist = math.clamp(math.deg(math.atan2(-to.X, -to.Z)), -65, 65)
 	end
 end
-Bodies.hear("swing", swingAt)
 
 local function ease(a: number, b: number, t: number): number
 	local k = math.clamp((t - a) / (b - a), 0, 1)

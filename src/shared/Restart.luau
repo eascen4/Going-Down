@@ -1,6 +1,7 @@
 -- Beating the Night Guard: what a win pays, and the new run that starts with it. Works on saves, so
 -- the pay and the reset always arrive together. Knows nothing about Studio.
 local Balance = require("./Balance")
+local Perks = require("./Perks")
 local Saves = require("./Saves")
 
 local Restart = {}
@@ -36,7 +37,7 @@ function Restart.win(data: Saves.Data, now: number): Saves.Data?
 		return nil
 	end
 	local pay = Balance.restart
-	local before = data.run or { wins = 0, tokens = 0, lit = {} }
+	local before = data.run or { wins = 0, tokens = 0, lit = {}, bought = {}, heard = {} }
 	local lit = table.clone(before.lit)
 	for key, amount in data.bulbs do
 		if amount > 0 then
@@ -50,8 +51,13 @@ function Restart.win(data: Saves.Data, now: number): Saves.Data?
 		wins = before.wins + 1,
 		tokens = before.tokens + (if before.wins == 0 then pay.firstTokens else pay.tokens),
 		lit = lit,
+		bought = table.clone(before.bought or {}),
+		heard = table.clone(before.heard or {}),
 	}
-	return fresh
+	-- With the head starts from the restocker.
+	local state = Saves.new(fresh)
+	Perks.start(state, state.run.bought, {})
+	return Saves.snapshot(state, now)
 end
 
 return Restart

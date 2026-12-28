@@ -138,14 +138,28 @@ player:GetAttributeChangedSignal("reach"):Connect(function()
 	pulse = if level("reach") > 1 then 1 else 0
 end)
 
--- The machine can't be heard on the floors underneath.
+-- The machine can't be heard on the other floors.
 local hum = Sounds.hum(Machine.body)
 local HUM_VOLUME = hum.Volume
-local function below(): boolean
-	return workspace.CurrentCamera.CFrame.Position.Y < 0
+local function elsewhere(): boolean
+	local height = workspace.CurrentCamera.CFrame.Position.Y
+	return height < 0 or height > 30
 end
 
-drop.OnClientEvent:Connect(function(list: { Info }, returned: boolean)
+local function clear()
+	for _, coin in coins do
+		for _, part in coin.parts do
+			part:Destroy()
+		end
+	end
+	table.clear(coins)
+end
+
+-- `fresh` starts a new run: whatever lies here is gone.
+drop.OnClientEvent:Connect(function(list: { Info }, returned: boolean, fresh: boolean?)
+	if fresh then
+		clear()
+	end
 	local repairing = player:GetAttribute("RepairStarted") :: number?
 	if repairing and workspace:GetServerTimeNow() < repairing + Balance.rideSeconds - 1 then
 		return -- shaken out just before the repair
@@ -154,10 +168,10 @@ drop.OnClientEvent:Connect(function(list: { Info }, returned: boolean)
 	if not returned then
 		local strength = ((level("coins") - 1) / 4 + (level("speed") - 1) / 3) / 2
 		Machine.shake(Balance.rattleSeconds, strength)
-		if not below() then
+		if not elsewhere() then
 			Sounds.play("rattle", 0.95 + math.random() * 0.1, 0.6 + 0.5 * strength)
 		end
-		if #list > 0 and not below() then
+		if #list > 0 and not elsewhere() then
 			local landing = Balance.rattleSeconds + Balance.coinFlightSeconds * 0.8
 			task.delay(landing, Sounds.play, "clink", 1.25 + math.random() * 0.2, 1)
 		end
@@ -216,14 +230,7 @@ sweep.OnClientEvent:Connect(function(news: { gathered: { number }, x: number, z:
 	end
 end)
 
-player:GetAttributeChangedSignal("RepairStarted"):Connect(function()
-	for _, coin in coins do
-		for _, part in coin.parts do
-			part:Destroy()
-		end
-	end
-	table.clear(coins)
-end)
+player:GetAttributeChangedSignal("RepairStarted"):Connect(clear)
 
 local function addTrail(coin: Coin)
 	local part = coin.parts[1]
@@ -252,7 +259,7 @@ RunService.PreRender:Connect(function(dt)
 	if player:GetAttribute("InScene") or (player:GetAttribute("Floor") or 1) ~= 1 then
 		root = nil -- no sweeping, and no circle on the floor, during scenes or on other floors
 	end
-	hum.Volume = if below() then 0 else HUM_VOLUME
+	hum.Volume = if elsewhere() then 0 else HUM_VOLUME
 
 	pulse = math.max(0, pulse - dt * 1.2)
 	shownReach += (reach() - shownReach) * math.min(1, dt * 7)

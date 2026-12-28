@@ -380,6 +380,9 @@ local function priceSign(
 	bar.BackgroundColor3 = rgb(255, 160, 40)
 	bar.Parent = track
 	local rang = false
+	player:GetAttributeChangedSignal("Run"):Connect(function()
+		rang = false
+	end)
 	table.insert(refreshers, function()
 		local share = math.min((tonumber(player:GetAttribute(money.attribute)) or 0) / price, 1)
 		local shown = forSale() and not isPaid()
@@ -454,7 +457,7 @@ priceSign(
 		return true
 	end,
 	function()
-		return player:GetAttribute("Sweeper") == true
+		return player:GetAttribute("GateOpen") == true
 	end
 )
 

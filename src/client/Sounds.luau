@@ -44,6 +44,9 @@ local clips: { [string]: Clip } = {
 	-- The elevator.
 	doors = { asset = 9114305290, volume = 0.5, voices = 1 }, -- PSE Elevator Doors Open Close 9
 	jam = { asset = 9116684884, volume = 0.9, voices = 3 }, -- PSE Metal Impacts 5
+	-- After a win. Stand-ins: the giant clock's tick, and the rain outside the lobby.
+	clockTick = { asset = 118288959016645, volume = 1, voices = 8 }, -- the pillars' ring
+	rain = { asset = 9112853972, volume = 0.5, voices = 1 }, -- PSE Rain On Canvas 2
 	-- The badge press. One plucked steel tine plays the whole reward.
 	flywheel = { asset = 122725226458989, volume = 0.019, voices = 1, badgeRoom = true },
 	filament = { asset = 107736515720118, volume = 0.009, voices = 1, badgeRoom = true },

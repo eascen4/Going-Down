@@ -60,6 +60,8 @@ function FloorFour.new(rules: Rules, random: typeof(math.random))
 		worn = nil :: string?,
 		auto = false,
 		bulbLuck = 1,
+		-- How much faster names roll, from the restocker.
+		pace = 1,
 		riding = false,
 		repaired = false,
 	}
@@ -150,6 +152,10 @@ function FloorFour.new(rules: Rules, random: typeof(math.random))
 	end
 
 	-- Only badges that were found can be worn.
+	function room:rollSeconds(): number
+		return room:value("rolls") / room.pace
+	end
+
 	function room:wear(key: string): boolean
 		if room:count(key) == 0 or room.worn == key then
 			return false
@@ -175,7 +181,7 @@ function FloorFour.new(rules: Rules, random: typeof(math.random))
 			return nil
 		end
 		wallet.cash -= rules.rollCost
-		untilRoll = room:value("rolls")
+		untilRoll = room:rollSeconds()
 		local badge = pick()
 		local before = room:count(badge.key)
 		counts[badge.key] = before + 1
