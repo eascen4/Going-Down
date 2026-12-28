@@ -63,6 +63,9 @@ Astra is in charge of both, because that model can hear and make audio (user, 26
 1. Settle the mood with the user, then push the work it needs. The brief says what happens on screen and when, in seconds, and how it should feel, and lists the stand-ins. A thread on something else keeps its own topic and waits for the result.
 2. Start the thread as under Making a model, step 2: medium reasoning for a few sounds, high for a scene or a room's light.
 3. **Sound:** Astra listens to each sound before handing it over, alone and in order with the others. It may make sounds or take ones that are free to use on Roblox, and `src/client/Sounds.luau` stays the one list of them.
+   - **Never print a sound file into the chat**, as base64 or any other text (user, 28 December 2026: a thread did this and used up the whole limit three times). Printed text isn't hearing, and it fills the thread's memory, so the thread forgets and starts over. Listen only through a tool that really takes audio. Without one, measure the files in a script that prints a few lines, and say that nobody has listened.
+   - **Hand over first:** send the files as soon as they are made and measured, then check further. After a restart or a compaction, look at what is already in the folder before doing anything again.
+   - Put both rules in every sound brief. Don't ask for "listen to every file whole".
 4. **Lighting:** light made by a script is changed in the Astra thread's own Studio window. Light saved in the room follows the rule of one room window.
 5. Check the result in Play, then point the user to what to hear or look at. They give the final yes.
 
