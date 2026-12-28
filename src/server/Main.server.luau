@@ -39,6 +39,7 @@ local arrived = remote("LuggageArrived")
 local swung = remote("LuggageSwing")
 local sweep = remote("Sweep")
 local rolled = remote("BadgeRolled")
+local quickPaid = remote("QuickPaid")
 local openingStarted = remote("OpeningStarted")
 local floors: { [Player]: Floor } = {}
 local generators: { [Player]: Generator } = {}
@@ -153,7 +154,7 @@ local sessions: {
 } =
 	{}
 local shuttingDown = false
--- Until when each player is watching the gate open.
+-- Until when each player is watching the gate open, or riding down behind the doors.
 local gateUntil: { [Player]: number } = {}
 
 local function checkpoint(player: Player, release: boolean)
@@ -181,6 +182,48 @@ local function beginLaterRide(player: Player, root: BasePart)
 	player:SetAttribute("LaterRepairStarted", workspace:GetServerTimeNow())
 	publish(player, sessions[player].state.floor)
 	checkpoint(player, false)
+end
+
+-- In a later run there are no films: whatever was just paid for is done at once. Says whether it was.
+local function quick(player: Player): boolean
+	local session = sessions[player]
+	local state = session.state
+	local number = Restart.quick(state)
+	if not number then
+		return false
+	end
+	player:SetAttribute("Repaired", true)
+	publish(player, state.floor)
+	if number == 4 then
+		publishLuggage(player, state.luggage)
+		publishTrip(player, state.trip)
+	elseif number == 2 then
+		drop:FireClient(player, {}, true, true) -- paying cleared the floor
+	end
+	quickPaid:FireClient(player, number)
+	checkpoint(player, false)
+	if number == 4 then
+		return true
+	end
+	local root = rootOf(player)
+	if root then
+		root.Anchored = true
+	end
+	local seconds = Balance.quickRide.move
+	gateUntil[player] = os.clock() + seconds
+	-- Behind the shut doors.
+	task.delay(seconds, function()
+		if sessions[player] ~= session or session.state ~= state then
+			return
+		end
+		publishTrip(player, state.trip)
+		local now = rootOf(player)
+		if now then
+			placeAt(now, state.trip.at)
+			now.Anchored = false
+		end
+	end)
+	return true
 end
 
 -- Floor four's repair. The ride goes to the Night Guard.
@@ -256,6 +299,7 @@ local function join(player: Player)
 		state.run.tokens = tonumber(workspace:GetAttribute("TestTokens")) or state.run.tokens
 	end
 	Restart.reach(state)
+	Restart.quick(state)
 	local away = if store.data then Saves.payAway(state, store.data, os.time()) else 0
 	local session =
 		{ store = store, state = state, ready = false, finished = false, rising = false }
@@ -339,9 +383,7 @@ local function join(player: Player)
 			state.trip:open(Balance.restart.floor)
 			state.trip:ride(Balance.restart.floor)
 		end
-		if testFloor ~= 0 then
-			state.floor.cash = testCoins or state.floor.cash
-		end
+		state.floor.cash = testCoins or state.floor.cash
 		player:SetAttribute("Away", if testCoins then 0 else away)
 		seat(player.Character :: Model)
 		publishGenerator(player, state.generator)
@@ -526,7 +568,9 @@ end)
 repair.Triggered:Connect(function(player)
 	local floor, root = floors[player], atRepair(player)
 	if floor and root and free(player) and floor:finishHold(os.clock(), Balance.repair) then
-		beginRide(player, root)
+		if not quick(player) then
+			beginRide(player, root)
+		end
 	end
 end)
 
@@ -552,7 +596,9 @@ later.Triggered:Connect(function(player)
 		and free(player)
 		and generator:finishHold(floor, os.clock(), Balance.repair)
 	then
-		beginLaterRide(player, root)
+		if not quick(player) then
+			beginLaterRide(player, root)
+		end
 	end
 end)
 
@@ -580,7 +626,9 @@ end)
 deep.Triggered:Connect(function(player)
 	local badges, root = deepRoom(player)
 	if badges and root and free(player) and badges:finishHold(os.clock(), Balance.repair) then
-		beginDeepRide(player, root)
+		if not quick(player) then
+			beginDeepRide(player, root)
+		end
 	end
 end)
 
@@ -617,6 +665,9 @@ end)
 unlock.Triggered:Connect(function(player)
 	local room, root = luggage[player], atGate(player)
 	if not (room and root and free(player) and room:finishHold(os.clock(), Balance.repair)) then
+		return
+	end
+	if quick(player) then
 		return
 	end
 	local scene = Balance.gate

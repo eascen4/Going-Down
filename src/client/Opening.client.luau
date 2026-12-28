@@ -583,13 +583,15 @@ local skipped = resume >= 0
 if skipped then
 	eye = EYE - LIFT * (resume - 1)
 	Cars.setDoors(lower, 0)
-	if resume == 0 or player:GetAttribute("Run") ~= 0 then
+	-- In a later run every floor has been reached before.
+	local again = player:GetAttribute("Run") ~= 0
+	if resume == 0 or again then
 		Cars.setDoors(upper, 0)
 	end
-	if player:GetAttribute("Repaired") then
+	if again or player:GetAttribute("Repaired") then
 		Cars.setDoors(bottom, 0)
 	end
-	if ((player:GetAttribute("Highest") :: number?) or 1) >= 3 then
+	if again or ((player:GetAttribute("Highest") :: number?) or 1) >= 3 then
 		Cars.setDoors(deepest, 0)
 	end
 end
@@ -640,9 +642,8 @@ local function paid(attribute: string): number
 	end
 	return player:GetAttribute(attribute) :: number
 end
--- One run after another: a win over the Night Guard breaks every elevator again.
-while true do
-	local run = player:GetAttribute("Run")
+-- Only the first way down has films. In later runs Travel.client shows every repair.
+if player:GetAttribute("Run") == 0 then
 	if not player:GetAttribute("Repaired") then
 		local ride =
 			{ film = require(shots:WaitForChild("RepairFirst")), from = lower, to = bottom }
@@ -692,8 +693,5 @@ while true do
 		end
 		RunService.PreRender:Wait()
 		screen:Destroy()
-	end
-	while player:GetAttribute("Run") == run do
-		player:GetAttributeChangedSignal("Run"):Wait()
 	end
 end

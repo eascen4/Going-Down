@@ -29,6 +29,35 @@ function Restart.reach(state: typeof(Saves.new())): boolean
 	return true
 end
 
+-- In a later run a repair is over as soon as it is paid, with no film, and the gate opens floor four at
+-- once. Gives back the floor that was reached or opened, or nil when nothing was paid for, and in the
+-- first run, which has its films.
+function Restart.quick(state: typeof(Saves.new())): number?
+	local floor, trip, generator = state.floor, state.trip, state.generator
+	if state.run.wins == 0 then
+		return nil
+	end
+	if floor.riding or state.pending or (trip.at == 2 and trip.highest < 2) then
+		floor.riding, floor.floor, state.pending = false, 2, false
+		-- The first bulb was found in an earlier run, and that opens everything on floor two.
+		trip:open(2)
+		trip:ride(2)
+		return 2
+	elseif generator:ride(math.huge) then
+		trip:open(3)
+		trip:ride(3)
+		return 3
+	elseif state.badges:ride(math.huge) then
+		Restart.reach(state)
+		trip:ride(Balance.restart.floor)
+		return Balance.restart.floor
+	elseif trip.at == 3 and trip.highest == 3 and not state.luggage.locked then
+		trip:open(4)
+		return 4
+	end
+	return nil
+end
+
 -- The save after a win, waiting in the lobby. Nil if there was nothing to win: he can't be reached
 -- again until the new run gets that far, so no win pays twice.
 function Restart.win(data: Saves.Data, now: number): Saves.Data?

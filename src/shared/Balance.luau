@@ -647,6 +647,11 @@ return table.freeze({
 	},
 	-- The second repair is a quick refit in about five seconds.
 	laterRepair = { rideSeconds = 5 },
+	-- A repair on a floor that was repaired in an earlier run has no film. In seconds from the payment: a
+	-- clunk, a ding, the Teleport menu's doors start to shut, and behind them the player moves.
+	quickRide = { clunk = 0, ding = 0.3, close = 0.4, move = 0.95 },
+	-- The gate in a later run: it clicks open, and this long after that the elevator is ready.
+	quickGate = 0.9,
 	-- When the film's last picture on the next floor comes, in seconds after the ride, and how long the
 	-- step back into the normal view takes from there.
 	arrival = { stepBack = 3.6, stepBackSeconds = 1.4 },

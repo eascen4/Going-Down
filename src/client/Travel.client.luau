@@ -515,6 +515,54 @@ local function hum(volume: number, seconds: number)
 	TweenService:Create(voice, TweenInfo.new(seconds), { Volume = volume }):Play()
 end
 
+-- The doors open again, wherever the player is now.
+local function arrive()
+	hum(0, T.open)
+	slide(1, 0, T.open, Enum.EasingDirection.Out)
+	doors.Enabled = false
+	busy = false
+	-- With the Night Guard it stays a scene: his script has the screen.
+	player:SetAttribute("InScene", floorNow() == BOSS)
+end
+
+-- A repair in a later run: no film, only a clunk, a ding, and these doors. The server moves the player.
+local quickPaid = Storage:WaitForChild("QuickPaid") :: RemoteEvent
+quickPaid.OnClientEvent:Connect(function(number: number)
+	if number == 4 then
+		return -- the gate, which doesn't take them anywhere
+	end
+	local Q = Balance.quickRide
+	busy = true
+	player:SetAttribute("InScene", true)
+	local started = os.clock()
+	local function at(moment: number)
+		task.wait(math.max(started + moment - os.clock(), 0))
+	end
+	at(Q.clunk)
+	Sounds.play("jam", 0.85, 0.6)
+	at(Q.ding)
+	Sounds.play("bell", 1, 0.8)
+	at(Q.close)
+	doors.Enabled = true
+	hum(0.45, T.close)
+	slide(0, 1, T.close, Enum.EasingDirection.In)
+	local spot = (Rules.place(number) :: Rules.Place).arrive
+	local place = Vector3.new(spot.x, spot.y, spot.z)
+	local root = rootNow()
+	while
+		(floorNow() ~= number or not root or (root.Position - place).Magnitude > 6)
+		and os.clock() - started < T.answerLimit
+	do
+		RunService.PreRender:Wait()
+		root = rootNow()
+	end
+	if root and number ~= BOSS then
+		faceRoom(root)
+	end
+	task.wait(T.shut)
+	arrive()
+end)
+
 -- `anyway` also leaves a fight, which otherwise counts as a scene.
 function travel(number: number, anyway: boolean?)
 	if busy or (player:GetAttribute("InScene") and not anyway) or number == floorNow() then
@@ -558,12 +606,7 @@ function travel(number: number, anyway: boolean?)
 	end
 	Sounds.play("bell", 1, 0.8)
 	task.wait(started + T.close + T.shut - os.clock())
-	hum(0, T.open)
-	slide(1, 0, T.open, Enum.EasingDirection.Out)
-	doors.Enabled = false
-	busy = false
-	-- With the Night Guard it stays a scene: his script has the screen.
-	player:SetAttribute("InScene", floorNow() == BOSS)
+	arrive()
 end
 
 -- Leaving the Night Guard's fight goes back up to floor four.
