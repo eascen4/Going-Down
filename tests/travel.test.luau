@@ -96,7 +96,7 @@ test("You land just outside floor one's elevator, facing the machine", function(
 	local spot = Balance.floors[1].arrive
 	assert(spot.x == 0 and spot.z < 20 and spot.z >= 14, "not at the elevator")
 	assert(Balance.inBoardRange(spot.x, spot.y, spot.z), "outside the room")
-	assert(#Balance.floors == 4, "four floors are built")
+	assert(#Balance.floors == 5, "four floors and the Night Guard's arena are built")
 	local two, zone = Balance.floors[2].arrive, Balance.floorTwo.zone
 	assert(two.x == 0 and two.z == spot.z, "not at floor two's elevator")
 	assert(math.abs(two.y - zone.y) < 0.01, "floor two's landing is at the wrong height")
@@ -105,6 +105,11 @@ end)
 test("Walking into either elevator counts, and standing where you land does not", function()
 	for floor, info in Balance.floors do
 		local spot = info.arrive
+		if floor == Balance.restart.floor then
+			-- His arena has no elevator, so the menu never opens in the middle of the fight.
+			assert(not Travel.inElevator(floor, 0, spot.y, 25), "an elevator in the arena")
+			continue
+		end
 		assert(Travel.inElevator(floor, 0, spot.y, 25), `not inside floor {floor}'s car`)
 		assert(Travel.inElevator(floor, 3, spot.y, 23), `not inside floor {floor}'s car door`)
 		assert(not Travel.inElevator(floor, spot.x, spot.y, spot.z), "the landing spot counts")

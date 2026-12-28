@@ -278,6 +278,8 @@ function NightGuard.new(rules: Rules, random: typeof(math.random))
 		working = false,
 	}
 	local mercy, seen, taken = 0, 0, false
+	-- He is beaten, and the win hasn't been handed out yet.
+	local winning = false
 	-- The pillar that is hiding the player from this sweep.
 	local shield: number? = nil
 
@@ -369,8 +371,18 @@ function NightGuard.new(rules: Rules, random: typeof(math.random))
 	end
 	-- The repair is done, and his ending begins.
 	function fight:win()
+		winning = true
 		fight.progress, fight.working = rules.marks[#rules.marks], false
 		begin(phaseOf("won", math.huge, angleAt(rules, fight.phase, fight.elapsed)))
+	end
+	-- True once for each win: when the clock strikes in his ending, or when the ending is skipped.
+	function fight:takeWin(): boolean
+		local ending = fight.phase.kind == "won"
+		if not winning or (ending and fight.elapsed < Balance.restart.strike) then
+			return false
+		end
+		winning = false
+		return true
 	end
 	-- Leaves out the rest of his entrance or his ending. Says whether there was any.
 	function fight:skip(): boolean

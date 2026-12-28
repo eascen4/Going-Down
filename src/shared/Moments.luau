@@ -79,6 +79,15 @@ function Moments.save(key: string, now: number): Saves.Data?
 		data.highest, data.at = 4, 4
 		data.cash = 100000
 	end
+	if key == "boss" then
+		data.highest, data.at = 4, 4
+		local four: any = { badges = {}, worn = nil }
+		for index = 1, Balance.restart.badges do
+			local badge = Balance.floorFour.badges[index].key
+			four.badges[badge], four.worn = 1, badge
+		end
+		data.four = four
+	end
 	return data
 end
 

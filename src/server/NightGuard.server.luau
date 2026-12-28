@@ -1,17 +1,17 @@
--- The Night Guard's fight in plain gray shapes, to find out whether it is fun. It runs only in Studio
--- with the attribute TestBoss on Workspace (and TestCoins, which skips the opening). With TestGrab too,
--- the first try starts just before he takes the punch clock, and with TestEnding it is won at once.
+-- The Night Guard's fight, for every player whose Floor says they are with him.
+-- For testing in Studio: with the attribute TestBoss on Workspace, Play starts here (TestCoins skips the
+-- opening). With TestGrab too, a fight starts just before he takes the punch clock, and with TestEnding
+-- it is won at once.
 local Players = game:GetService("Players")
 local PhysicsService = game:GetService("PhysicsService")
 local RunService = game:GetService("RunService")
 local Storage = game:GetService("ReplicatedStorage")
-require(script.Parent.Playtest) -- a jump to him sets TestBoss
-if not RunService:IsStudio() or workspace:GetAttribute("TestBoss") ~= true then
-	return
-end
 local Balance = require(Storage.Shared.Balance)
 local NightGuard = require(Storage.Shared.NightGuard)
 local rules = Balance.nightGuard
+local function testing(name: string): boolean
+	return RunService:IsStudio() and workspace:GetAttribute(name) == true
+end
 
 local function remote(name: string): RemoteEvent
 	local event = Instance.new("RemoteEvent")
@@ -128,10 +128,10 @@ local function start(player: Player, entry: Entry, root: BasePart)
 	root.AssemblyLinearVelocity = Vector3.zero
 	root.CFrame = START
 	entry.fight:restart()
-	if workspace:GetAttribute("TestGrab") == true and not entry.tried then
+	if testing("TestGrab") and not entry.tried then
 		entry.fight.stage, entry.fight.progress = 2, rules.marks[2] - 0.04
 		entry.fight:skip()
-	elseif workspace:GetAttribute("TestEnding") == true and not entry.tried then
+	elseif testing("TestEnding") and not entry.tried then
 		entry.fight:win()
 	end
 	entry.tried = true
@@ -141,11 +141,15 @@ end
 
 RunService.Heartbeat:Connect(function(dt)
 	for _, player in Players:GetPlayers() do
+		if player:GetAttribute("Floor") ~= Balance.restart.floor then
+			entries[player] = nil -- whoever leaves starts over next time
+			continue
+		end
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		local root = if humanoid and humanoid.Health > 0 then humanoid.RootPart else nil
-		-- Main holds the player still until their device has finished loading.
-		if not root or root.Anchored or player:GetAttribute("ResumeFloor") == nil then
+		-- Main holds the player still while their device loads and behind the doors.
+		if not root or root.Anchored then
 			continue
 		end
 		local entry: Entry = entries[player]

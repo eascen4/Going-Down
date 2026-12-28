@@ -16,9 +16,12 @@ local camera = workspace.CurrentCamera
 export type Ride = {
 	film: Shot.Film,
 	from: Cars.Car,
-	to: Cars.Car,
+	-- Nil when the ride goes dark before it gets there: the next scene shows the arrival.
+	read to: Cars.Car?,
 }
 local WRENCH = "RepairWrench"
+-- How long the picture takes to go black, for a ride that ends in the dark.
+local DARKEN = 0.5
 
 -- How firmly a hand holds the wrench in the film: fully with the palm on its handle, not at all once it
 -- has let go.
@@ -31,10 +34,11 @@ end
 local RepairRide = {}
 
 -- Runs from the payment, `started` on the server's clock, until the player steps back.
-function RepairRide.play(ride: Ride, started: number)
+-- `curtain` goes black as the ride ends.
+function RepairRide.play(ride: Ride, started: number, curtain: Frame?)
 	local film, from, to = ride.film, ride.from, ride.to
 	local at, M = Film.load(film), film.marks
-	local seconds = film.frames / film.fps
+	local seconds = if to then film.frames / film.fps else M.arrive
 	-- The films stand on floor one.
 	local offset = Vector3.new(0, from.height, 0)
 	local function elapsed(): number
@@ -95,7 +99,9 @@ function RepairRide.play(ride: Ride, started: number)
 	local cabin = 0.29
 	local function restoreLight(k: number)
 		grade(1 - k)
-		Cars.setPower(to, cabin + (1 - cabin) * k)
+		if to then
+			Cars.setPower(to, cabin + (1 - cabin) * k)
+		end
 	end
 	restoreLight(0)
 	local view = RunService.PreRender:Connect(function()
@@ -122,7 +128,9 @@ function RepairRide.play(ride: Ride, started: number)
 		camera.Focus = camera.CFrame * CFrame.new(0, 0, -10)
 
 		Cars.setDoors(from, row.doors[1])
-		Cars.setDoors(to, row.doorsNext[1])
+		if to then
+			Cars.setDoors(to, row.doorsNext[1])
+		end
 		if t >= M.open then
 			restoreLight(0.5 * (1 - row.doorsNext[1]))
 		end
@@ -154,6 +162,13 @@ function RepairRide.play(ride: Ride, started: number)
 	repeat
 		local t = elapsed()
 		sound(t)
+		if curtain then
+			local dark = math.clamp((t - (seconds - DARKEN)) / DARKEN, 0, 1)
+			curtain.BackgroundTransparency = 1 - dark
+			if dark > 0 then
+				Sounds.voice(track).Volume = 1 - dark
+			end
+		end
 		-- Out of sight, back to where the server has the character, until it moves on.
 		if t >= last and not parked then
 			parked = true
@@ -174,7 +189,9 @@ function RepairRide.play(ride: Ride, started: number)
 	Cars.reset(from)
 	-- The repaired elevator stands open on both floors from now on.
 	Cars.setDoors(from, 0)
-	Cars.setDoors(to, 0)
+	if to then
+		Cars.setDoors(to, 0)
+	end
 
 	return function(k: number)
 		restoreLight(0.5 + 0.5 * k)

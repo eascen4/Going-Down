@@ -45,10 +45,17 @@ end
 
 function FloorThree.new(rules: Rules, random: typeof(math.random))
 	local cases: { [number]: Case } = {}
-	-- `sweeper` once the gate is paid for.
+	-- `sweeper` once the gate is paid for. It stays in later runs, where the gate is `locked` again.
 	-- `luck` comes from the bulbs and badges, `keyBoost` from the badge being worn.
-	local room =
-		{ keys = 0, opened = false, sweeper = false, luck = 1, keyBoost = 1, cases = cases }
+	local room = {
+		keys = 0,
+		opened = false,
+		sweeper = false,
+		locked = false,
+		luck = 1,
+		keyBoost = 1,
+		cases = cases,
+	}
 	local lastId = 0
 	local untilCase, untilTrunk, untilSwing = 0, rules.trunkSeconds, 0
 	local levels: { [string]: number } = {}
@@ -113,11 +120,14 @@ function FloorThree.new(rules: Rules, random: typeof(math.random))
 		now: number,
 		timing: { read hold: number, read holdTolerance: number }
 	): boolean
-		if not hold:complete(now, timing) or room.sweeper or room.keys < rules.gateCost then
+		if not hold:complete(now, timing) or room.keys < rules.gateCost then
+			return false
+		end
+		if room.sweeper and not room.locked then
 			return false
 		end
 		room.keys -= rules.gateCost
-		room.sweeper = true
+		room.sweeper, room.locked = true, false
 		return true
 	end
 

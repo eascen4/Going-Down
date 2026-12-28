@@ -27,6 +27,7 @@ local clips: { [string]: Clip } = {
 	tick = { asset = 9120103801, volume = 0.6, voices = 4 }, -- the same, for many in a row
 	deny = { asset = 91501650514390, volume = 0.12, voices = 1 }, -- DS Error Buzz
 	bell = { asset = 9114132512, volume = 0.7, voices = 1 }, -- PSE Door Chime 10
+	ready = { asset = 9114132512, volume = 0.7, voices = 2 }, -- the same chime, see Sounds.ready
 	-- The lost luggage.
 	thump = { asset = 9113562288, volume = 0.9, voices = 4 }, -- PSE Box Grab Department Store Type 1
 	land = { asset = 9113481803, volume = 0.35, voices = 3, seconds = 0.5 }, -- PSE Body Fall Wood 1
@@ -220,6 +221,13 @@ end
 function Sounds.join(name: string, seconds: number)
 	Sounds.play(name)
 	voices[name][nextVoice[name]].TimePosition = seconds
+end
+
+-- The way to the next floor is there: enough coins or badges for a repair, or the elevator that comes
+-- back after the gate scene. Two quick high strikes, heard nowhere else. A stand-in until it gets its own recording.
+function Sounds.ready()
+	Sounds.play("ready", 1.5)
+	task.delay(0.16, Sounds.play, "ready", 2, 1)
 end
 
 -- Coins picked up in a row walk up and down a five-note scale, so a sweep sounds like a tune
