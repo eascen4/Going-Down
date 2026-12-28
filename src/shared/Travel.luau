@@ -5,7 +5,8 @@ local Balance = require("./Balance")
 local Travel = {}
 
 function Travel.new(floors: number)
-	local trip = { at = 1, highest = 1, target = nil :: number? }
+	-- `lobby` once it is open, from the first win on. Its number is 0.
+	local trip = { at = 1, highest = 1, target = nil :: number?, lobby = false }
 
 	-- Opens every floor down to this one. Floors never close again.
 	function trip:open(floor: number)
@@ -18,7 +19,8 @@ function Travel.new(floors: number)
 		if typeof(floor) ~= "number" or floor ~= math.floor(floor) then
 			return false
 		end
-		if trip.target or floor == trip.at or floor < 1 or floor > trip.highest then
+		local top = if trip.lobby then 0 else 1
+		if trip.target or floor == trip.at or floor < top or floor > trip.highest then
 			return false
 		end
 		if trip.at > trip.highest then
@@ -41,10 +43,21 @@ function Travel.new(floors: number)
 	return trip
 end
 
+export type Place = {
+	name: string,
+	picture: string,
+	arrive: { x: number, y: number, z: number },
+}
+-- Where a number stands for: 0 is the lobby.
+function Travel.place(number: number): Place?
+	return if number == 0 then Balance.lobby else Balance.floors[number]
+end
+
 -- Whether the player's middle is inside this floor's elevator car.
 function Travel.inElevator(floor: number, x: number, y: number, z: number): boolean
-	local info, car = Balance.floors[floor], Balance.travel.car
+	local info, car = Travel.place(floor), Balance.travel.car
 	return info ~= nil
+		and floor ~= Balance.restart.floor
 		and math.abs(x) <= car.halfX
 		and z >= car.front
 		and z <= car.back

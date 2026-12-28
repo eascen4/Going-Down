@@ -5,8 +5,19 @@ local FloorThree = require("./FloorThree")
 local FloorFour = require("./FloorFour")
 local Sweeper = require("./Sweeper")
 local Travel = require("./Travel")
+local Perks = require("./Perks")
+local Talk = require("./Talk")
 local Saves = {}
 
+export type Run = {
+	wins: number,
+	tokens: number,
+	lit: { [string]: boolean },
+	-- What was bought from the restocker, and how many of their lines people have said.
+	bought: Perks.Owned,
+	heard: Talk.Heard,
+}
+-- `at` is the floor, or 0 in the lobby.
 export type Data = {
 	cash: number,
 	pile: number,
@@ -22,8 +33,18 @@ export type Data = {
 	-- left during the ride: it plays again, free.
 	-- Its `sweeper` is missing in saves from before the gate opened.
 	three: { keys: number, opened: boolean, paid: boolean, sweeper: boolean? }?,
-	-- Missing in saves from before floor four.
-	four: { badges: { [string]: number }, worn: string? }?,
+	-- Missing in saves from before floor four. `repaired` is only there once its elevator is; whoever
+	-- leaves during the ride repairs it again.
+	four: { badges: { [string]: number }, worn: string?, repaired: boolean? }?,
+	-- What outlasts a run: the tokens, and which bulbs were ever found. Missing before the first win.
+	-- `bought` and `heard` are missing in the first saves with a win.
+	run: {
+		wins: number,
+		tokens: number,
+		lit: { [string]: boolean },
+		bought: Perks.Owned?,
+		heard: Talk.Heard?,
+	}?,
 	-- When it was saved, in seconds. Missing in saves from before the sweeper earned while away.
 	savedAt: number?,
 	-- The music button. Missing in saves from before it, and while the music is on.
@@ -32,6 +53,29 @@ export type Data = {
 
 local function whole(n: any, min: number, max: number): boolean
 	return type(n) == "number" and n >= min and n <= max and n % 1 == 0
+end
+
+local function validRun(run: any): boolean
+	if
+		type(run) ~= "table"
+		or not whole(run.wins, 1, 2 ^ 53 - 1)
+		or not whole(run.tokens, 0, 2 ^ 53 - 1)
+		or type(run.lit) ~= "table"
+		or (run.bought ~= nil and not Perks.valid(run.bought))
+		or (run.heard ~= nil and not Talk.valid(run.heard))
+	then
+		return false
+	end
+	local known = {}
+	for _, bulb in Balance.floorTwo.bulbs do
+		known[bulb.key] = true
+	end
+	for key, on in run.lit do
+		if on ~= true or not known[key] then
+			return false
+		end
+	end
+	return true
 end
 
 function Saves.valid(d: any): boolean
@@ -46,7 +90,10 @@ function Saves.valid(d: any): boolean
 		or type(d.pending) ~= "boolean"
 		or (d.musicOff ~= nil and type(d.musicOff) ~= "boolean")
 		or (d.savedAt ~= nil and not whole(d.savedAt, 0, 2 ^ 53 - 1))
-		or not whole(d.at, 1, 4)
+		or not whole(d.at, 0, 4)
+		or (d.run ~= nil and not validRun(d.run))
+		-- The lobby opens with the first win.
+		or (d.at == 0 and d.run == nil)
 		or not whole(d.highest, 1, 4)
 		or type(d.bulbs) ~= "table"
 		or type(d.levels) ~= "table"
@@ -94,7 +141,9 @@ function Saves.valid(d: any): boolean
 		if type(four) ~= "table" or type(four.badges) ~= "table" then
 			return false
 		end
+		local kinds = 0
 		for key, amount in four.badges do
+			kinds += 1
 			if
 				type(key) ~= "string"
 				or not FloorFour.badge(key)
@@ -102,6 +151,12 @@ function Saves.valid(d: any): boolean
 			then
 				return false
 			end
+		end
+		if
+			four.repaired ~= nil
+			and (four.repaired ~= true or d.highest < 4 or kinds < Balance.restart.badges)
+		then
+			return false
 		end
 		-- Whoever has a badge wears one.
 		if next(four.badges) == nil then
@@ -124,24 +179,41 @@ function Saves.valid(d: any): boolean
 		end
 		found = found or d.bulbs[bulb.key] > 0
 	end
+	if d.run then
+		-- A later run starts with bulbs, so they say nothing about how far it has come.
+		found = d.highest >= 2
+	end
 	-- Before the first bulb the player is on floor two, which isn't open for travel yet.
 	return (d.highest >= 2) == found
 		and d.at <= math.max(d.highest, 2)
-		and (if d.repaired then not d.pending and (found or d.at == 2) else not found and d.at == 1)
+		and (
+			if d.repaired
+				then not d.pending and (found or d.at == 2 or d.at == 0)
+				else not found and (d.at == 1 or (d.at == 0 and not d.pending))
+		)
 end
 
--- Passes on what the bulbs and the worn badge do for the other floors. Call it after either changes.
+-- Passes on what the bulbs, the worn badge and the restocker's boosts do for the other floors. Call it
+-- after any of them changes.
 function Saves.share(state: {
 	floor: typeof(FloorOne.new(Balance, math.random)),
 	generator: typeof(FloorTwo.new(Balance.floorTwo, math.random)),
 	luggage: typeof(FloorThree.new(Balance.floorThree, math.random)),
 	badges: typeof(FloorFour.new(Balance.floorFour, math.random)),
+	sweeper: typeof(Sweeper.new(Balance.sweeper, FloorOne.new(Balance, math.random))),
+	run: Run,
 })
 	local floor, generator, badges = state.floor, state.generator, state.badges
-	local luck = generator:luck() * badges:luck()
-	floor.coinBoost, floor.luck = generator:coinBoost() * badges:boost("coins"), luck
+	local luck, bought = generator:luck() * badges:luck(), state.run.bought
+	floor.coinBoost = generator:coinBoost()
+		* badges:boost("coins")
+		* Perks.value(bought, "shopCoins")
+	floor.luck = luck
 	generator.badgeLuck, badges.bulbLuck = badges:luck(), generator:luck()
-	state.luggage.luck, state.luggage.keyBoost = luck, badges:boost("keys")
+	state.luggage.luck = luck
+	state.luggage.keyBoost = badges:boost("keys") * Perks.value(bought, "shopKeys")
+	state.sweeper.pace = Perks.value(bought, "shopGhost")
+	generator.pace, badges.pace = Perks.value(bought, "shopBulbs"), Perks.value(bought, "shopRolls")
 end
 
 function Saves.new(data: Data?)
@@ -150,8 +222,14 @@ function Saves.new(data: Data?)
 	local luggage = FloorThree.new(Balance.floorThree, math.random)
 	local badges = FloorFour.new(Balance.floorFour, math.random)
 	local trip = Travel.new(#Balance.floors)
+	local run: Run = { wins = 0, tokens = 0, lit = {}, bought = {}, heard = {} }
 	if data then
-		generator:restore(data.levels, data.bulbs)
+		local bulbs = table.clone(data.bulbs)
+		for key in if data.run then data.run.lit else {} do
+			-- Every kind found in an earlier run counts once from the start.
+			bulbs[key] = math.max(bulbs[key] or 0, 1)
+		end
+		generator:restore(data.levels, bulbs)
 		floor:restore(data.levels, data.pile, data.size, data.drops)
 		floor.cash = data.cash
 		floor.floor = if data.repaired then 2 else 1
@@ -167,8 +245,22 @@ function Saves.new(data: Data?)
 				trip:open(4)
 			end
 		end
+		if data.run then
+			run = {
+				wins = data.run.wins,
+				tokens = data.run.tokens,
+				lit = table.clone(data.run.lit),
+				bought = table.clone(data.run.bought or {}),
+				heard = table.clone(data.run.heard or {}),
+			}
+			trip.lobby = true
+			-- The ghost from an earlier run is still sweeping, but this run's gate is shut.
+			luggage.locked = not luggage.sweeper
+			luggage.sweeper = true
+		end
 		if data.four then
 			badges:restore(data.levels, data.four.badges, data.four.worn)
+			badges.repaired = data.four.repaired == true
 		end
 	end
 	local state = {
@@ -180,6 +272,7 @@ function Saves.new(data: Data?)
 		trip = trip,
 		pending = if data then data.pending else false,
 		musicOff = data ~= nil and data.musicOff == true,
+		run = run,
 	}
 	Saves.share(state)
 	return state
@@ -216,7 +309,7 @@ function Saves.payAway(state: typeof(Saves.new()), data: Data, now: number): num
 	if not state.luggage.sweeper or away < rules.least then
 		return 0
 	end
-	local earned = state.floor:swept(math.min(away, rules.most))
+	local earned = state.floor:swept(math.min(away, rules.most), state.sweeper.pace)
 	state.floor.cash += earned
 	return earned
 end
@@ -258,17 +351,31 @@ function Saves.snapshot(state: typeof(Saves.new()), now: number?): Data
 		drops = drops,
 		levels = levels,
 		bulbs = bulbs,
-		at = if pending then 1 else state.trip.at,
-		highest = state.trip.highest,
+		-- Whoever leaves during the Night Guard's fight comes back on floor four.
+		at = if pending then 1 else math.min(state.trip.at, 4),
+		highest = math.min(state.trip.highest, 4),
 		repaired = floor.floor == 2 and not pending,
 		pending = pending,
 		three = {
 			keys = luggage.keys,
 			opened = luggage.opened,
 			paid = generator.riding or generator.repaired,
-			sweeper = luggage.sweeper,
+			sweeper = luggage.sweeper and not luggage.locked,
 		},
-		four = { badges = badges, worn = state.badges.worn },
+		four = {
+			badges = badges,
+			worn = state.badges.worn,
+			repaired = if state.badges.repaired then true else nil,
+		},
+		run = if state.run.wins > 0
+			then {
+				wins = state.run.wins,
+				tokens = state.run.tokens,
+				lit = table.clone(state.run.lit),
+				bought = table.clone(state.run.bought),
+				heard = table.clone(state.run.heard),
+			}
+			else nil,
 		savedAt = now,
 		musicOff = if state.musicOff then true else nil,
 	}

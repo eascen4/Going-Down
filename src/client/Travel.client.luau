@@ -73,6 +73,7 @@ elevatorIcon(sideIcon)
 -- The menu ------------------------------------------------------------------------------------
 -- Wide enough for the open floors, and at least two.
 local menuWidth, HEIGHT = 660, 420
+local LOBBY = 0
 local menu, menuScale, badge, close = Kit.window(gui, "Teleport", menuWidth, HEIGHT)
 elevatorIcon(badge)
 
@@ -82,18 +83,24 @@ layer.Size = UDim2.fromOffset(110, 26)
 layer.TextXAlignment = Enum.TextXAlignment.Left
 box(menu, rgb(88, 70, 49), UDim2.fromOffset(142, 104), UDim2.new(1, -170, 0, 2))
 
-local travel: (number) -> ()
+local travel: (number, boolean?) -> ()
 
-type Card = { button: TextButton, stroke: UIStroke, dim: Frame, here: TextLabel, done: TextLabel }
+type Card = {
+	button: TextButton,
+	stroke: UIStroke,
+	dim: Frame,
+	name: TextLabel,
+	here: TextLabel,
+	done: TextLabel,
+}
 local cards: { Card } = {}
-for number, floor in Balance.floors do
+for number = LOBBY, #Balance.floors do
+	local floor = Rules.place(number) :: Rules.Place
 	local button = Instance.new("TextButton")
 	button.Name = floor.name
 	button.Text = ""
 	button.AutoButtonColor = false
 	button.BackgroundColor3 = Color3.new(1, 1, 1)
-	button.Position = UDim2.fromOffset(28 + (number - 1) * 309, 128)
-	button.Size = UDim2.fromOffset(295, 264)
 	button.Parent = menu
 	round(button, UDim.new(0, 6))
 	shade(button, TEAL, TEAL_DARK)
@@ -119,7 +126,14 @@ for number, floor in Balance.floors do
 	local here = write(button, "You are here", 16, CREAM)
 	here.Position = UDim2.new(0, 0, 1, -36)
 	here.Size = UDim2.new(1, 0, 0, 20)
-	cards[number] = { button = button, stroke = stroke, dim = dim, here = here, done = done }
+	cards[number] = {
+		button = button,
+		stroke = stroke,
+		dim = dim,
+		name = name,
+		here = here,
+		done = done,
+	}
 	button.Activated:Connect(function()
 		travel(number)
 	end)
@@ -147,6 +161,7 @@ local function floorNow(): number
 	return tonumber(player:GetAttribute("Floor")) or 1
 end
 
+local BOSS = Balance.restart.floor
 local function percent(number: number): number
 	if number == 2 then
 		return FloorTwo.percent(Balance.floorTwo, function(key)
@@ -164,19 +179,29 @@ local function percent(number: number): number
 	)
 end
 
+-- From the first win on there is a lobby to go to, also before this run's first floors are open.
+local function won(): boolean
+	return ((player:GetAttribute("Run") :: number?) or 0) > 0
+end
 -- A floor that isn't open yet leaves no trace in the menu.
-local function openFloors(): number
-	return math.max(tonumber(player:GetAttribute("Highest")) or 1, 2)
+local function shows(number: number): boolean
+	local highest = tonumber(player:GetAttribute("Highest")) or 1
+	if number == LOBBY then
+		return won()
+	end
+	return number <= (if won() then highest else math.max(highest, 2))
 end
 
 local function refresh()
 	for number, card in cards do
-		card.button.Visible = number <= openFloors()
+		card.button.Visible = shows(number)
 		local here = number == floorNow()
 		card.button.Active = not here
 		card.button.Selectable = not here
 		card.here.Visible = here
-		card.done.Text = `{percent(number)}% complete`
+		card.done.Text = if number == BOSS or number == LOBBY
+			then ""
+			else `{percent(number)}% complete`
 		card.dim.BackgroundTransparency = if here then 0.45 else 0.75
 		card.stroke.Color = if here then rgb(88, 70, 49) else BRASS
 	end
@@ -195,7 +220,8 @@ local function setMenu(open: boolean)
 		refresh()
 		Kit.grow(menuScale, fit * 0.92, fit, 0.16)
 		if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
-			GuiService.SelectedObject = cards[if floorNow() == 1 then 2 else 1].button
+			GuiService.SelectedObject =
+				cards[if floorNow() == 1 then (if won() then LOBBY else 2) else 1].button
 		end
 	else
 		if player:GetAttribute("OpenMenu") == "Teleport" then
@@ -240,37 +266,50 @@ local function resize()
 end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
 local function widen()
-	-- A fourth card would make the menu too wide for a phone, so they get narrower.
-	local wide = if openFloors() > 3 then 226 else 295
-	menuWidth = 42 + openFloors() * (wide + 14)
-	for number, card in cards do
-		card.button.Position = UDim2.fromOffset(28 + (number - 1) * (wide + 14), 128)
+	-- More than three cards would make the menu too wide for a phone, so they get narrower.
+	local count = 0
+	for number in cards do
+		count += if shows(number) then 1 else 0
+	end
+	local wide = if count > 5 then 148 elseif count > 4 then 178 elseif count > 3 then 226 else 295
+	menuWidth = 42 + count * (wide + 14)
+	local place = 0
+	for number = LOBBY, #cards do
+		local card = cards[number]
+		card.name.TextSize = if wide < 170 then 22 elseif wide < 200 then 26 else 30
+		card.button.Position = UDim2.fromOffset(28 + place * (wide + 14), 128)
 		card.button.Size = UDim2.fromOffset(wide, 264)
+		place += if shows(number) then 1 else 0
 	end
 	menu.Size = UDim2.fromOffset(menuWidth, HEIGHT)
 	resize()
 end
 player:GetAttributeChangedSignal("Highest"):Connect(widen)
+player:GetAttributeChangedSignal("Run"):Connect(widen)
 widen()
 
 -- The button pops in once, a little after floor two opens. After that it only steps aside for
 -- scenes.
 local earned = false
 local function showButton()
-	local show = earned and not player:GetAttribute("InScene")
+	-- Between a repair and that floor's first bulb there is no way back up yet.
+	local stuck = floorNow() > ((player:GetAttribute("Highest") :: number?) or 1)
+	local show = earned and not stuck and not player:GetAttribute("InScene")
 	side.Visible = show
 	if not show then
 		setMenu(false)
 	end
 end
-player:GetAttributeChangedSignal("InScene"):Connect(showButton)
+for _, name in { "InScene", "Floor", "Highest" } do
+	player:GetAttributeChangedSignal(name):Connect(showButton)
+end
 player.AttributeChanged:Connect(function()
 	if menu.Visible then
 		refresh()
 	end
 end)
 task.spawn(function()
-	while not player:GetAttribute("CanTravel") or player:GetAttribute("InScene") do
+	while not (player:GetAttribute("CanTravel") or won()) or player:GetAttribute("InScene") do
 		player.AttributeChanged:Wait()
 	end
 	task.wait(T.buttonDelay)
@@ -411,7 +450,8 @@ end)
 local PITCH = math.rad(26)
 -- How far back Roblox puts the camera until the player zooms.
 local USUAL_ZOOM = 12.5
-local nearest, farthest = player.CameraMinZoomDistance, player.CameraMaxZoomDistance
+local nearest, farthest = player.CameraMinZoomDistance, Balance.farthestZoom
+player.CameraMaxZoomDistance = farthest
 -- Where the last trip ended, while the camera still eases back from it.
 local landed: { at: Vector3, time: number }? = nil
 RunService.PreRender:Connect(function()
@@ -461,8 +501,8 @@ task.spawn(function()
 		player:GetAttributeChangedSignal("InScene"):Wait()
 	end
 	local root = rootNow()
-	local resumed = (player:GetAttribute("ResumeFloor") or 0) :: number
-	if resumed > 0 and root and root.Position.Z < T.car.front then
+	local resumed = (player:GetAttribute("ResumeFloor") or -1) :: number
+	if resumed >= 0 and root and root.Position.Z < T.car.front then
 		zoom = USUAL_ZOOM
 		faceRoom(root)
 	end
@@ -475,8 +515,57 @@ local function hum(volume: number, seconds: number)
 	TweenService:Create(voice, TweenInfo.new(seconds), { Volume = volume }):Play()
 end
 
-function travel(number: number)
-	if busy or player:GetAttribute("InScene") or number == floorNow() then
+-- The doors open again, wherever the player is now.
+local function arrive()
+	hum(0, T.open)
+	slide(1, 0, T.open, Enum.EasingDirection.Out)
+	doors.Enabled = false
+	busy = false
+	-- With the Night Guard it stays a scene: his script has the screen.
+	player:SetAttribute("InScene", floorNow() == BOSS)
+end
+
+-- A repair in a later run: no film, only a clunk, a ding, and these doors. The server moves the player.
+local quickPaid = Storage:WaitForChild("QuickPaid") :: RemoteEvent
+quickPaid.OnClientEvent:Connect(function(number: number)
+	if number == 4 then
+		return -- the gate, which doesn't take them anywhere
+	end
+	local Q = Balance.quickRide
+	busy = true
+	player:SetAttribute("InScene", true)
+	local started = os.clock()
+	local function at(moment: number)
+		task.wait(math.max(started + moment - os.clock(), 0))
+	end
+	at(Q.clunk)
+	Sounds.play("jam", 0.85, 0.6)
+	at(Q.ding)
+	Sounds.play("bell", 1, 0.8)
+	at(Q.close)
+	doors.Enabled = true
+	hum(0.45, T.close)
+	slide(0, 1, T.close, Enum.EasingDirection.In)
+	local spot = (Rules.place(number) :: Rules.Place).arrive
+	local place = Vector3.new(spot.x, spot.y, spot.z)
+	local root = rootNow()
+	while
+		(floorNow() ~= number or not root or (root.Position - place).Magnitude > 6)
+		and os.clock() - started < T.answerLimit
+	do
+		RunService.PreRender:Wait()
+		root = rootNow()
+	end
+	if root and number ~= BOSS then
+		faceRoom(root)
+	end
+	task.wait(T.shut)
+	arrive()
+end)
+
+-- `anyway` also leaves a fight, which otherwise counts as a scene.
+function travel(number: number, anyway: boolean?)
+	if busy or (player:GetAttribute("InScene") and not anyway) or number == floorNow() then
 		return
 	end
 	busy = true
@@ -504,20 +593,26 @@ function travel(number: number)
 	root = rootNow()
 	if answer and root then
 		-- The move can reach this device a moment after the answer.
-		local spot = Balance.floors[number].arrive
+		local spot = (Rules.place(number) :: Rules.Place).arrive
 		local place = Vector3.new(spot.x, spot.y, spot.z)
 		while (root.Position - place).Magnitude > 6 and os.clock() - started < T.answerLimit do
 			RunService.PreRender:Wait()
 		end
-		faceRoom(root)
+		if number ~= BOSS then
+			faceRoom(root)
+		end
 	elseif root then
 		root.Anchored = false
 	end
 	Sounds.play("bell", 1, 0.8)
 	task.wait(started + T.close + T.shut - os.clock())
-	hum(0, T.open)
-	slide(1, 0, T.open, Enum.EasingDirection.Out)
-	doors.Enabled = false
-	busy = false
-	player:SetAttribute("InScene", false)
+	arrive()
 end
+
+-- Leaving the Night Guard's fight goes back up to floor four.
+local giveUp = Instance.new("BindableEvent")
+giveUp.Name = "LeaveFight"
+giveUp.Event:Connect(function()
+	travel(BOSS - 1, true)
+end)
+giveUp.Parent = Storage

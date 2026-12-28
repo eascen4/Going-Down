@@ -7,6 +7,11 @@ export type Upgrade = {
 	costs: { number },
 }
 
+-- Something the restocker sells for tokens. `text` says what one level does.
+export type Perk = Upgrade & { text: string }
+-- Something a person in the lobby says, once the player has won this often.
+export type Line = { wins: number, text: string }
+
 -- In reading order across the two boards.
 local upgrades: { Upgrade } = {
 	{
@@ -54,87 +59,93 @@ local function inBoardRange(x: number, y: number, z: number): boolean
 	return x >= -19 and x <= right and onFloorOne(y) and z >= -30 and z <= 20
 end
 
--- Where each phrase of the background music starts in its floor's recording, and how long it lasts, as
--- `pack.py` beside the recordings prints. The hints of the bosses' waltz are at the end.
-type Clip = { at: number, seconds: number }
-local phrases: { { phrases: { Clip }, hint: Clip? } } = {
+-- What the restocker sells, in the order of his window. The first value is not having it. All of it,
+-- amounts and prices, is a stand-in until the balancing.
+local perks: { Perk } = {
 	{
-		phrases = {
-			{ at = 0.25, seconds = 8.83 },
-			{ at = 10.75, seconds = 9.03 },
-			{ at = 21.5, seconds = 9.48 },
-			{ at = 32.5, seconds = 9.15 },
-			{ at = 43.25, seconds = 8.63 },
-			{ at = 53.5, seconds = 9.08 },
-			{ at = 64.25, seconds = 8.94 },
-			{ at = 74.75, seconds = 8.68 },
-		},
+		key = "shopCoins",
+		name = "Double Coins",
+		text = "Coins are worth 2× more per level",
+		values = { 1, 2, 4, 8 },
+		costs = { 2, 5, 12 },
 	},
 	{
-		phrases = {
-			{ at = 0.25, seconds = 9.06 },
-			{ at = 11, seconds = 9.43 },
-			{ at = 22, seconds = 9.92 },
-			{ at = 33.5, seconds = 9.56 },
-			{ at = 44.75, seconds = 8.86 },
-			{ at = 55.25, seconds = 8.63 },
-			{ at = 65.5, seconds = 9.34 },
-			{ at = 76.5, seconds = 7.99 },
-		},
-		hint = { at = 86, seconds = 10.57 },
+		key = "shopKeys",
+		name = "Double Keys",
+		text = "Luggage gives 2× more keys per level",
+		values = { 1, 2, 4, 8 },
+		costs = { 3, 7, 15 },
 	},
 	{
-		phrases = {
-			{ at = 0.25, seconds = 8.83 },
-			{ at = 10.75, seconds = 9.03 },
-			{ at = 21.5, seconds = 9.48 },
-			{ at = 32.5, seconds = 9.15 },
-			{ at = 43.25, seconds = 8.63 },
-			{ at = 53.5, seconds = 9.08 },
-			{ at = 64.25, seconds = 8.94 },
-			{ at = 74.75, seconds = 8.68 },
-		},
-		hint = { at = 85, seconds = 12.58 },
+		key = "shopGhost",
+		name = "Faster Ghost",
+		text = "It sweeps 50% faster per level",
+		values = { 1, 1.5, 2, 2.5 },
+		costs = { 2, 4, 8 },
 	},
 	{
-		phrases = {
-			{ at = 0.25, seconds = 8.83 },
-			{ at = 10.75, seconds = 9.03 },
-			{ at = 21.5, seconds = 9.48 },
-			{ at = 32.5, seconds = 9.15 },
-			{ at = 43.25, seconds = 8.63 },
-			{ at = 53.5, seconds = 9.08 },
-			{ at = 64.25, seconds = 8.94 },
-			{ at = 74.75, seconds = 8.68 },
-		},
-		hint = { at = 85, seconds = 14.51 },
+		key = "shopBulbs",
+		name = "Faster Bulbs",
+		text = "The generator makes bulbs 50% faster per level",
+		values = { 1, 1.5, 2, 2.5 },
+		costs = { 2, 4, 8 },
+	},
+	{
+		key = "shopRolls",
+		name = "Faster Rolls",
+		text = "Badges roll 50% faster per level",
+		values = { 1, 1.5, 2, 2.5 },
+		costs = { 4, 8, 16 },
+	},
+	{
+		key = "startCoins",
+		name = "Starting Coins",
+		text = "Start every run with coins: 500, 2,000, then 10,000",
+		values = { 0, 500, 2000, 10000 },
+		costs = { 1, 3, 6 },
+	},
+	{
+		-- The value is the level every upgrade on that floor starts at.
+		key = "startOne",
+		name = "Floor One Kit",
+		text = "Every floor one upgrade starts a level higher",
+		values = { 1, 2, 3 },
+		costs = { 2, 5 },
+	},
+	{
+		key = "startTwo",
+		name = "Floor Two Kit",
+		text = "Every floor two upgrade starts a level higher",
+		values = { 1, 2, 3 },
+		costs = { 5, 10 },
 	},
 }
 
 return table.freeze({
 	-- `mostCoins` is the most heaps a floor ever held. Never lower it: older saves would be refused.
 	saves = { interval = 30, lease = 120, attempts = 4, retry = 2, mostCoins = 110 },
-	-- The background music of layer one: a tone that never stops, and phrases over it. Times in seconds.
-	-- What decides from these is Tune.luau.
+	-- The background music of layer one: one piece per floor, looping. Later layers get one for all their
+	-- floors. Times in seconds. What decides from these is Tune.luau.
 	music = {
-		-- How loud next to the other sounds: as in the preview with the badge rolls.
-		volume = 0.65,
-		-- After the doors open or a scene ends: only the room, then the tone, then the first phrase.
+		-- How loud next to the other sounds: as loud as the first music, whose volume the user approved.
+		volume = 0.56,
+		-- After the doors open or a scene ends, only the room is heard for this long.
 		wait = 3,
-		first = 1.3,
 		fadeIn = 1.5,
 		fadeOut = 1.65,
 		-- What is left of it once the player is on another floor: Teleport's ride takes only a second.
 		leave = 0.5,
-		-- From the end of a phrase's recording to the next one. The end is so soft that it sounds like 10.
-		rest = { 7, 8 },
-		-- After how many phrases a hint of the bosses' waltz comes.
-		hintEvery = { 8, 12 },
-		-- Once the ghost sweeps, a second piano repeats every so many phrases, late and faint.
-		answer = { floor = 1, every = { 4, 6 }, delay = 5.65, level = 0.34 },
+		-- Where a second piano answers once the ghost sweeps. Its recording runs in step with the piece.
+		ghostFloor = 1,
 		-- Quieter while a badge is rolled.
 		rolling = { level = 0.35, down = 0.22, up = 1.1 },
-		floors = phrases,
+		-- How long each piece is, and where in it a visit can start.
+		floors = {
+			{ seconds = 169, starts = { 0, 26, 78, 143 } },
+			{ seconds = 179.4, starts = { 0, 27.6, 82.8, 151.8 } },
+			{ seconds = 169, starts = { 0, 26, 78, 143 } },
+			{ seconds = 169, starts = { 0, 26, 78, 143 } },
+		},
 	},
 	upgrades = upgrades,
 	boards = {
@@ -194,7 +205,49 @@ return table.freeze({
 			picture = "rbxassetid://101029970604842",
 			arrive = { x = 0, y = -117, z = 15 },
 		},
+		{
+			-- The Night Guard's arena: nobody says who is there.
+			name = "? ? ?",
+			picture = "",
+			arrive = { x = 0, y = -296.8, z = 35.7 },
+		},
 	},
+
+	-- Straight above floor one. Open from the first win on; its number is 0.
+	lobby = {
+		name = "Lobby",
+		picture = "rbxassetid://135305419482950",
+		arrive = { x = 0, y = 43, z = 15 },
+	},
+	-- The very first view of the game again after a win, in seconds: still white, the white fades until
+	-- `clear`, a ding, the elevator doors open on the lobby, and the view steps back.
+	newRun = {
+		white = 1.1,
+		clear = 2.5,
+		ding = 2.6,
+		open = 3,
+		opened = 4.7,
+		seconds = 6.1,
+	},
+	-- How far players can zoom out, everywhere.
+	farthestZoom = 26,
+
+	-- The restocker in his corner of the lobby, facing the middle of the room.
+	restocker = {
+		at = { x = -13.5, z = -17.5 },
+		-- How close opens his window, and how far closes it again.
+		near = 7,
+		far = 10,
+		items = perks,
+	},
+	-- What the people in the lobby say, in order. Each line is said once.
+	lines = {
+		restocker = {
+			{ wins = 1, text = "Oh, hi. First day? I don't think we've met." },
+		},
+	} :: { [string]: { Line } },
+	-- Seconds the view takes to reach whoever talks, and how long the line stays once it is written out.
+	talk = { reach = 0.6, letter = 0.04, stay = 1.8 },
 
 	-- Fast travel, in seconds after choosing a floor: the brass doors slide shut, stay shut and open.
 	travel = {
@@ -617,10 +670,29 @@ return table.freeze({
 	},
 	-- The second repair is a quick refit in about five seconds.
 	laterRepair = { rideSeconds = 5 },
+	-- A repair on a floor that was repaired in an earlier run has no film. In seconds from the payment: a
+	-- clunk, a ding, the Teleport menu's doors start to shut, and behind them the player moves.
+	quickRide = { clunk = 0, ding = 0.3, close = 0.4, move = 0.95 },
+	-- The gate in a later run: it clicks open, and this long after that the elevator is ready.
+	quickGate = 0.9,
 	-- When the film's last picture on the next floor comes, in seconds after the ride, and how long the
 	-- step back into the normal view takes from there.
 	arrival = { stepBack = 3.6, stepBackSeconds = 1.4 },
 	laterArrival = { stepBack = 1.7, stepBackSeconds = 1 },
+
+	-- Beating him and starting over. The tokens are stand-ins until the balancing.
+	restart = {
+		-- His place in the list of floors. It has no elevator to walk into, and isn't saved.
+		floor = 5,
+		-- How many different badges open the way down to him.
+		badges = 5,
+		-- What the first win pays, and every later one.
+		firstTokens = 3,
+		tokens = 5,
+		-- Seconds into his ending when the clock strikes 6:00 and the win counts. The moment is set by
+		-- the film (client/EndingShot).
+		strike = 3.6,
+	},
 
 	-- The Night Guard's fight. Distances in studs from the middle of the arena, times in seconds.
 	-- The arena sits far below the other floors.
@@ -651,6 +723,9 @@ return table.freeze({
 		-- it can't change without it.
 		lostSeconds = 3,
 		wonSeconds = 43,
+		-- After the ending the night runs backwards. The big hand jumps back one minute at each jerk; from
+		-- `run` on, both hands turn faster and faster, to ten o'clock at `white`, when all is light.
+		back = { jerks = { 1.2, 2.2 }, run = 3, white = 6, minutes = 480, seconds = 6.9 },
 		-- The calm between attacks, with the punch clock out in the open.
 		calmSeconds = 6.5,
 		openRadius = 28,

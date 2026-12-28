@@ -88,14 +88,23 @@ function FloorOne.new(rules: Rules, random: typeof(math.random))
 
 	-- What the sweeper takes in this time, without playing it out: what the machine drops, up to
 	-- what it can carry, at the average worth of a coin.
-	function state:swept(seconds: number): number
-		local coins =
-			math.min(state:value("coins") / state:value("speed"), Balance.sweeper.away.coinsASecond)
+	function state:swept(seconds: number, pace: number?): number
+		local coins = math.min(
+			state:value("coins") / state:value("speed"),
+			Balance.sweeper.away.coinsASecond * (pace or 1)
+		)
 		local golden = math.min(state:value("golden") * state.luck, 1)
 		local average = state:value("value")
 			* state.coinBoost
 			* (1 + golden * (rules.goldenTimes - 1))
 		return math.floor(coins * average * seconds)
+	end
+
+	-- Lifts every upgrade to at least this level.
+	function state:raise(level: number)
+		for key in levels do
+			levels[key] = math.max(levels[key], math.min(level, #upgrades[key].values))
+		end
 	end
 
 	function state:put(coin: Coin)

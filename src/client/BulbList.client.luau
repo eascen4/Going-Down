@@ -74,8 +74,9 @@ for index, bulb in rules.bulbs do
 		sockets:WaitForChild(socket):WaitForChild("Bulb"):GetAttribute("LitColor") :: Color3
 	table.insert(refreshers, function()
 		local have = count(bulb.key)
-		name.Text = if have > 0 then bulb.name else "? ? ?"
-		name.TextColor3 = if have > 0 then color else MUTED
+		local known = have > 0 or player:GetAttribute("lit_" .. bulb.key) == true
+		name.Text = if known then bulb.name else "? ? ?"
+		name.TextColor3 = if known then color else MUTED
 		amount.Text = if have >= bulb.limit then "MAX" else `{have}/{bulb.limit}`
 		amount.TextColor3 = if have >= bulb.limit then AMBER elseif have > 0 then CREAM else MUTED
 		if index == 1 then

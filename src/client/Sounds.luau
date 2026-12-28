@@ -31,6 +31,7 @@ local clips: { [string]: Clip } = {
 	tick = { asset = 9120103801, volume = 0.6, voices = 4 }, -- the same, for many in a row
 	deny = { asset = 91501650514390, volume = 0.12, voices = 1 }, -- DS Error Buzz
 	bell = { asset = 9114132512, volume = 0.7, voices = 1 }, -- PSE Door Chime 10
+	ready = { asset = 9114132512, volume = 0.7, voices = 2 }, -- the same chime, see Sounds.ready
 	-- The lost luggage.
 	thump = { asset = 9113562288, volume = 0.9, voices = 4 }, -- PSE Box Grab Department Store Type 1
 	land = { asset = 9113481803, volume = 0.35, voices = 3, seconds = 0.5 }, -- PSE Body Fall Wood 1
@@ -47,6 +48,9 @@ local clips: { [string]: Clip } = {
 	-- The elevator.
 	doors = { asset = 9114305290, volume = 0.5, voices = 1 }, -- PSE Elevator Doors Open Close 9
 	jam = { asset = 9116684884, volume = 0.9, voices = 3 }, -- PSE Metal Impacts 5
+	-- After a win. Stand-ins: the giant clock's tick, and the rain outside the lobby.
+	clockTick = { asset = 118288959016645, volume = 1, voices = 8 }, -- the pillars' ring
+	rain = { asset = 9112853972, volume = 0.5, voices = 1 }, -- PSE Rain On Canvas 2
 	-- The badge press. One plucked steel tine plays the whole reward.
 	flywheel = { asset = 122725226458989, volume = 0.019, voices = 1, badgeRoom = true },
 	filament = { asset = 107736515720118, volume = 0.009, voices = 1, badgeRoom = true },
@@ -57,15 +61,19 @@ local clips: { [string]: Clip } = {
 	tine = { asset = 128798577754501, volume = 0.1, voices = 9, badgeRoom = true },
 	draw = { asset = 132424715975212, volume = 0.155, voices = 1, badgeRoom = true },
 	sigh = { asset = 88998541887077, volume = 0.089, voices = 2, badgeRoom = true },
-	-- Layer one's background music, made for this game: a tone to loop, and all of a floor's phrases in
-	-- one recording.
-	["tone-1"] = { asset = 133780421051651, volume = 1, voices = 1, music = true, floors = true },
-	["tone-2"] = { asset = 113139840835230, volume = 1, voices = 1, music = true, floors = true },
-	["tone-4"] = { asset = 112697246552281, volume = 1, voices = 1, music = true, floors = true },
-	["phrases-1"] = { asset = 118025950400920, volume = 1, voices = 2, music = true, floors = true },
-	["phrases-2"] = { asset = 98986245385065, volume = 1, voices = 1, music = true, floors = true },
-	["phrases-3"] = { asset = 117653467986257, volume = 1, voices = 1, music = true, floors = true },
-	["phrases-4"] = { asset = 140292643582533, volume = 1, voices = 1, music = true, floors = true },
+	-- Layer one's background music, made for this game: a looping piece for each floor, and the ghost's
+	-- second piano, which runs in step with floor one's.
+	["floor-1"] = { asset = 135199350152418, volume = 1, voices = 1, music = true, floors = true },
+	["floor-2"] = { asset = 102077963271265, volume = 1, voices = 1, music = true, floors = true },
+	["floor-3"] = { asset = 103391684574629, volume = 1, voices = 1, music = true, floors = true },
+	["floor-4"] = { asset = 115583514281811, volume = 1, voices = 1, music = true, floors = true },
+	["floor-ghost"] = {
+		asset = 107776229627357,
+		volume = 1,
+		voices = 1,
+		music = true,
+		floors = true,
+	},
 	-- The Night Guard's fight, made for this game. Volumes as in the preview the user approved.
 	calm = { asset = 115714697219148, volume = 1, voices = 1, fight = true, music = true },
 	sweep = { asset = 76560344009547, volume = 1, voices = 1, fight = true, music = true },
@@ -248,6 +256,13 @@ end
 function Sounds.join(name: string, seconds: number)
 	Sounds.play(name)
 	voices[name][nextVoice[name]].TimePosition = seconds
+end
+
+-- The way to the next floor is there: enough coins or badges for a repair, or the elevator that comes
+-- back after the gate scene. Two quick high strikes, heard nowhere else. A stand-in until it gets its own recording.
+function Sounds.ready()
+	Sounds.play("ready", 1.5)
+	task.delay(0.16, Sounds.play, "ready", 2, 1)
 end
 
 -- Coins picked up in a row walk up and down a five-note scale, so a sweep sounds like a tune

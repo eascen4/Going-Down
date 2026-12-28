@@ -380,6 +380,9 @@ local function priceSign(
 	bar.BackgroundColor3 = rgb(255, 160, 40)
 	bar.Parent = track
 	local rang = false
+	player:GetAttributeChangedSignal("Run"):Connect(function()
+		rang = false
+	end)
 	table.insert(refreshers, function()
 		local share = math.min((tonumber(player:GetAttribute(money.attribute)) or 0) / price, 1)
 		local shown = forSale() and not isPaid()
@@ -393,7 +396,12 @@ local function priceSign(
 		title.Text = if share == 1 then words.enough else words.problem
 		if share == 1 and not rang then
 			rang = true
-			Sounds.play("bell")
+			-- The gate only leads to the ghost. Its elevator rings after that scene.
+			if money == COINS then
+				Sounds.ready()
+			else
+				Sounds.play("bell")
+			end
 		end
 	end)
 end
@@ -449,7 +457,7 @@ priceSign(
 		return true
 	end,
 	function()
-		return player:GetAttribute("Sweeper") == true
+		return player:GetAttribute("GateOpen") == true
 	end
 )
 

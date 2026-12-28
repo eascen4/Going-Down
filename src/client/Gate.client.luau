@@ -366,7 +366,7 @@ local function play(started: number)
 	while not comeBack do
 		RunService.PreRender:Wait()
 	end
-	Sounds.play("bell")
+	Sounds.ready()
 	task.wait(0.7)
 	Sounds.play("doors", 0.9, 0.8)
 	openDoors()
@@ -386,7 +386,45 @@ end
 player:GetAttributeChangedSignal("Sweeper"):Connect(returned)
 returned()
 player:GetAttributeChangedSignal("GatePaid"):Connect(function()
-	play(player:GetAttribute("GatePaid") :: number)
+	local paid = player:GetAttribute("GatePaid") :: number?
+	if paid then
+		play(paid)
+	end
+end)
+-- In a later run there is no scene: the bolt clicks back, the gate jumps in its frame, and the elevator
+-- rings and drops its needle.
+local quickPaid = Storage:WaitForChild("QuickPaid") :: RemoteEvent
+quickPaid.OnClientEvent:Connect(function(number: number)
+	if number ~= 4 then
+		return
+	end
+	Sounds.play("press", 0.7, 1.4)
+	local started = os.clock()
+	local function during(seconds: number, change: (number) -> ())
+		local t
+		repeat
+			t = os.clock() - started
+			change(math.min(t, seconds))
+			RunService.PreRender:Wait()
+		until t >= seconds
+	end
+	during(Balance.quickGate, function(t)
+		local jump = if t < 0.1 then 0 else math.exp(-(t - 0.1) * 6) * math.abs(math.sin(t * 22))
+		swing(3 * jump, smooth(0, 0.12, t))
+	end)
+	swing(0, 1)
+	Sounds.ready()
+	started = os.clock()
+	during((#needle - 1) / doorMoves.fps, function(t)
+		Cars.setNeedle(car, Moves.at(needle, t * doorMoves.fps)[1])
+	end)
+	Cars.setNeedle(car, SETTLED)
+end)
+-- In a new run the elevator stands here again, able to go no lower.
+player:GetAttributeChangedSignal("Run"):Connect(function()
+	Cars.reset(car)
+	Cars.setDoors(car, 0)
+	swing(0, 0)
 end)
 -- Whoever has been through this finds the needle where it stopped.
 if comeBack then

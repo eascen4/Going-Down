@@ -217,7 +217,6 @@ local function react(whose: Player, key: string, seconds: number)
 		}
 	end
 end
-Bodies.hear("roll", react)
 Players.PlayerRemoving:Connect(function(whose)
 	rolls[whose] = nil
 end)

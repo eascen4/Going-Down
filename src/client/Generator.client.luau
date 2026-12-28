@@ -11,6 +11,7 @@ local FloorTwo = require(Storage.Shared:WaitForChild("FloorTwo"))
 local GeneratorMotion = require(Storage.Shared:WaitForChild("GeneratorMotion"))
 local Moves = require(Storage.Shared:WaitForChild("Moves"))
 local Bodies = require(script.Parent:WaitForChild("Bodies"))
+local Boosts = require(script.Parent:WaitForChild("Boosts"))
 local BulbModel = require(script.Parent:WaitForChild("BulbModel"))
 local Clips = require(script.Parent:WaitForChild("Clips"))
 local pop = require(script.Parent:WaitForChild("moves"):WaitForChild("BulbPop"))
@@ -154,7 +155,7 @@ end
 
 local pace = rules.upgrades[1]
 local function findSeconds(): number
-	return pace.values[tonumber(player:GetAttribute(pace.key)) or 1]
+	return pace.values[tonumber(player:GetAttribute(pace.key)) or 1] / Boosts.value("shopBulbs")
 end
 
 local sinceFind, wait = 0, rules.firstFindSeconds
@@ -237,17 +238,17 @@ local function fly(rank: number, amount: number, side: number, lift: number)
 end
 
 local function restoreSockets()
-	if player:GetAttribute("Repaired") then
-		for key, socket in sockets do
-			if ((player:GetAttribute("bulb_" .. key) :: number?) or 0) > 0 then
-				if not socket.lit then
-					socket.lit, socket.steady = true, true
-					setSocket(socket, 1)
-				end
-			end
+	for key, socket in sockets do
+		-- Found in this run or an earlier one: those stay lit.
+		local again = player:GetAttribute("Repaired")
+			and ((player:GetAttribute("bulb_" .. key) :: number?) or 0) > 0
+		if not socket.lit and (again or player:GetAttribute("lit_" .. key)) then
+			socket.lit, socket.steady = true, true
+			setSocket(socket, 1)
 		end
 	end
 end
+player:GetAttributeChangedSignal("Run"):Connect(restoreSockets)
 player:GetAttributeChangedSignal("Repaired"):Connect(restoreSockets)
 restoreSockets()
 

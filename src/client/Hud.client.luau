@@ -3,6 +3,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 local Format = require(script.Parent:WaitForChild("Format"))
+local Token = require(script.Parent:WaitForChild("Token"))
 local player = Players.LocalPlayer
 
 -- Roblox's player list would cover the total, and one player doesn't need it.
@@ -41,7 +42,7 @@ local function fit()
 	for row, item in scales do
 		item.Scale = scale
 		local list = item.Parent :: Frame
-		list.Position = UDim2.new(1, -8, 0, 4 + (row - 1) * 50 * scale)
+		list.Position = UDim2.new(1, -8, 0, 4 + (math.min(row, 2) - 1) * 50 * scale)
 	end
 end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
@@ -80,7 +81,10 @@ local function counter(attribute: string, draw: (Frame) -> ()): Frame
 	local shown, swell = 0, 0
 	RunService.PreRender:Connect(function(dt)
 		local target = tonumber(player:GetAttribute(attribute)) or 0
-		if attribute == "Cash" then
+		if attribute == "Tokens" and player:GetAttribute("InScene") then
+			-- What a win paid is counted in once the lobby is there to see.
+			target = math.min(target, shown)
+		elseif attribute == "Cash" then
 			-- What the sweeper earned meanwhile is counted in later, by Away.
 			local later = player:GetAttribute("AwayLeft") or player:GetAttribute("Away")
 			-- Spending it before then must not show a total below zero.
@@ -126,10 +130,16 @@ local keys = counter("Keys", function(list)
 	piece(list, 34, 23, 3, 6)
 	piece(list, 40, 23, 3, 7)
 end)
+-- Tokens, only in the lobby, where they are spent. Keys are never shown there, so they share a place.
+local tokens = counter("Tokens", function(list)
+	Token.draw(list, UDim2.fromOffset(12, 7), 30)
+end)
 -- Keys stay out of sight until the lost luggage.
 local function showKeys()
 	local owned = tonumber(player:GetAttribute("Keys")) or 0
-	keys.Visible = ((player:GetAttribute("Floor") :: number?) or 1) >= 3 or owned > 0
+	local floor = (player:GetAttribute("Floor") :: number?) or 1
+	tokens.Visible = floor == 0
+	keys.Visible = floor >= 3 or (owned > 0 and floor > 0)
 end
 player:GetAttributeChangedSignal("Floor"):Connect(showKeys)
 player:GetAttributeChangedSignal("Keys"):Connect(showKeys)

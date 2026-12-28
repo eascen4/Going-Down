@@ -1,17 +1,18 @@
--- The Night Guard's fight in plain gray shapes, to find out whether it is fun. It runs only in Studio
--- with the attribute TestBoss on Workspace (and TestCoins, which skips the opening). With TestGrab too,
--- the first try starts just before he takes the punch clock, and with TestEnding it is won at once.
+-- The Night Guard's fight, for every player whose Floor says they are with him.
+-- For testing in Studio: with the attribute TestBoss on Workspace, Play starts here (TestCoins skips the
+-- opening). With TestGrab too, a fight starts just before he takes the punch clock, and with TestEnding
+-- it is won at once.
 local Players = game:GetService("Players")
 local PhysicsService = game:GetService("PhysicsService")
 local RunService = game:GetService("RunService")
 local Storage = game:GetService("ReplicatedStorage")
-require(script.Parent.Playtest) -- a jump to him sets TestBoss
-if not RunService:IsStudio() or workspace:GetAttribute("TestBoss") ~= true then
-	return
-end
 local Balance = require(Storage.Shared.Balance)
 local NightGuard = require(Storage.Shared.NightGuard)
+local Victory = require(script.Parent.Victory)
 local rules = Balance.nightGuard
+local function testing(name: string): boolean
+	return RunService:IsStudio() and workspace:GetAttribute(name) == true
+end
 
 local function remote(name: string): RemoteEvent
 	local event = Instance.new("RemoteEvent")
@@ -111,6 +112,8 @@ type Entry = {
 	-- Seconds since the fight ended.
 	over: number,
 	tried: boolean,
+	-- The win is paid. The fight never starts again; what comes next is the lobby.
+	paid: boolean,
 }
 local entries: { [Player]: Entry } = {}
 
@@ -128,10 +131,10 @@ local function start(player: Player, entry: Entry, root: BasePart)
 	root.AssemblyLinearVelocity = Vector3.zero
 	root.CFrame = START
 	entry.fight:restart()
-	if workspace:GetAttribute("TestGrab") == true and not entry.tried then
+	if testing("TestGrab") and not entry.tried then
 		entry.fight.stage, entry.fight.progress = 2, rules.marks[2] - 0.04
 		entry.fight:skip()
-	elseif workspace:GetAttribute("TestEnding") == true and not entry.tried then
+	elseif testing("TestEnding") and not entry.tried then
 		entry.fight:win()
 	end
 	entry.tried = true
@@ -139,13 +142,22 @@ local function start(player: Player, entry: Entry, root: BasePart)
 	show(player, entry)
 end
 
+local function finish(player: Player)
+	entries[player] = nil
+	Victory.over(player)
+end
+
 RunService.Heartbeat:Connect(function(dt)
 	for _, player in Players:GetPlayers() do
+		if player:GetAttribute("Floor") ~= Balance.restart.floor then
+			entries[player] = nil -- whoever leaves starts over next time
+			continue
+		end
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		local root = if humanoid and humanoid.Health > 0 then humanoid.RootPart else nil
-		-- Main holds the player still until their device has finished loading.
-		if not root or root.Anchored or player:GetAttribute("ResumeFloor") == nil then
+		-- Main holds the player still while their device loads and behind the doors.
+		if not root or root.Anchored then
 			continue
 		end
 		local entry: Entry = entries[player]
@@ -154,8 +166,13 @@ RunService.Heartbeat:Connect(function(dt)
 				root = nil :: BasePart?,
 				over = 0,
 				tried = false,
+				paid = false,
 			}
 		entries[player] = entry
+		if entry.paid and entry.root ~= root then
+			finish(player) -- they started over with a new body in the middle of the ending
+			continue
+		end
 		local at = root.Position - CENTER
 		if entry.root ~= root or at.Magnitude > 150 then
 			start(player, entry, root)
@@ -167,27 +184,50 @@ RunService.Heartbeat:Connect(function(dt)
 			caught:FireClient(player)
 		end
 		publish(player, fight)
+		if fight:takeWin() then
+			entry.paid = Victory.beaten(player)
+		end
 		if news.changed then
 			show(player, entry)
 		end
 		local kind = fight.phase.kind
-		if kind == "lost" or kind == "won" then
+		if kind == "back" then
+			if fight.elapsed >= rules.back.seconds then
+				finish(player)
+			end
+		elseif kind == "lost" or kind == "won" then
 			entry.over += dt
 			if entry.over >= (if kind == "lost" then rules.lostSeconds else rules.wonSeconds) then
-				start(player, entry, root)
+				if entry.paid then
+					fight:turnBack()
+					show(player, entry)
+				else
+					start(player, entry, root)
+				end
 			end
 		end
 	end
 end)
 skip.OnServerEvent:Connect(function(player)
 	local entry = entries[player]
-	local won = entry and entry.fight.phase.kind == "won"
-	if entry and entry.fight:skip() then
-		if won and entry.root then
-			start(player, entry, entry.root)
-		else
+	local fight = entry and entry.fight
+	local wins = tonumber(player:GetAttribute("Run")) or 0
+	if not entry or not fight or not NightGuard.canSkip(fight.phase.kind, wins) then
+		return
+	end
+	if fight.phase.kind == "back" then
+		finish(player)
+	elseif fight.phase.kind == "won" then
+		-- Skipping before the clock strikes counts as well.
+		fight:turnBack()
+		entry.paid = entry.paid or (fight:takeWin() and Victory.beaten(player))
+		if entry.paid then
 			show(player, entry)
+		elseif entry.root then
+			start(player, entry, entry.root)
 		end
+	elseif fight:skip() then
+		show(player, entry)
 	end
 end)
 Players.PlayerRemoving:Connect(function(player)

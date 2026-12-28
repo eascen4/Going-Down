@@ -7,7 +7,7 @@ local Balance = require("./Balance")
 export type Spot = { x: number, z: number }
 -- `broken` is when in the phase it broke.
 export type Pillar = { x: number, z: number, broken: number? }
-export type Kind = "enter" | "calm" | "sweep" | "turn" | "circle" | "won" | "lost"
+export type Kind = "enter" | "calm" | "sweep" | "turn" | "circle" | "won" | "back" | "lost"
 export type Phase = {
 	kind: Kind,
 	seconds: number,
@@ -96,6 +96,24 @@ local function angleAt(rules: Rules, phase: Phase, t: number): number
 		return angle
 	end
 	return phase.from
+end
+
+-- The night running backwards after his ending: how many minutes before six the giant clock shows, and
+-- how far its light has grown, from 0 to 1.
+function NightGuard.minutesBack(back: typeof(Balance.nightGuard.back), t: number): (number, number)
+	local minutes = 0
+	for _, jerk in back.jerks do
+		-- Too far, and back a little, like a heavy hand.
+		local k = share((t - jerk) / 0.16)
+		minutes += if t < jerk then 0 else k + 0.35 * math.sin(k * math.pi)
+	end
+	local k = share((t - back.run) / (back.white - back.run))
+	return minutes + (back.minutes - #back.jerks) * k ^ 2.2, k ^ 3
+end
+
+-- Whether the player may skip this. The first time, everybody sees the night turn back.
+function NightGuard.canSkip(kind: Kind, wins: number): boolean
+	return kind == "enter" or kind == "won" or (kind == "back" and wins > 0)
 end
 
 function NightGuard.guardAt(rules: Rules, phase: Phase, t: number): Spot
@@ -278,6 +296,8 @@ function NightGuard.new(rules: Rules, random: typeof(math.random))
 		working = false,
 	}
 	local mercy, seen, taken = 0, 0, false
+	-- He is beaten, and the win hasn't been handed out yet.
+	local winning = false
 	-- The pillar that is hiding the player from this sweep.
 	local shield: number? = nil
 
@@ -369,8 +389,22 @@ function NightGuard.new(rules: Rules, random: typeof(math.random))
 	end
 	-- The repair is done, and his ending begins.
 	function fight:win()
+		winning = true
 		fight.progress, fight.working = rules.marks[#rules.marks], false
 		begin(phaseOf("won", math.huge, angleAt(rules, fight.phase, fight.elapsed)))
+	end
+	-- After his ending, or instead of the rest of it: the night runs backwards.
+	function fight:turnBack()
+		begin(phaseOf("back", rules.back.seconds, NORTH))
+	end
+	-- True once for each win: when the clock strikes in his ending, or when the ending is skipped.
+	function fight:takeWin(): boolean
+		local ending = fight.phase.kind == "won"
+		if not winning or (ending and fight.elapsed < Balance.restart.strike) then
+			return false
+		end
+		winning = false
+		return true
 	end
 	-- Leaves out the rest of his entrance or his ending. Says whether there was any.
 	function fight:skip(): boolean
@@ -392,7 +426,7 @@ function NightGuard.new(rules: Rules, random: typeof(math.random))
 		fight.working = false
 		fight.elapsed += seconds
 		mercy = math.max(mercy - seconds, 0)
-		if phase.kind == "won" or phase.kind == "lost" then
+		if phase.kind == "won" or phase.kind == "back" or phase.kind == "lost" then
 			return news
 		end
 		if fight.elapsed >= phase.seconds then

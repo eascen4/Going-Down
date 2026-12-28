@@ -4,13 +4,12 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Storage = game:GetService("ReplicatedStorage")
 local Shared = Storage:WaitForChild("Shared")
-local rules = require(Shared:WaitForChild("Balance")).music
+local Balance = require(Shared:WaitForChild("Balance"))
 local Tune = require(Shared:WaitForChild("Tune"))
 local Kit = require(script.Parent:WaitForChild("Kit"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
 local player = Players.LocalPlayer
--- The Night Guard's fight has its own music.
-local fighting = workspace:GetAttribute("TestBoss") == true
+local rules = Balance.music
 
 -- The button ------------------------------------------------------------------------------------
 -- A note beside the coin total. Its own screen, because the fight hides the total but not this.
@@ -81,55 +80,50 @@ button.Activated:Connect(function()
 	tell:FireServer(off)
 end)
 
-if fighting then
-	RunService.PreRender:Connect(function()
-		button.Visible = workspace.CurrentCamera.CameraType ~= Enum.CameraType.Scriptable
-	end)
-	return
-end
-
 -- The music -------------------------------------------------------------------------------------
+-- The Night Guard's floor and the lobby have no piece here: he brings his own music.
 local tune = Tune.new(rules, math.random)
--- Floor three's tone is floor one's.
-local TONES = { "tone-1", "tone-2", "tone-1", "tone-4" }
-type Voices = { tone: AudioPlayer, phrase: AudioPlayer, answer: AudioPlayer? }
+type Voices = { piece: AudioPlayer, ghost: AudioPlayer? }
 local function voicesOf(floor: number): Voices
-	local phrases = `phrases-{floor}`
 	return {
-		tone = Sounds.voice(TONES[floor]),
-		phrase = Sounds.voice(phrases),
-		answer = if floor == rules.answer.floor then Sounds.voice(phrases, 2) else nil,
+		piece = Sounds.voice(`floor-{floor}`),
+		ghost = if floor == rules.ghostFloor then Sounds.voice("floor-ghost") else nil,
 	}
-end
-local function start(voice: AudioPlayer, clip: Tune.Clip)
-	voice:Stop()
-	voice.PlaybackRegion = NumberRange.new(clip.at, clip.at + clip.seconds)
-	voice.TimePosition = clip.at
-	voice:Play()
 end
 
 -- After the gate scene the floor stays silent until the player has left it.
 local silent: number? = nil
 player:GetAttributeChangedSignal("GatePaid"):Connect(function()
-	silent = player:GetAttribute("Floor") :: number?
+	-- A new run takes the attribute away again.
+	if player:GetAttribute("GatePaid") then
+		silent = player:GetAttribute("Floor") :: number?
+	end
 end)
 
 local near: { floor: number, voices: Voices }? = nil
 local sounding: { floor: number, voices: Voices }? = nil
 RunService.PreRender:Connect(function()
 	local here = player:GetAttribute("Floor") :: number?
+	-- In the Night Guard's scenes the button steps aside; in the fight it is there.
+	button.Visible = here ~= Balance.restart.floor
+		or workspace.CurrentCamera.CameraType ~= Enum.CameraType.Scriptable
 	if here ~= silent then
 		silent = nil
 	end
 	if here and rules.floors[here] and (not near or near.floor ~= here) then
 		near = { floor = here, voices = voicesOf(here) }
 	end
-	local ready = near ~= nil and near.voices.tone.IsReady and near.voices.phrase.IsReady
+	local ready = near ~= nil and near.floor == here
+	if ready and near then
+		for _, voice in near.voices :: any do
+			ready = ready and voice.IsReady
+		end
+	end
 	local plays = ready
 		and silent == nil
 		and player:GetAttribute("Loading") == false
 		and player:GetAttribute("InScene") == false
-	local news = tune:step(os.clock(), {
+	local start = tune:step(os.clock(), {
 		floor = if plays then here else nil,
 		left = here ~= tune.floor,
 		ghost = player:GetAttribute("Sweeper") == true,
@@ -142,27 +136,21 @@ RunService.PreRender:Connect(function()
 		end
 		sounding = nil
 	end
-	if tune.floor and not sounding and near then
+	if start and near then
 		sounding = near
-		near.voices.tone.Looping = true
-		near.voices.tone.TimePosition = 0
-		near.voices.tone.Volume = 0
-		near.voices.tone:Play()
+		-- Both at once and from the same place, so the ghost's answers fit the piece.
+		for _, voice in near.voices :: any do
+			voice.Looping = true
+			voice.Volume = 0
+			voice.TimePosition = start
+			voice:Play()
+		end
 	end
-	if not sounding then
-		return
-	end
-	local voices = sounding.voices
-	local loud = rules.volume * tune.level
-	voices.tone.Volume = loud
-	voices.phrase.Volume = loud
-	if voices.answer then
-		voices.answer.Volume = loud * rules.answer.level
-	end
-	if news.phrase then
-		start(voices.phrase, Tune.clip(rules, sounding.floor, news.phrase))
-	end
-	if news.answer and voices.answer then
-		start(voices.answer, Tune.clip(rules, sounding.floor, news.answer))
+	if sounding then
+		local loud = rules.volume * tune.level
+		sounding.voices.piece.Volume = loud
+		if sounding.voices.ghost then
+			sounding.voices.ghost.Volume = loud * tune.answer
+		end
 	end
 end)

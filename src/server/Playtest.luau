@@ -16,7 +16,9 @@ local args: any = Tests:GetTestArgs()
 local canJump = type(args) == "table" and args.playtest == true
 if canJump and Moments.known(args.moment) then
 	Playtest.moment = args.moment
-	workspace:SetAttribute("TestBoss", if args.moment == "boss" then true else nil)
+	local win = args.moment == "win"
+	workspace:SetAttribute("TestBoss", if win or args.moment == "boss" then true else nil)
+	workspace:SetAttribute("TestEnding", if win then true else nil)
 end
 workspace:SetAttribute("PlaytestJumps", canJump)
 

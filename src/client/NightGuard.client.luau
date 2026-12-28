@@ -1,19 +1,30 @@
 -- The Night Guard's fight on the player's device, in plain gray shapes: him and his light, the pillars,
 -- the punch clock, the giant clock and the hearts. The server decides everything; this only shows it.
--- Runs only with the attribute TestBoss on Workspace.
+-- It gets ready once floor four's elevator can be repaired, and shows only while the player is there.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Storage = game:GetService("ReplicatedStorage")
 local Lighting = game:GetService("Lighting")
 local TweenService = game:GetService("TweenService")
-if workspace:GetAttribute("TestBoss") ~= true then
-	return
-end
 local Balance = require(Storage:WaitForChild("Shared"):WaitForChild("Balance"))
+do
+	local player = Players.LocalPlayer
+	local BadgeBook = require(script.Parent:WaitForChild("BadgeBook"))
+	local floor = Balance.restart.floor
+	local function near(): boolean
+		local highest = (player:GetAttribute("Highest") :: number?) or 1
+		return highest >= floor
+			or (highest == floor - 1 and BadgeBook.kinds() >= Balance.restart.badges)
+	end
+	while not near() do
+		task.wait(0.5) -- the last badge only counts once its name has stopped sliding
+	end
+end
 local NightGuard = require(Storage.Shared:WaitForChild("NightGuard"))
 local GuardMusic = require(script.Parent:WaitForChild("GuardMusic"))
 local GuardFigure = require(script.Parent:WaitForChild("GuardFigure"))
 local GuardShot = require(script.Parent:WaitForChild("GuardShot"))
+local Shot = require(Storage.Shared:WaitForChild("Shot"))
 local GuardEntrance = require(script.Parent:WaitForChild("GuardEntrance"))
 local GuardEnding = require(script.Parent:WaitForChild("GuardEnding"))
 local GuardGlow = require(script.Parent:WaitForChild("GuardGlow"))
@@ -591,6 +602,17 @@ do
 	skipping.Parent = gui
 end
 
+-- During the fight itself the same corner leaves it, back up to floor four.
+local leaveButton = skipButton:Clone()
+leaveButton.Name, leaveButton.Text = "Leave", "Leave"
+leaveButton.Parent = gui
+leaveButton.Activated:Connect(function()
+	(Storage:WaitForChild("LeaveFight") :: BindableEvent):Fire()
+end)
+-- It comes a moment after a scene, so a second press on Skip doesn't leave.
+local LEAVE_AFTER = 2
+local leaveFrom = 0
+
 -- What somebody says in a scene, as in the opening.
 local spoken = Instance.new("TextLabel")
 spoken.AnchorPoint = Vector2.new(0.5, 1)
@@ -616,15 +638,26 @@ local HINTS = {
 	circle = "Stay in the pillar's shadow",
 	lost = "He found you",
 }
+local KEPT = {
+	NightGuard = true,
+	TouchGui = true,
+	LoadingCurtain = true,
+	TravelDoors = true,
+	RideCurtain = true,
+	-- Its button turns the fight's music off too.
+	Music = true,
+}
+local put: { ScreenGui } = {}
 local function enter()
 	gui.Enabled = true
 	-- The other floors' buttons and boards stay out of the way.
 	task.spawn(function()
-		while true do
+		while gui.Enabled do
 			player:SetAttribute("InScene", true)
 			for _, other in (player.PlayerGui :: Instance):GetChildren() do
-				if other:IsA("ScreenGui") and other ~= gui and other.Name ~= "TouchGui" then
-					other.Enabled = other.Name == "LoadingCurtain" or other.Name == "Music"
+				if other:IsA("ScreenGui") and other.Enabled and not KEPT[other.Name] then
+					other.Enabled = false
+					table.insert(put, other)
 				end
 			end
 			task.wait(0.5)
@@ -633,15 +666,12 @@ local function enter()
 end
 local began = Storage:WaitForChild("GuardPhase") :: RemoteEvent
 began.OnClientEvent:Connect(function(newPhase: NightGuard.Phase, started: number)
-	if not gui.Enabled then
-		enter()
-	end
 	local old = phase
 	local fresh = not old or math.abs(started - startedAt) > 0.25 or old.kind ~= newPhase.kind
 	phase, startedAt = newPhase, started
 	if fresh then
 		hint.Text = HINTS[newPhase.kind] or ""
-		local scene = newPhase.kind == "enter" or newPhase.kind == "won"
+		local scene = NightGuard.canSkip(newPhase.kind, tonumber(player:GetAttribute("Run")) or 0)
 		skipButton.Visible, skipping.Enabled = scene, scene
 		if newPhase.kind == "lost" then
 			GuardMusic.fade(rules.music.lost)
@@ -718,7 +748,9 @@ RunService.PreSimulation:Connect(function(dt)
 		fixes = now
 	end
 	local pose = bend
-	if pose then
+	if pose and phase and phase.kind == "back" then
+		pose("Neck", 14, 0, 0) -- up at the clock
+	elseif pose then
 		pose("RightShoulder", 24 + 110 * up - 86 * down - 24 * rest, 0, 0, 0.55 + 0.45 * effort)
 		pose("RightElbow", 34 + 20 * up - 34 * down + 14 * rest, 0, 0, 0.55 + 0.45 * effort)
 		if effort > 0.05 then
@@ -813,7 +845,11 @@ local function setPower(value: number)
 	local face, reached = clockPower or value, storeys or math.huge
 	-- Keep the hotel's light outside the arena. Floor two also updates Ambient during travel.
 	if (camera.CFrame.Position - CENTER).Magnitude < 190 then
-		inArena = true
+		if not inArena then
+			inArena = true
+			ambient, outdoor = Lighting.Ambient, Lighting.OutdoorAmbient
+			reflections = Lighting.EnvironmentSpecularScale
+		end
 		local fill = Color3.new():Lerp(AMBIENT:Lerp(SAFE, mood.warmth), value)
 		Lighting.Ambient, Lighting.OutdoorAmbient = fill, fill
 		-- A reflection of the sky would trace the balconies in blue even in a blackout.
@@ -853,7 +889,7 @@ local function release(from: CFrame, focus: Vector3)
 	camera.CFrame = from
 	settling, released = os.clock() + 0.3, true
 	task.delay(0.3, function()
-		player.CameraMaxZoomDistance, player.CameraMinZoomDistance = 26, 0.5
+		player.CameraMaxZoomDistance, player.CameraMinZoomDistance = Balance.farthestZoom, 0.5
 	end)
 end
 -- The scene takes the camera and holds the player still. Nothing can hurt them during it.
@@ -883,6 +919,10 @@ local function hold(on: boolean, toward: Vector3?, from: CFrame?)
 	end
 	local plain = not on and not skipButton.Visible
 	timeText.Visible, heartText.Visible, hint.Visible = plain, plain, plain
+	if not plain then
+		leaveFrom = os.clock() + LEAVE_AFTER
+	end
+	leaveButton.Visible = os.clock() >= leaveFrom
 end
 
 -- His entrance ---------------------------------------------------------------------------------------
@@ -968,6 +1008,46 @@ local function playEnding(t: number, character: Model?): GuardEnding.Moment
 		jolt = 0.15
 	end
 	return moment
+end
+
+-- The night runs backwards ----------------------------------------------------------------------------
+-- After the ending: the player from behind, small under the giant clock, whose hands turn back from six
+-- to ten, faster and faster, until its light covers everything. NewRun goes on from the white.
+local YOU = CFrame.new(CENTER + Vector3.new(0, 0, -9))
+local BEHIND = CFrame.lookAt(CENTER + Vector3.new(0, 3.4, 30), CENTER + Vector3.new(0, 44, -170))
+local TICK_GAP = 0.05
+local ticked, tickedAt = 0, 0
+local function playBack(t: number, root: BasePart?)
+	local back = rules.back
+	hold(true)
+	local minutes, glow = NightGuard.minutesBack(back, t)
+	if cue("back", true) then
+		GuardMusic.fade(0.3)
+		Sounds.hush()
+		ticked = 0
+	end
+	if root and cue("place", true) then
+		root.CFrame = YOU + Vector3.yAxis * (root.Position.Y - CENTER.Y)
+		root.AssemblyLinearVelocity = Vector3.zero
+	end
+	power, clockPower, storeys = 0.35, 1 + 0.6 * glow, 6
+	if held then
+		camera.CFrame = BEHIND
+		local size = camera.ViewportSize
+		camera.FieldOfView = Shot.wide(46, size.X, size.Y)
+	end
+	spreadGlow(0.95 * glow)
+	blinding.BackgroundTransparency = 1 - smooth(back.white - 0.7, back.white - 0.05, t)
+	setClock(180 - minutes / 2, -minutes * 6)
+	if t < back.white and minutes >= ticked + 0.5 and os.clock() - tickedAt >= TICK_GAP then
+		-- One heavy tick for each jerk; then they run together and grow higher.
+		ticked, tickedAt = math.max(ticked + 1, math.floor(minutes)), os.clock()
+		local rush = math.clamp((t - back.run) / (back.white - back.run), 0, 1)
+		Sounds.play("clockTick", 0.72 + 0.75 * rush, 1 - 0.35 * rush)
+		jolt = math.max(jolt, if t < back.run then 0.5 else 0.12)
+	elseif cue("hush", t >= back.white) then
+		Sounds.stop("clockTick")
+	end
 end
 
 -- The Blender scene has him facing -Z; here he faces the other way, toward the player.
@@ -1125,10 +1205,57 @@ local function drawMachine(
 	end
 end
 
+-- The player went back up: everything of his goes quiet, and the hotel gets its screen and light back.
+local function leave()
+	phase = nil
+	entrance.stop()
+	ending.stop()
+	for _, name in { "entrance", "ending", "blackout" } do
+		Sounds.stop(name)
+	end
+	Sounds.hush()
+	GuardMusic.fade(0.3)
+	hold(false)
+	skipButton.Visible, skipping.Enabled = false, false
+	spoken.Text = ""
+	spreadGlow(0)
+	blinding.BackgroundTransparency = 1
+	gui.Enabled = false
+	for _, other in put do
+		other.Enabled = true
+	end
+	table.clear(put)
+	wrench.Parent = nil
+	backlight.Brightness = 0
+	hurt, jolt, effort, swing, standing = 0, 0, 0, 0, nil
+	if inArena then
+		inArena = false
+		Lighting.Ambient, Lighting.OutdoorAmbient = ambient, outdoor
+		Lighting.EnvironmentSpecularScale = reflections
+	end
+	local character = player.Character
+	for _, piece in if character then character:GetDescendants() else {} do
+		if piece:IsA("BasePart") or piece:IsA("Decal") then
+			piece.LocalTransparencyModifier = 0
+		end
+	end
+	hidden = false
+end
+
 RunService.PreRender:Connect(function(dt)
+	if player:GetAttribute("Floor") ~= Balance.restart.floor then
+		if gui.Enabled then
+			leave()
+		end
+		GuardMusic.step(dt)
+		return
+	end
 	local now = phase
 	if not now then
 		return
+	end
+	if not gui.Enabled then
+		enter()
 	end
 	local t = workspace:GetServerTimeNow() - startedAt
 	local character = player.Character
@@ -1152,12 +1279,15 @@ RunService.PreRender:Connect(function(dt)
 		spreadGlow(0)
 		Sounds.stop("ending")
 	end
+	local turning = now.kind == "back"
 	if now.kind == "turn" then
 		take = playTake(now, t)
 	elseif now.kind == "enter" then
 		moment = playEntrance(t, character)
 	elseif now.kind == "won" then
 		finale = playEnding(t, character)
+	elseif turning then
+		playBack(t, root)
 	else
 		-- After the entrance the view goes on from its last picture, also when it was skipped.
 		local ended = entrance.stop()
@@ -1169,7 +1299,7 @@ RunService.PreRender:Connect(function(dt)
 		blinding.BackgroundTransparency = 1
 	end
 	setPower(power)
-	backlight.Brightness = if root and (not held or (moment and moment.last))
+	backlight.Brightness = if root and (turning or not held or (moment and moment.last))
 		then 1.4 * power
 		else 0
 	if root then
@@ -1235,6 +1365,8 @@ RunService.PreRender:Connect(function(dt)
 		figure.show(finale.chest or BELOW, finale.frame.turns, finale.free)
 	elseif moment then
 		figure.show(entering or BELOW, moment.frame.turns)
+	elseif turning then
+		figure.show(BELOW, {})
 	elseif frame and frame.chest and take and take.seen == 1 then
 		figure.show(CFrame.new(ground(now.spot)) * ABOUT * frame.chest, frame.turns)
 	else
@@ -1248,7 +1380,9 @@ RunService.PreRender:Connect(function(dt)
 		})
 	end
 
-	rim.Brightness = if finale then 0 else 1.6 * (if take then shownClock else shownPower)
+	rim.Brightness = if finale or turning
+		then 0
+		else 1.6 * (if take then shownClock else shownPower)
 	rimSpot.WorldPosition = (body * CFrame.new(3, 17, if moment then 9 else -9)).Position
 
 	-- His light.
@@ -1317,7 +1451,7 @@ RunService.PreRender:Connect(function(dt)
 	shownProgress += (progress - shownProgress) * math.min(1, dt * 5)
 	if finale then
 		setClock(finale.hour, finale.minute)
-	else
+	elseif not turning then
 		turnClock(shownProgress)
 	end
 	local minutes = math.floor(45 + 15 * progress + 1e-6)

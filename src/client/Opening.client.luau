@@ -286,7 +286,7 @@ local function stepBack(seconds: number, restoreLight: ((number) -> ())?)
 		end)
 		-- Returning characters are held by the server until it receives ViewFinished.
 		if
-			player:GetAttribute("ResumeFloor") == 0
+			player:GetAttribute("ResumeFloor") == -1
 			or player:GetAttribute("RepairStarted")
 			or player:GetAttribute("LaterRepairStarted")
 		then
@@ -579,14 +579,19 @@ while player:GetAttribute("ResumeFloor") == nil do
 	player:GetAttributeChangedSignal("ResumeFloor"):Wait()
 end
 local resume = player:GetAttribute("ResumeFloor") :: number
-local skipped = resume > 0
+local skipped = resume >= 0
 if skipped then
 	eye = EYE - LIFT * (resume - 1)
 	Cars.setDoors(lower, 0)
-	if player:GetAttribute("Repaired") then
+	-- In a later run every floor has been reached before.
+	local again = player:GetAttribute("Run") ~= 0
+	if resume == 0 or again then
+		Cars.setDoors(upper, 0)
+	end
+	if again or player:GetAttribute("Repaired") then
 		Cars.setDoors(bottom, 0)
 	end
-	if ((player:GetAttribute("Highest") :: number?) or 1) >= 3 then
+	if again or ((player:GetAttribute("Highest") :: number?) or 1) >= 3 then
 		Cars.setDoors(deepest, 0)
 	end
 end
@@ -614,6 +619,22 @@ local function repairRide(ride: RepairRide.Ride, arrival: typeof(Balance.arrival
 	stepBack(arrival.stepBackSeconds, restoreLight)
 end
 
+-- After a win the lobby is as it was before the opening put its lamps out and stopped the rain.
+player:GetAttributeChangedSignal("Run"):Connect(function()
+	flash(0)
+	for _, lamp in lamps do
+		setLamp(lamp, 1)
+	end
+	for _, item in storm:GetDescendants() do
+		if item:IsA("ParticleEmitter") then
+			item.Enabled = true
+		end
+	end
+	for _, bolt in bolts do
+		bolt.Transparency = 1
+	end
+end)
+
 -- When the server says it was paid for.
 local function paid(attribute: string): number
 	while not player:GetAttribute(attribute) do
@@ -621,11 +642,56 @@ local function paid(attribute: string): number
 	end
 	return player:GetAttribute(attribute) :: number
 end
-if not player:GetAttribute("Repaired") then
-	local ride = { film = require(shots:WaitForChild("RepairFirst")), from = lower, to = bottom }
-	repairRide(ride, Balance.arrival, paid("RepairStarted"))
-end
-if ((player:GetAttribute("Highest") :: number?) or 1) < 3 then
-	local ride = { film = require(shots:WaitForChild("RepairLater")), from = bottom, to = deepest }
-	repairRide(ride, Balance.laterArrival, paid("LaterRepairStarted"))
+-- Only the first way down has films. In later runs Travel.client shows every repair.
+if player:GetAttribute("Run") == 0 then
+	if not player:GetAttribute("Repaired") then
+		local ride =
+			{ film = require(shots:WaitForChild("RepairFirst")), from = lower, to = bottom }
+		repairRide(ride, Balance.arrival, paid("RepairStarted"))
+	end
+	if ((player:GetAttribute("Highest") :: number?) or 1) < 3 then
+		local ride =
+			{ film = require(shots:WaitForChild("RepairLater")), from = bottom, to = deepest }
+		repairRide(ride, Balance.laterArrival, paid("LaterRepairStarted"))
+	end
+	-- The last ride ends in black, and the Night Guard's entrance shows where it went.
+	if ((player:GetAttribute("Highest") :: number?) or 1) < Balance.restart.floor then
+		local started = paid("DeepRepairStarted")
+		player:SetAttribute("InScene", true)
+		hideScreens()
+		camera.CameraType = Enum.CameraType.Scriptable
+		local screen = Instance.new("ScreenGui")
+		screen.Name = "RideCurtain"
+		screen.DisplayOrder = 50
+		screen.IgnoreGuiInset = true
+		screen.ResetOnSpawn = false
+		local curtain = Instance.new("Frame")
+		curtain.Size = UDim2.fromScale(1, 1)
+		curtain.BackgroundColor3 = Color3.new()
+		curtain.BackgroundTransparency = 1
+		curtain.BorderSizePixel = 0
+		curtain.Parent = screen
+		screen.Parent = player.PlayerGui
+		local laterFilm = require(shots:WaitForChild("RepairLater"))
+		local restoreLight = RepairRide.play(
+			{ film = laterFilm, from = Cars.get(workspace:WaitForChild("FloorFour")), to = nil },
+			started,
+			curtain
+		)
+		-- Behind the black everything is as the player left it. His fight puts it away by itself.
+		restoreLight(1)
+		showCharacter("all")
+		for _, other in hidden do
+			other.Enabled = true
+		end
+		table.clear(hidden)
+		camera.CameraType = Enum.CameraType.Custom
+		local fight = player.PlayerGui:WaitForChild("NightGuard") :: ScreenGui
+		local waited = os.clock()
+		while not fight.Enabled and os.clock() - waited < 5 do
+			RunService.PreRender:Wait()
+		end
+		RunService.PreRender:Wait()
+		screen:Destroy()
+	end
 end

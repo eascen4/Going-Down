@@ -41,18 +41,6 @@ function Bodies.of(player: Player): Who?
 	return bodies[player]
 end
 
--- What another player did, as the server tells it.
-local heard: { [string]: (player: Player, ...any) -> () } = {}
-function Bodies.hear(what: string, run: (player: Player, ...any) -> ())
-	heard[what] = run
-end
-local news = game:GetService("ReplicatedStorage"):WaitForChild("BodyMove") :: RemoteEvent
-news.OnClientEvent:Connect(function(player: Player?, what: string, ...: any)
-	if player and heard[what] then
-		heard[what](player, ...)
-	end
-end)
-
 -- Further away than this, or on another floor, nobody sees a movement.
 local FAR, FLOOR = 150, 25
 

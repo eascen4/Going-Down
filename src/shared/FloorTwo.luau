@@ -77,8 +77,8 @@ end
 
 function FloorTwo.new(rules: Rules, random: typeof(math.random))
 	-- `riding` from the payment until floor three; `repaired` from then on.
-	-- `badgeLuck` comes from floor four.
-	local room = { riding = false, repaired = false, badgeLuck = 1 }
+	-- `badgeLuck` comes from floor four, `pace` from the restocker.
+	local room = { riding = false, repaired = false, badgeLuck = 1, pace = 1 }
 	local rideElapsed = 0
 	local counts: { [string]: number } = {}
 	local untilFind = rules.firstFindSeconds
@@ -94,6 +94,13 @@ function FloorTwo.new(rules: Rules, random: typeof(math.random))
 			levels[key] = saved[key]
 		end
 		counts = table.clone(bulbs)
+	end
+
+	-- Lifts every upgrade to at least this level.
+	function room:raise(level: number)
+		for key in levels do
+			levels[key] = math.max(levels[key], math.min(level, #upgrades[key].values))
+		end
 	end
 
 	function room:value(key: string): number
@@ -163,7 +170,7 @@ function FloorTwo.new(rules: Rules, random: typeof(math.random))
 		local finds = {}
 		untilFind -= seconds
 		while untilFind <= 0 do
-			untilFind += room:value("crank")
+			untilFind += room:value("crank") / room.pace
 			for _ = 1, room:value("more") do
 				local bulb = room:roll(room:luck() * room.badgeLuck * room:value("rare"))
 				local before = room:count(bulb.key)

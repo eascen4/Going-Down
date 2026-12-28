@@ -27,6 +27,7 @@ local gate = workspace:WaitForChild("FloorThree"):WaitForChild("Cage"):WaitForCh
 local spots: { [string]: Spot } = {
 	FloorOne = call("FloorOne"),
 	FloorTwo = call("FloorTwo"),
+	FloorFour = call("FloorFour"),
 	Gate = {
 		clip = lock,
 		target = (gate:WaitForChild("Keyhole") :: BasePart).Position,
@@ -57,8 +58,6 @@ local function letGo(whose: Player)
 		payment.released = payment.released or os.clock() - payment.began
 	end
 end
-Bodies.hear("pay", begin)
-Bodies.hear("letGo", letGo)
 Players.PlayerRemoving:Connect(function(whose)
 	payments[whose] = nil
 end)
@@ -67,7 +66,9 @@ local function named(prompt: ProximityPrompt): string?
 	if prompt.Name == "Unlock" then
 		return "Gate"
 	elseif prompt.Name == "Repair" then
-		local floor = prompt:FindFirstAncestor("FloorOne") or prompt:FindFirstAncestor("FloorTwo")
+		local floor = prompt:FindFirstAncestor("FloorOne")
+			or prompt:FindFirstAncestor("FloorTwo")
+			or prompt:FindFirstAncestor("FloorFour")
 		return floor and floor.Name
 	end
 	return nil
