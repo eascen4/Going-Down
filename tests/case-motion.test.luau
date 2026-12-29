@@ -1,5 +1,7 @@
 -- How a case jumps, gapes and breaks. Only looks: the server decides what a hit does and pays.
 local CaseMotion = require("../src/shared/CaseMotion")
+assert(CaseMotion.opens(0.1, 0.3, 0.2), "missed the burst")
+assert(not CaseMotion.opens(0.3, 0.4, 0.2), "cloning a rejected burst again")
 local Moves = require("../src/shared/Moves")
 local CaseHits = require("../src/client/moves/CaseHits")
 local CaseBursts = require("../src/client/moves/CaseBursts")

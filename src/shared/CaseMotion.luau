@@ -1,6 +1,11 @@
 -- Which part of a recording a case on floor three plays. Knows nothing about Studio.
 local CaseMotion = {}
 
+-- Only on the frame the locks give, even if the parts budget is full.
+function CaseMotion.opens(before: number, age: number, opens: number): boolean
+	return before < opens and age >= opens
+end
+
 -- Seconds of the recording for one blow. The recorded case takes five; the fifth bursts it.
 CaseMotion.BLOW = 0.7
 

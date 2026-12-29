@@ -4,6 +4,15 @@ local Balance = require("./Balance")
 local Session = {}
 export type Record = { version: number, owner: string?, expires: number, data: Saves.Data? }
 
+function Session.canStart(
+	ready: boolean,
+	finished: boolean,
+	rising: boolean,
+	active: boolean
+): boolean
+	return ready and finished and not rising and not active
+end
+
 local function valid(old: any): boolean
 	return type(old) == "table"
 		and old.version == 1

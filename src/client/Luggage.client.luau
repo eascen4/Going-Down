@@ -393,13 +393,14 @@ local function stepBursts(dt: number)
 	for index = #bursts, 1, -1 do
 		local item = bursts[index]
 		local bag, how = item.bag, breaks[item.kind]
+		local before = item.age
 		item.age += dt
 		if not item.spilled and item.age >= how.spill then
 			item.spilled = true
 			Belongings.spill(bag.look, bag.floor.Position, item.crowd, bag.size)
 		end
 		local case = item.pieces
-		if not case and item.age >= how.opens then
+		if not case and CaseMotion.opens(before, item.age, how.opens) then
 			bag.case.model:Destroy()
 			local fresh = CaseModel.pieces(if bag.kind == "golden" then GOLDEN else bag.look)
 			if broken + #fresh.items <= LIMIT then

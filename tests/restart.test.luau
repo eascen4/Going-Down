@@ -22,6 +22,11 @@ local function test(name: string, body: () -> ())
 	end
 end
 
+test("a repeated loading message cannot restart the hotel during a win", function()
+	assert(Session.canStart(true, true, false, false), "cannot start normally")
+	assert(not Session.canStart(true, true, true, false), "started during ending")
+end)
+
 local NOW = 1000000
 local KINDS = { "trainee", "porter", "sweeper", "bellhop", "housekeeper" }
 

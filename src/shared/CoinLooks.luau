@@ -3,6 +3,11 @@
 -- A coin that others joined grows taller and wider, up to a limit.
 local CoinLooks = {}
 
+-- A heap update can cross its pickup request. Only a refusal puts it back.
+function CoinLooks.showDrop(pending: boolean, refused: boolean): boolean
+	return not pending or refused
+end
+
 function CoinLooks.pick(stack: number, golden: boolean, drops: number): (string, number)
 	local joined = math.min(math.log(drops, 2), 5)
 	local discs = (if golden then 1 else stack) + math.floor(joined)

@@ -91,7 +91,7 @@ end
 
 -- What has to happen once at some moment, such as a sound. Call the result with every new time: it does
 -- what has come due, in order, and leaves out what is long past, for whoever comes in late.
-export type Beat = { at: number, act: () -> () }
+export type Beat = { at: number, act: () -> (), permanent: boolean? }
 local LATE = 0.5
 function Shot.beats(list: { Beat }): (number) -> ()
 	local sorted = table.clone(list)
@@ -103,7 +103,7 @@ function Shot.beats(list: { Beat }): (number) -> ()
 		while next <= #sorted and sorted[next].at <= t do
 			local beat = sorted[next]
 			next += 1
-			if t - beat.at <= LATE then
+			if beat.permanent or t - beat.at <= LATE then
 				beat.act()
 			end
 		end

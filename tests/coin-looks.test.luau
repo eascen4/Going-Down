@@ -2,6 +2,10 @@
 local Balance = require("../src/shared/Balance")
 local CoinLooks = require("../src/shared/CoinLooks")
 
+assert(CoinLooks.showDrop(false, false), "ordinary heap hidden")
+assert(not CoinLooks.showDrop(true, false), "a growing heap can be picked up twice")
+assert(CoinLooks.showDrop(true, true), "a refusal did not return the heap")
+
 -- The models that exist.
 local made = { Coin = true, GoldenCoin = true }
 for discs = 2, 9 do

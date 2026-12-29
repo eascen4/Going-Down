@@ -79,6 +79,19 @@ test("a heart is not lost twice in a row", function()
 	assert(last > 0, "never caught")
 end)
 
+test("a stalled frame cannot count as continuous light", function()
+	local fight = new()
+	toLastStep(fight)
+	fight.phase.pillars = {}
+	local at = { x = 0, z = 0 }
+	fight:advance(fight.phase.warn + 0.01, nil)
+	assert(not fight:advance(0.25, at).caught, "one sample cost a heart")
+	for _ = 1, 5 do
+		fight:advance(TICK, at)
+	end
+	assert(fight.hearts == 2, "sustained light stopped hurting")
+end)
+
 test("a glimpse of the light costs nothing", function()
 	local fight = new()
 	toLastStep(fight)

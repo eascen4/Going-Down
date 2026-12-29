@@ -309,7 +309,7 @@ local function play(started: number)
 	local track = Sounds.film("gateFilm")
 	local grade = ScenePieces.grade()
 	grade(1)
-	local step = Shot.beats({ { at = M.lampDies, act = killLamp } })
+	local step = Shot.beats({ { at = M.lampDies, act = killLamp, permanent = true } })
 	repeat
 		local t = elapsed()
 		step(t)
@@ -320,6 +320,7 @@ local function play(started: number)
 	-- In the dark everything goes back, except the lamp.
 	over = true
 	view:Disconnect()
+	killLamp() -- a stall can also skip straight past the last frame
 	posing:Disconnect()
 	Sounds.stop("gateFilm")
 	grade(0)

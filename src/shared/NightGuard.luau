@@ -464,7 +464,8 @@ function NightGuard.new(rules: Rules, random: typeof(math.random))
 					and NightGuard.inBeam(rules, guard, beam, edge)
 					and not NightGuard.hiding(rules, phase.pillars, guard, edge, t)
 			end
-			seen = if lit then seen + seconds else 0
+			-- One position sample cannot tell us where the player was during a stall.
+			seen = if lit then seen + math.min(seconds, rules.seenSample) else 0
 			if inside and behind then
 				shield = behind
 			end

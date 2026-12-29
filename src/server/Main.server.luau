@@ -10,6 +10,7 @@ local FloorThree = require(Storage.Shared.FloorThree)
 local FloorFour = require(Storage.Shared.FloorFour)
 local Moments = require(Storage.Shared.Moments)
 local Opening = require(Storage.Shared.Opening)
+local Session = require(Storage.Shared.Session)
 local Saves = require(Storage.Shared.Saves)
 local Sweeper = require(Storage.Shared.Sweeper)
 local PlayerStore = require(script.Parent.PlayerStore)
@@ -259,7 +260,15 @@ end
 
 local function ready(player: Player)
 	local session = sessions[player]
-	if not session or not session.ready or not session.finished or floors[player] then
+	if
+		not session
+		or not Session.canStart(
+			session.ready,
+			session.finished,
+			session.rising,
+			floors[player] ~= nil
+		)
+	then
 		return
 	end
 	local state = session.state
@@ -285,7 +294,7 @@ end
 
 remote("ViewFinished").OnServerEvent:Connect(function(player)
 	local session = sessions[player]
-	if session then
+	if session and not session.finished then
 		session.finished = true
 		ready(player)
 	end
@@ -545,8 +554,16 @@ remote("Heard").OnServerEvent:Connect(function(player, who: unknown)
 end)
 
 local buy = remote("BuyUpgrade")
+local function canRepair(player: Player, number: number): boolean
+	local trip = trips[player]
+	return trip ~= nil
+		and trip:canRepair(number)
+		and sessions[player].finished
+		and not watching(player)
+end
+
 -- The prompt on a floor's call button that repairs its elevator.
-local function repairPrompt(floorName: string)
+local function repairPrompt(floorName: string, number: number)
 	local call = workspace
 		:WaitForChild(floorName)
 		:WaitForChild("Elevator")
@@ -559,6 +576,9 @@ local function repairPrompt(floorName: string)
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = call
 	local function nearby(player: Player): BasePart?
+		if not canRepair(player, number) then
+			return nil
+		end
 		local root = rootOf(player)
 		return if root
 				and (root.Position - call.Position).Magnitude <= prompt.MaxActivationDistance
@@ -568,12 +588,7 @@ local function repairPrompt(floorName: string)
 	return prompt, nearby
 end
 
-local function free(player: Player): boolean
-	local trip = trips[player]
-	return trip ~= nil and not trip.target and sessions[player].finished
-end
-
-local repair, atRepair = repairPrompt("FloorOne")
+local repair, atRepair = repairPrompt("FloorOne", 1)
 repair.PromptButtonHoldBegan:Connect(function(player)
 	local floor = floors[player]
 	if floor and atRepair(player) then
@@ -588,14 +603,14 @@ repair.PromptButtonHoldEnded:Connect(function(player)
 end)
 repair.Triggered:Connect(function(player)
 	local floor, root = floors[player], atRepair(player)
-	if floor and root and free(player) and floor:finishHold(os.clock(), Balance.repair) then
+	if floor and root and floor:finishHold(os.clock(), Balance.repair) then
 		if not quick(player) then
 			beginRide(player, root)
 		end
 	end
 end)
 
-local later, atLater = repairPrompt("FloorTwo")
+local later, atLater = repairPrompt("FloorTwo", 2)
 later.PromptButtonHoldBegan:Connect(function(player)
 	local generator = generators[player]
 	if generator and atLater(player) then
@@ -610,13 +625,7 @@ later.PromptButtonHoldEnded:Connect(function(player)
 end)
 later.Triggered:Connect(function(player)
 	local floor, generator, root = floors[player], generators[player], atLater(player)
-	if
-		floor
-		and generator
-		and root
-		and free(player)
-		and generator:finishHold(floor, os.clock(), Balance.repair)
-	then
+	if floor and generator and root and generator:finishHold(floor, os.clock(), Balance.repair) then
 		if not quick(player) then
 			beginLaterRide(player, root)
 		end
@@ -624,10 +633,10 @@ later.Triggered:Connect(function(player)
 end)
 
 -- Floor four's elevator: free, for whoever has enough different badges.
-local deep, atDeep = repairPrompt("FloorFour")
+local deep, atDeep = repairPrompt("FloorFour", 4)
 local function deepRoom(player: Player): (Badges?, BasePart?)
-	local trip, root = trips[player], atDeep(player)
-	if trip and trip.at == 4 and root then
+	local root = atDeep(player)
+	if root then
 		return sessions[player].state.badges, root
 	end
 	return nil, nil
@@ -646,7 +655,7 @@ deep.PromptButtonHoldEnded:Connect(function(player)
 end)
 deep.Triggered:Connect(function(player)
 	local badges, root = deepRoom(player)
-	if badges and root and free(player) and badges:finishHold(os.clock(), Balance.repair) then
+	if badges and root and badges:finishHold(os.clock(), Balance.repair) then
 		if not quick(player) then
 			beginDeepRide(player, root)
 		end
@@ -667,9 +676,9 @@ unlock.MaxActivationDistance = Balance.floorThree.gateDistance
 unlock.RequiresLineOfSight = false
 unlock.Parent = lock
 local function atGate(player: Player): BasePart?
-	local trip, root = trips[player], rootOf(player)
+	local root = rootOf(player)
 	local near = root and (root.Position - lock.Position).Magnitude <= unlock.MaxActivationDistance
-	return if near and trip and trip.at == 3 then root else nil
+	return if near and canRepair(player, 3) then root else nil
 end
 unlock.PromptButtonHoldBegan:Connect(function(player)
 	local room = luggage[player]
@@ -685,7 +694,7 @@ unlock.PromptButtonHoldEnded:Connect(function(player)
 end)
 unlock.Triggered:Connect(function(player)
 	local room, root = luggage[player], atGate(player)
-	if not (room and root and free(player) and room:finishHold(os.clock(), Balance.repair)) then
+	if not (room and root and room:finishHold(os.clock(), Balance.repair)) then
 		return
 	end
 	if quick(player) then
@@ -748,6 +757,9 @@ travel.OnServerInvoke = function(player: Player, number: unknown): boolean
 	end
 	root.Anchored = true
 	task.wait(Balance.travel.close)
+	if trips[player] ~= trip then
+		return false
+	end
 	trip:arrive()
 	if trip.at == 1 then
 		-- The whole pile, before the doors open on it.
@@ -801,7 +813,7 @@ end
 local function showRoll(player: Player, floor: Floor, badges: Badges, roll: FloorFour.Roll)
 	Saves.share(sessions[player].state)
 	player:SetAttribute("Cash", floor.cash)
-	rolled:FireClient(player, roll.badge.key, roll.new, badges:rollSeconds())
+	rolled:FireClient(player, roll.badge.key, roll.new, badges:rollSeconds(), roll.chance)
 	publishBadges(player, badges)
 	local enough = roll.new and badges:kinds() == Balance.restart.badges
 	if enough or (roll.new and roll.badge.oneIn >= 1000) then
@@ -853,22 +865,26 @@ collect.OnServerEvent:Connect(function(player, ids)
 	local trip = trips[player]
 	-- Nobody picks up coins from another floor, or behind the doors.
 	local root = if trip and trip.at == 1 and not trip.target then rootOf(player) else nil
-	local refused = {}
+	local refused, paid = {}, {}
 	for _, id in ids do
 		local coin = floor:coin(id)
 		if coin then
 			local pos = root and root.Position
 			if pos and floor:canReach(id, pos.X, pos.Y, pos.Z) then
 				floor:collect(id)
+				table.insert(paid, coin)
 			else
 				table.insert(refused, coin)
 			end
 		end
 	end
 	player:SetAttribute("Cash", floor.cash)
+	if #paid > 0 then
+		collect:FireClient(player, paid)
+	end
 	if #refused > 0 then
 		-- Put back coins the client took from too far away.
-		drop:FireClient(player, refused, true)
+		drop:FireClient(player, refused, true, false, true)
 	end
 end)
 

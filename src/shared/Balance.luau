@@ -706,6 +706,7 @@ return table.freeze({
 		mercySeconds = 2.5,
 		-- How long the light must rest on you before it counts, which also covers lag.
 		seenSeconds = 0.22,
+		seenSample = 0.1,
 		-- Both sides of the body, this far apart, must be lit.
 		bodyHalf = 0.9,
 

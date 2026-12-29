@@ -40,14 +40,25 @@ switch ($Action) {
     }
     'name' {
         if (!$Window -or !$Studio -or !$Title) { throw 'name needs -Window, -Studio and -Title' }
-        $target = Get-Window | Where-Object Id -EQ $Window
-        if (!$target) { throw "No Studio window $Window" }
-        $other = Get-Window | Where-Object { $_.Id -ne $Window -and $_.MainWindowTitle -like '* (ROOM) *' }
-        if ($Room -and $other) { throw "Another window is already changing the room: $($other.MainWindowTitle)" }
-        Add-Type -Namespace Studio -Name Native -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool SetWindowText(IntPtr window, string text);'
-        # The studio_id lets the thread find its window again later.
-        $text = "$Title$($Room ? ' (ROOM)' : '') - Going Down [$Studio]"
-        if (![Studio.Native]::SetWindowText($target.MainWindowHandle, $text)) { throw 'Windows refused the new title' }
-        $text
+        # A window title is the claim. Inspect and change it under one lock across worktrees.
+        $mutex = [Threading.Mutex]::new($false, "Local\GoingDown-Studio-$placeId")
+        $held = $false
+        try {
+            try { $held = $mutex.WaitOne(15000) }
+            catch [Threading.AbandonedMutexException] { $held = $true }
+            if (!$held) { throw 'Timed out waiting to name the Studio window' }
+            $target = Get-Window | Where-Object Id -EQ $Window
+            if (!$target) { throw "No Studio window $Window" }
+            $other = Get-Window | Where-Object { $_.Id -ne $Window -and $_.MainWindowTitle -like '* (ROOM) *' }
+            if ($Room -and $other) { throw "Another window is already changing the room: $($other.MainWindowTitle)" }
+            Add-Type -Namespace Studio -Name Native -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool SetWindowText(IntPtr window, string text);'
+            # The studio_id lets the thread find its window again later.
+            $text = "$Title$($Room ? ' (ROOM)' : '') - Going Down [$Studio]"
+            if (![Studio.Native]::SetWindowText($target.MainWindowHandle, $text)) { throw 'Windows refused the new title' }
+            $text
+        } finally {
+            if ($held) { $mutex.ReleaseMutex() }
+            $mutex.Dispose()
+        }
     }
 }

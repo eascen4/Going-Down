@@ -390,14 +390,24 @@ end
 doors:GetPropertyChangedSignal("AbsoluteSize"):Connect(drawDoors)
 drawDoors()
 
-local function slide(from: number, to: number, seconds: number, easing: Enum.EasingDirection)
-	local started = os.clock()
+local scene = 0
+local function slide(
+	from: number,
+	to: number,
+	seconds: number,
+	easing: Enum.EasingDirection
+): boolean
+	local started, original = os.clock(), scene
 	repeat
+		if original ~= scene then
+			return false
+		end
 		local k = math.min((os.clock() - started) / seconds, 1)
 		local eased = TweenService:GetValue(k, Enum.EasingStyle.Quad, easing)
 		setDoors(from + (to - from) * eased)
 		RunService.PreRender:Wait()
 	until k >= 1
+	return original == scene
 end
 
 local function rootNow(): BasePart?
@@ -515,6 +525,26 @@ local function hum(volume: number, seconds: number)
 	TweenService:Create(voice, TweenInfo.new(seconds), { Volume = volume }):Play()
 end
 
+-- A paid scene owns the body and screen, even if a Teleport was already closing
+-- the doors locally. Invalidate that trip wherever it is waiting for the server.
+local function interrupt()
+	scene += 1
+	if busy then
+		hum(0, T.open)
+		doors.Enabled = false
+		busy = false
+	end
+end
+for _, name in
+	{ "RepairStarted", "LaterRepairStarted", "DeepRepairStarted", "GatePaid", "NewRunStarted" }
+do
+	player:GetAttributeChangedSignal(name):Connect(function()
+		if player:GetAttribute(name) then
+			interrupt()
+		end
+	end)
+end
+
 -- A delayed departure can reach us after the doors reopened on the arena.
 -- The lobby has its own scene, which gives control back at the end of the ride.
 local previousFloor = floorNow()
@@ -529,7 +559,9 @@ end)
 -- The doors open again, wherever the player is now.
 local function arrive()
 	hum(0, T.open)
-	slide(1, 0, T.open, Enum.EasingDirection.Out)
+	if not slide(1, 0, T.open, Enum.EasingDirection.Out) then
+		return
+	end
 	doors.Enabled = false
 	busy = false
 	-- With the Night Guard it stays a scene: his script has the screen.
@@ -542,6 +574,7 @@ quickPaid.OnClientEvent:Connect(function(number: number)
 	if number == 4 then
 		return -- the gate, which doesn't take them anywhere
 	end
+	interrupt()
 	local Q = Balance.quickRide
 	busy = true
 	player:SetAttribute("InScene", true)
@@ -579,6 +612,7 @@ function travel(number: number, anyway: boolean?)
 	if busy or (player:GetAttribute("InScene") and not anyway) or number == floorNow() then
 		return
 	end
+	local original = scene
 	busy = true
 	-- A scene: no sweeping, no prompts and no button until the doors open.
 	player:SetAttribute("InScene", true)
@@ -595,11 +629,16 @@ function travel(number: number, anyway: boolean?)
 		local ok, moved = pcall(ask.InvokeServer, ask, number)
 		answer = ok and moved == true
 	end)
-	slide(0, 1, T.close, Enum.EasingDirection.In)
+	if not slide(0, 1, T.close, Enum.EasingDirection.In) then
+		return
+	end
 	Sounds.play("jam", 1.5, 0.12)
 	task.wait(started + T.ding - os.clock())
-	while answer == nil and os.clock() - started < T.answerLimit do
+	while original == scene and answer == nil and os.clock() - started < T.answerLimit do
 		RunService.PreRender:Wait()
+	end
+	if original ~= scene then
+		return
 	end
 	root = rootNow()
 	if answer and root then
@@ -608,6 +647,9 @@ function travel(number: number, anyway: boolean?)
 		local place = Vector3.new(spot.x, spot.y, spot.z)
 		while (root.Position - place).Magnitude > 6 and os.clock() - started < T.answerLimit do
 			RunService.PreRender:Wait()
+			if original ~= scene then
+				return
+			end
 		end
 		if number ~= BOSS then
 			faceRoom(root)
@@ -617,7 +659,9 @@ function travel(number: number, anyway: boolean?)
 	end
 	Sounds.play("bell", 1, 0.8)
 	task.wait(started + T.close + T.shut - os.clock())
-	arrive()
+	if original == scene then
+		arrive()
+	end
 end
 
 -- Leaving the Night Guard's fight goes back up to floor four.

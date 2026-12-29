@@ -37,14 +37,16 @@ end)
 
 -- Printed to Studio's log, where scripts/playtest-notes.ps1 finds and keeps them.
 local started = os.clock()
-remote("PlaytestNote").OnServerEvent:Connect(function(player, text: unknown, inScene: unknown)
-	if type(text) ~= "string" or text == "" then
+local note = remote("PlaytestNote")
+note.OnServerEvent:Connect(function(player, text: unknown, inScene: unknown)
+	if type(text) ~= "string" or not Moments.note(text) then
+		note:FireClient(player, false)
 		return
 	end
 	local character = player.Character
 	local at = if character then character:GetPivot().Position else Vector3.zero
 	local about: { [string]: any } = {
-		text = string.sub(text, 1, 1000),
+		text = text,
 		when = DateTime.now():ToIsoDate(),
 		playedSeconds = math.round(os.clock() - started),
 		startedAt = Playtest.moment or "ordinary start",
@@ -54,6 +56,7 @@ remote("PlaytestNote").OnServerEvent:Connect(function(player, text: unknown, inS
 		player = player:GetAttributes(),
 	}
 	print("[NOTE] " .. game:GetService("HttpService"):JSONEncode(about))
+	note:FireClient(player, true)
 end)
 
 return Playtest

@@ -30,6 +30,11 @@ function Travel.new(floors: number)
 		return true
 	end
 
+	-- Each repair opens the next floor. On two, the first bulb must open travel first.
+	function trip:canRepair(number: number): boolean
+		return not trip.target and trip.at == number and trip.highest == number
+	end
+
 	-- The first ride, before fast travel is open.
 	function trip:ride(floor: number)
 		trip.at = floor

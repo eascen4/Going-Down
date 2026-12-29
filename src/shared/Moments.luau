@@ -6,6 +6,15 @@ local Saves = require("./Saves")
 
 local Moments = {}
 
+-- Limit the whole note by bytes, never cut a UTF-8 character or discard a suffix.
+Moments.noteBytes = 1000
+function Moments.note(text: string): string?
+	if #text > Moments.noteBytes or not string.find(text, "%S") or not utf8.len(text) then
+		return nil
+	end
+	return text
+end
+
 -- In the order of the game.
 Moments.list = {
 	{ key = "new", name = "New player, opening" },

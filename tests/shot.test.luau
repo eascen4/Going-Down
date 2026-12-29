@@ -87,6 +87,19 @@ assert(back > 5, "a narrow screen does not move back")
 local across = 2 * (13.5 + back) * math.tan(math.rad(tall / 2)) * 400 / 860
 assert(across >= 21.9, "a narrow screen cuts off the entrance")
 
+local dark = false
+local lamp = Shot.beats({
+	{
+		at = Gate.marks.lampDies,
+		act = function()
+			dark = true
+		end,
+		permanent = true,
+	},
+})
+lamp(Gate.marks.lampDies + 0.6)
+assert(dark, "stalled frame left lamp lit")
+
 -- Sounds and such: once each, in order, and not all at once for somebody who comes in late.
 local heard = {}
 local function beat(moment: number, name: string): Shot.Beat

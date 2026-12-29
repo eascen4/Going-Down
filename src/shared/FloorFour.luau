@@ -13,7 +13,7 @@ export type Badge = {
 	coins: number,
 	keys: number,
 }
-export type Roll = { badge: Badge, new: boolean }
+export type Roll = { badge: Badge, new: boolean, chance: number }
 export type Spot = { x: number, y: number, z: number }
 type Rules = typeof(Balance.floorFour)
 
@@ -164,15 +164,16 @@ function FloorFour.new(rules: Rules, random: typeof(math.random))
 		return true
 	end
 
-	local function pick(): Badge
+	local function pick(): (Badge, number)
 		local left = random()
-		for index, chance in Luck.chances(oneIn, room:rollLuck()) do
+		local chances = Luck.chances(oneIn, room:rollLuck())
+		for index, chance in chances do
 			left -= chance
 			if left < 0 then
-				return rules.badges[index]
+				return rules.badges[index], chance
 			end
 		end
-		return rules.badges[#rules.badges]
+		return rules.badges[#rules.badges], chances[#rules.badges]
 	end
 
 	-- The badge is theirs as soon as it is paid. The device shows the names sliding afterwards.
@@ -182,11 +183,11 @@ function FloorFour.new(rules: Rules, random: typeof(math.random))
 		end
 		wallet.cash -= rules.rollCost
 		untilRoll = room:rollSeconds()
-		local badge = pick()
+		local badge, chance = pick()
 		local before = room:count(badge.key)
 		counts[badge.key] = before + 1
 		room.worn = room.worn or badge.key
-		return { badge = badge, new = before == 0 }
+		return { badge = badge, new = before == 0, chance = chance }
 	end
 
 	function room:setAuto(auto: boolean, at: Spot?)

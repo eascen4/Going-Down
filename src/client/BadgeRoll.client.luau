@@ -130,14 +130,14 @@ local function moveTo(place: number, won: number)
 end
 
 local chances = BadgeBook.chances()
-local function fill(plate: Plate, key: string)
+local function fill(plate: Plate, key: string, rolledChance: number?)
 	local index = places[key]
 	local color = BadgeBook.color(key)
 	plate.key = key
 	plate.name.Text = if BadgeBook.count(key) > 0 then rules.badges[index].name else "? ? ?"
 	BadgeBook.paint(plate.name, key)
 	plate.stroke.Color = color
-	plate.odds.Text = if index == 1 then "Common" else Luck.odds(chances[index])
+	plate.odds.Text = if index == 1 then "Common" else Luck.odds(rolledChance or chances[index])
 end
 -- The plates that pass have the true odds, so they never promise more than the machine gives.
 local function anyKey(): string
@@ -274,6 +274,7 @@ end
 type Slide = {
 	key: string,
 	new: boolean,
+	chance: number,
 	started: number,
 	-- When the names stop, and when the machine can roll again.
 	stops: number,
@@ -303,14 +304,14 @@ local function land(now: number)
 	landedAt, rested = now, done.rest
 	chances = BadgeBook.chances()
 	for index = LAST - BESIDE, LAST + BESIDE do
-		fill(plates[index], plates[index].key)
+		fill(plates[index], plates[index].key, if index == LAST then done.chance else nil)
 	end
 	local strength = strengthOf(done.key)
 	local index = places[done.key]
 	show.land({
 		key = done.key,
 		name = rules.badges[index].name,
-		odds = if index == 1 then "Common" else Luck.odds(chances[index]),
+		odds = if index == 1 then "Common" else Luck.odds(done.chance),
 		new = done.new,
 		strength = strength,
 	}, now)
@@ -334,7 +335,7 @@ local function land(now: number)
 	end
 end
 
-rolled.OnClientEvent:Connect(function(key: string, new: boolean, seconds: number)
+rolled.OnClientEvent:Connect(function(key: string, new: boolean, seconds: number, chance: number)
 	local now = os.clock()
 	land(now) -- a new roll never waits for the last one
 	chances = BadgeBook.chances()
@@ -343,7 +344,11 @@ rolled.OnClientEvent:Connect(function(key: string, new: boolean, seconds: number
 	end
 	BadgeBook.start(key, new)
 	for index = FIRST + BESIDE + 1, #plates do
-		fill(plates[index], if index == LAST then key else anyKey())
+		fill(
+			plates[index],
+			if index == LAST then key else anyKey(),
+			if index == LAST then chance else nil
+		)
 	end
 	moveTo(FIRST, 0)
 	ticked = now
@@ -351,6 +356,7 @@ rolled.OnClientEvent:Connect(function(key: string, new: boolean, seconds: number
 	slide = {
 		key = key,
 		new = new,
+		chance = chance,
 		started = now,
 		stops = now + seconds * SLIDE,
 		ready = now + seconds,

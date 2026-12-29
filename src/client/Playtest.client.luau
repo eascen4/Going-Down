@@ -122,12 +122,25 @@ end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 fit()
 
+local sending: string? = nil
 save.Activated:Connect(function()
-	if string.find(box.Text, "%S") then
-		note:FireServer(box.Text, player:GetAttribute("InScene") == true)
-		box.Text = ""
-		status.Text = "Saved. Anything else?"
+	if sending then
+		return
 	end
+	if #box.Text > Moments.noteBytes then
+		status.Text = `Not saved. Split into {Moments.noteBytes}-byte notes.`
+	elseif Moments.note(box.Text) then
+		sending = box.Text
+		status.Text = "Saving…"
+		note:FireServer(box.Text, player:GetAttribute("InScene") == true)
+	end
+end)
+note.OnClientEvent:Connect(function(saved: boolean)
+	if saved and box.Text == sending then
+		box.Text = ""
+	end
+	sending = nil
+	status.Text = if saved then "Saved. Anything else?" else "Not saved. Check the note."
 end)
 
 local function toggle()

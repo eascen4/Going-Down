@@ -22,6 +22,7 @@ try {
 
     # A check is a list of commands that must run in order.
     $checks = @(
+        @{ name = 'test studio-window.test.ps1'; steps = @(, @('pwsh', '-NoProfile', '-File', 'tests/studio-window.test.ps1')) }
         @{ name = 'format'; steps = @(, @('stylua', '--check', 'src', 'tests')) }
         @{ name = 'lint'; steps = @(, @('selene', 'src', 'tests')) }
         @{ name = 'types'; steps = @(

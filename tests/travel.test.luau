@@ -17,6 +17,20 @@ local function openTrip()
 	return trip
 end
 
+test("each repair requires its own floor and the preceding ride", function()
+	local trip = Travel.new(#Balance.floors)
+	for number = 1, 4 do
+		assert(trip:canRepair(number), "refused in order")
+		assert(not trip:canRepair(number + 1), "repaired the next floor from here")
+		trip:ride(number + 1)
+		assert(not trip:canRepair(number + 1), "skipped a floor")
+		trip:open(number + 1)
+	end
+	assert(trip:leave(1) and not trip:canRepair(1), "repair behind doors")
+	trip:arrive()
+	assert(not trip:canRepair(1), "repeated an old repair")
+end)
+
 test("Nobody can travel before floor two is open", function()
 	local trip = Travel.new(#Balance.floors)
 	assert(trip.at == 1 and trip.highest == 1, "wrong start")

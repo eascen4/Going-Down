@@ -164,7 +164,6 @@ function ShopWindow.new(options: Options): Window
 		button.Name, button.Text = "Buy", ""
 		button.Position, button.Size = UDim2.new(1, -156, 0, 45), UDim2.fromOffset(142, 48)
 		button.Parent = card
-		first = first or button
 		Kit.round(button, UDim.new(0, 11))
 		thick(button, 4)
 		options.coin(button, UDim2.fromOffset(38, 6), 30)
@@ -181,6 +180,7 @@ function ShopWindow.new(options: Options): Window
 			level.Text = if cost then `Level {now - 1}/{#item.costs}` else "MAX"
 			button.Visible = cost ~= nil
 			if cost then
+				first = first or button
 				local ready = wallet() >= cost
 				price.Text = Format.number(cost)
 				price.TextColor3 = if ready then CREAM else rgb(210, 203, 192)
@@ -210,9 +210,14 @@ function ShopWindow.new(options: Options): Window
 		end)
 	end
 	local function refresh()
+		local selected = GuiService.SelectedObject
+		first = nil
 		total.Text = Format.number(wallet())
 		for _, run in refreshers do
 			run()
+		end
+		if all.Visible and selected and selected:IsDescendantOf(all) and not selected.Visible then
+			GuiService.SelectedObject = first or close
 		end
 	end
 	player.AttributeChanged:Connect(refresh)
@@ -247,7 +252,7 @@ function ShopWindow.new(options: Options): Window
 		Kit.grow(scale, fit * 0.9, fit, 0.18)
 		Sounds.play("press", 1.3, 0.35)
 		if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
-			GuiService.SelectedObject = first
+			GuiService.SelectedObject = first or close
 		end
 	end
 	function window.close()

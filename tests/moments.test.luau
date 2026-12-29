@@ -5,6 +5,11 @@ local Moments = require("../src/shared/Moments")
 local Restart = require("../src/shared/Restart")
 
 local NOW = 1_800_000_000
+local full = string.rep("é", 500)
+assert(Moments.note(full) == full, "valid note changed")
+assert(Moments.note(full .. "a") == nil, "long note silently shortened")
+assert(Moments.note(string.rep("a", 999) .. "é") == nil, "split a character")
+
 local listed = {}
 for _, moment in Moments.list do
 	assert(not listed[moment.key], `{moment.key} is listed twice`)

@@ -57,8 +57,15 @@ local wallet = { cash = rules.rollCost * 2 }
 assert(room.worn == nil and room:luck() == 1, "a badge before the first roll")
 assert(not room:roll(wallet, off) and wallet.cash == rules.rollCost * 2, "rolled off the plate")
 assert(not room:roll(wallet, nil), "rolled without a body")
+local weights = {}
+for index, badge in rules.badges do
+	weights[index] = badge.oneIn
+end
+local rolledChance = Luck.chances(weights, room:rollLuck())[#weights]
 local first = room:roll(wallet, on)
 assert(first and first.badge.key == rarest and first.new, "the first roll")
+assert(first.chance == rolledChance, "missing odds at payment")
+assert(first.chance ~= Luck.chances(weights, room:rollLuck())[#weights], "odds changed with luck")
 assert(wallet.cash == rules.rollCost and room:count(rarest) == 1, "a roll is paid once")
 assert(room.worn == rarest, "the first badge is not put on")
 assert(not room:roll(wallet, on) and wallet.cash == rules.rollCost, "rolled during a roll")
