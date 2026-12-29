@@ -347,6 +347,8 @@ local function play(started: number)
 	local body = bodyNow()
 	if body then
 		body.root.CFrame = CFrame.lookAt(stand, stand - Vector3.zAxis)
+		-- A new body doesn't get the camera by itself while a scene has it.
+		camera.CameraSubject = body.character:FindFirstChildOfClass("Humanoid")
 	end
 	camera.FieldOfView = fov
 	camera.CFrame = CFrame.lookAt(stand + Vector3.new(0, 5, 11), stand + Vector3.new(0, 0.5, -6))

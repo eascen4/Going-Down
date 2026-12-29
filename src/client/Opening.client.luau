@@ -300,6 +300,11 @@ local function stepBack(seconds: number, restoreLight: ((number) -> ())?)
 		screen.Enabled = true
 	end
 	table.clear(hidden)
+	-- A new body doesn't get the camera by itself while a scene has it.
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		camera.CameraSubject = humanoid
+	end
 	camera.CameraType = Enum.CameraType.Custom
 	player:SetAttribute("InScene", false)
 end
