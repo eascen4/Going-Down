@@ -89,4 +89,12 @@ function Restart.win(data: Saves.Data, now: number): Saves.Data?
 	return Saves.snapshot(state, now)
 end
 
+-- Called at the strike or when the ending is skipped.
+function Restart.beaten(state: typeof(Saves.new()), now: number): Saves.Data?
+	if state.trip.at ~= Balance.restart.floor or state.trip.target then
+		return nil -- Leave already won the race against Skip.
+	end
+	return Restart.win(Saves.snapshot(state, now), now)
+end
+
 return Restart

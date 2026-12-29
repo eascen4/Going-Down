@@ -310,6 +310,29 @@ local function beaten(): any
 	fight:win()
 	return fight
 end
+test("reset before the strike cancels that win and the retry pays once", function()
+	local fight = beaten()
+	fight:advance(pay.strike - 0.01, nil)
+	fight:restart()
+	assert(not fight:takeWin(), "the reset paid")
+	fight:win()
+	fight:advance(pay.strike, nil)
+	assert(fight:takeWin() and not fight:takeWin(), "retry did not pay exactly once")
+	fight:turnBack()
+	assert(fight.phase.kind == "back" and not fight:takeWin(), "retry failed to turn back")
+end)
+
+test("Leave accepted before Skip cancels the ending", function()
+	local state = Saves.new(ready(5))
+	state.trip:open(pay.floor)
+	state.trip:ride(pay.floor)
+	assert(Restart.beaten(state, NOW), "cannot win in the arena")
+	assert(state.trip:leave(4))
+	assert(not Restart.beaten(state, NOW), "Skip paid behind the closing doors")
+	state.trip:arrive()
+	assert(state.trip.at == 4 and not Restart.beaten(state, NOW), "late Skip paid upstairs")
+end)
+
 test("the win counts when the clock strikes, once", function()
 	local fight = beaten()
 	local strike = pay.strike

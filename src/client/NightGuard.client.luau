@@ -652,7 +652,7 @@ local function enter()
 	gui.Enabled = true
 	-- The other floors' buttons and boards stay out of the way.
 	task.spawn(function()
-		while gui.Enabled do
+		while gui.Enabled and player:GetAttribute("Floor") == Balance.restart.floor do
 			player:SetAttribute("InScene", true)
 			for _, other in (player.PlayerGui :: Instance):GetChildren() do
 				if other:IsA("ScreenGui") and other.Enabled and not KEPT[other.Name] then

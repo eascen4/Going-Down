@@ -215,6 +215,14 @@ skip.OnServerEvent:Connect(function(player)
 	if not entry or not fight or not NightGuard.canSkip(fight.phase.kind, wins) then
 		return
 	end
+	-- Leave holds the body until the trip arrives. Ignore a late click on Skip.
+	if
+		player:GetAttribute("Floor") ~= Balance.restart.floor
+		or not entry.root
+		or entry.root.Anchored
+	then
+		return
+	end
 	if fight.phase.kind == "back" then
 		finish(player)
 	elseif fight.phase.kind == "won" then

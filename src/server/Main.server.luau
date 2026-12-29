@@ -157,6 +157,16 @@ local shuttingDown = false
 -- Until when each player is watching the gate open, or riding down behind the doors.
 local gateUntil: { [Player]: number } = {}
 
+local function watching(player: Player): boolean
+	return os.clock() < (gateUntil[player] or 0)
+end
+
+local function holdAtGate(root: BasePart)
+	local stand = Balance.gate.stand
+	root.Anchored = true
+	root.CFrame = CFrame.new(stand.x, stand.y, stand.z)
+end
+
 local function checkpoint(player: Player, release: boolean)
 	local session = sessions[player]
 	if session then
@@ -334,6 +344,8 @@ local function join(player: Player)
 			holdInCar(root, 1)
 		elseif trip and current.generator.riding then
 			holdInCar(root, 2)
+		elseif trip and trip.at == 3 and watching(player) and player:GetAttribute("GatePaid") then
+			holdAtGate(root)
 		elseif trip and current.badges.riding then
 			holdInCar(root, 4)
 		elseif returning and not trip then
@@ -449,7 +461,7 @@ end)
 function Victory.beaten(player: Player): boolean
 	local session = sessions[player]
 	local now = os.time()
-	local after = session and Restart.win(Saves.snapshot(session.state, now), now)
+	local after = session and Restart.beaten(session.state, now)
 	if not session or not after then
 		return false
 	end
@@ -681,14 +693,16 @@ unlock.Triggered:Connect(function(player)
 	end
 	local scene = Balance.gate
 	-- Held still, beside the way out, while the device shows the gate opening.
-	root.Anchored = true
-	root.CFrame = CFrame.new(scene.stand.x, scene.stand.y, scene.stand.z)
+	holdAtGate(root)
 	gateUntil[player] = os.clock() + scene.seconds
 	player:SetAttribute("GatePaid", workspace:GetServerTimeNow())
 	publishLuggage(player, room)
 	checkpoint(player, false)
 	task.delay(scene.seconds, function()
-		root.Anchored = false
+		local now = rootOf(player)
+		if now and trips[player] and trips[player].at == 3 and not trips[player].target then
+			now.Anchored = false
+		end
 	end)
 	-- Then the elevator comes back by itself, able to go one floor lower. Whoever leaves before
 	-- that finds it waiting.
@@ -702,9 +716,6 @@ unlock.Triggered:Connect(function(player)
 		end
 	end)
 end)
-local function watching(player: Player): boolean
-	return os.clock() < (gateUntil[player] or 0)
-end
 
 remote("TakePile").OnServerEvent:Connect(function(player)
 	local floor, trip, root = floors[player], trips[player], rootOf(player)
@@ -1001,7 +1012,7 @@ RunService.Heartbeat:Connect(function(dt)
 			end
 		elseif trip.at == 2 and not trip.target and not sessions[player].state.pending then
 			crank(player, trip, dt)
-		elseif trip.at == 3 and not trip.target then
+		elseif trip.at == 3 and not trip.target and not watching(player) then
 			sortLuggage(player, luggage[player], dt)
 		end
 	end

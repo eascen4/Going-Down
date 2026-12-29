@@ -15,6 +15,11 @@ export type Film = {
 }
 export type Row = { [string]: { number } }
 
+-- Only the distance above the film's floor scales with the avatar.
+function Shot.lift(y: number, ground: number, offset: number, scale: number): number
+	return (y - offset - ground) * (scale - 1)
+end
+
 -- Gives back a function that says what each channel holds, `t` seconds from the start.
 function Shot.read(film: Film, raw: buffer): (number) -> Row
 	assert(buffer.len(raw) == film.size, "The film is damaged")

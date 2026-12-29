@@ -384,7 +384,7 @@ function NightGuard.new(rules: Rules, random: typeof(math.random))
 	function fight:restart()
 		fight.stage, fight.hearts, fight.progress = 1, rules.hearts, 0
 		fight.working = false
-		mercy, taken = 0, false
+		mercy, taken, winning = 0, false, false
 		begin(phaseOf("enter", rules.enter.seconds, NORTH))
 	end
 	-- The repair is done, and his ending begins.
@@ -409,7 +409,10 @@ function NightGuard.new(rules: Rules, random: typeof(math.random))
 	-- Leaves out the rest of his entrance or his ending. Says whether there was any.
 	function fight:skip(): boolean
 		if fight.phase.kind == "won" then
+			-- A deliberate skip still earns the strike, unlike a character reset.
+			local pending = winning
 			fight:restart()
+			winning = pending
 			return true
 		end
 		if fight.phase.kind ~= "enter" then

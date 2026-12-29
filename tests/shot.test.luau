@@ -11,6 +11,16 @@ local function near(a: number, b: number): boolean
 	return math.abs(a - b) < 1e-6
 end
 
+for _, offset in { 0, -40, -120 } do
+	for _, scale in { 1, 1.1, 0.9 } do
+		local y = 2.5
+		assert(
+			near(Shot.lift(y + offset, 0, offset, scale), y * (scale - 1)),
+			"repair feet moved floors"
+		)
+	end
+end
+
 -- A small film: four frames with a place, a turn, and something that is either there or not. The
 -- place jumps at the cut after frame 1.
 local function pack(columns: { { number } }): buffer

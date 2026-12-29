@@ -515,6 +515,17 @@ local function hum(volume: number, seconds: number)
 	TweenService:Create(voice, TweenInfo.new(seconds), { Volume = volume }):Play()
 end
 
+-- A delayed departure can reach us after the doors reopened on the arena.
+-- The lobby has its own scene, which gives control back at the end of the ride.
+local previousFloor = floorNow()
+player:GetAttributeChangedSignal("Floor"):Connect(function()
+	local floor = floorNow()
+	if previousFloor == BOSS and floor ~= BOSS and floor ~= LOBBY and not busy then
+		player:SetAttribute("InScene", false)
+	end
+	previousFloor = floor
+end)
+
 -- The doors open again, wherever the player is now.
 local function arrive()
 	hum(0, T.open)

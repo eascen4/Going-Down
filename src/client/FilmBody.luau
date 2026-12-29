@@ -174,7 +174,7 @@ local function make(character: Model, humanoid: Humanoid, root: BasePart): (Body
 				turns[joint] = turnOf(row, name, joint)
 			end
 		end
-		local lift = (at.Y - fit.ground) * (height / STAND - 1)
+		local lift = Shot.lift(at.Y, fit.ground, offset.Y, height / STAND)
 		local eyes = fit.eyes or 0
 		if eyes > 0 and whole then
 			local hips = follow(CFrame.identity, "Root", turns.Root)
