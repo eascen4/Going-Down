@@ -294,7 +294,7 @@ end
 
 remote("ViewFinished").OnServerEvent:Connect(function(player)
 	local session = sessions[player]
-	if session and not session.finished then
+	if session then
 		session.finished = true
 		ready(player)
 	end
@@ -708,7 +708,9 @@ unlock.Triggered:Connect(function(player)
 	publishLuggage(player, room)
 	checkpoint(player, false)
 	task.delay(scene.seconds, function()
-		local now = rootOf(player)
+		-- A replacement root may already be held before its Humanoid is ready.
+		local character = player.Character
+		local now = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if now and trips[player] and trips[player].at == 3 and not trips[player].target then
 			now.Anchored = false
 		end
@@ -879,12 +881,8 @@ collect.OnServerEvent:Connect(function(player, ids)
 		end
 	end
 	player:SetAttribute("Cash", floor.cash)
-	if #paid > 0 then
-		collect:FireClient(player, paid)
-	end
-	if #refused > 0 then
-		-- Put back coins the client took from too far away.
-		drop:FireClient(player, refused, true, false, true)
+	if #paid > 0 or #refused > 0 then
+		collect:FireClient(player, paid, refused)
 	end
 end)
 

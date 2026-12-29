@@ -217,10 +217,15 @@ skip.OnServerEvent:Connect(function(player)
 	if not entry or not fight or not NightGuard.canSkip(fight.phase.kind, wins) then
 		return
 	end
-	-- Leave holds the body until the trip arrives. Ignore a late click on Skip.
+	-- A dead body may still be here until respawn. Leave also holds it until arrival.
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if
 		player:GetAttribute("Floor") ~= Balance.restart.floor
+		or not humanoid
+		or humanoid.Health <= 0
 		or not entry.root
+		or humanoid.RootPart ~= entry.root
 		or entry.root.Anchored
 	then
 		return

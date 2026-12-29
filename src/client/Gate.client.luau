@@ -182,7 +182,7 @@ local function play(started: number)
 	player:SetAttribute("InScene", true)
 	local hidden: { ScreenGui } = {}
 	for _, screen in player:WaitForChild("PlayerGui"):GetChildren() do
-		if screen:IsA("ScreenGui") and screen.Enabled then
+		if screen:IsA("ScreenGui") and screen.Enabled and screen.Name ~= "TravelDoors" then
 			screen.Enabled = false
 			table.insert(hidden, screen)
 		end

@@ -101,17 +101,6 @@ local function resize(coin: Coin, size: number)
 	end
 end
 
--- Show the value the server actually paid, even if the heap grew on the way.
-collect.OnClientEvent:Connect(function(paid: { Info })
-	for _, info in paid do
-		if pending[info.id] then
-			pending[info.id] = nil
-			local text = if info.golden then `GOLDEN! +{info.value}` else `+{info.value}`
-			Popups.show(Vector3.new(info.x, 0.62, info.z), text, info.golden)
-		end
-	end
-end)
-
 -- The circle on the floor that shows how far you reach.
 local anchor = Instance.new("Part")
 anchor.Size = Vector3.one * 0.1
@@ -164,74 +153,87 @@ local function clear()
 end
 
 -- `fresh` starts a new run: whatever lies here is gone.
-drop.OnClientEvent:Connect(
-	function(list: { Info }, returned: boolean, fresh: boolean?, refused: boolean?)
-		if fresh then
-			clear()
+local function showDrops(list: { Info }, returned: boolean, fresh: boolean?, refused: boolean?)
+	if fresh then
+		clear()
+	end
+	local repairing = player:GetAttribute("RepairStarted") :: number?
+	if repairing and workspace:GetServerTimeNow() < repairing + Balance.rideSeconds - 1 then
+		return -- shaken out just before the repair
+	end
+	local now = os.clock()
+	if not returned then
+		local strength = ((level("coins") - 1) / 4 + (level("speed") - 1) / 3) / 2
+		Machine.shake(Balance.rattleSeconds, strength)
+		if not elsewhere() then
+			Sounds.play("rattle", 0.95 + math.random() * 0.1, 0.6 + 0.5 * strength, 1)
 		end
-		local repairing = player:GetAttribute("RepairStarted") :: number?
-		if repairing and workspace:GetServerTimeNow() < repairing + Balance.rideSeconds - 1 then
-			return -- shaken out just before the repair
-		end
-		local now = os.clock()
-		if not returned then
-			local strength = ((level("coins") - 1) / 4 + (level("speed") - 1) / 3) / 2
-			Machine.shake(Balance.rattleSeconds, strength)
-			if not elsewhere() then
-				Sounds.play("rattle", 0.95 + math.random() * 0.1, 0.6 + 0.5 * strength, 1)
-			end
-			if #list > 0 and not elsewhere() then
-				local landing = Balance.rattleSeconds + Balance.coinFlightSeconds * 0.8
-				task.delay(landing, Sounds.play, "clink", 1.25 + math.random() * 0.2, 1, 1)
-			end
-		end
-		for index, info in list do
-			-- A heap that grew, or a coin the server gave back, replaces what is there.
-			if not CoinLooks.showDrop(pending[info.id] == true, refused == true) then
-				continue
-			end
-			pending[info.id] = nil
-			local there = coins[info.id]
-			if there and (there.phase == "wait" or there.phase == "out") then
-				-- Still on its way: it carries on as the bigger heap.
-				for _, part in there.parts do
-					part:Destroy()
-				end
-				there.value = info.value
-				there.golden = info.golden
-				build(there, info.drops)
-				continue
-			elseif there then
-				for _, part in there.parts do
-					part:Destroy()
-				end
-			end
-			local turn = CFrame.Angles(0, math.random() * math.pi * 2, 0)
-			local rest = CFrame.new(info.x, 0.02, info.z) * turn
-			local coin: Coin = {
-				value = info.value,
-				golden = info.golden,
-				parts = {},
-				offsets = {},
-				radius = nil,
-				height = 0,
-				rest = rest,
-				at = rest,
-				size = 1,
-				phase = if returned then "floor" else "wait",
-				since = now + Balance.rattleSeconds + (index - 1) * 0.16 / #list,
-				from = MOUTH + Vector3.new((math.random() - 0.5) * 3, 0, 0),
-				side = Vector3.zero,
-			}
-			coins[info.id] = coin
-			-- Waiting coins stay under the floor until the machine kicks.
-			build(coin, info.drops)
-			if returned then
-				move(coin, coin.rest)
-			end
+		if #list > 0 and not elsewhere() then
+			local landing = Balance.rattleSeconds + Balance.coinFlightSeconds * 0.8
+			task.delay(landing, Sounds.play, "clink", 1.25 + math.random() * 0.2, 1, 1)
 		end
 	end
-)
+	for index, info in list do
+		-- A heap that grew, or a coin the server gave back, replaces what is there.
+		if not CoinLooks.showDrop(pending[info.id] == true, refused == true) then
+			continue
+		end
+		pending[info.id] = nil
+		local there = coins[info.id]
+		if there and (there.phase == "wait" or there.phase == "out") then
+			-- Still on its way: it carries on as the bigger heap.
+			for _, part in there.parts do
+				part:Destroy()
+			end
+			there.value = info.value
+			there.golden = info.golden
+			build(there, info.drops)
+			continue
+		elseif there then
+			for _, part in there.parts do
+				part:Destroy()
+			end
+		end
+		local turn = CFrame.Angles(0, math.random() * math.pi * 2, 0)
+		local rest = CFrame.new(info.x, 0.02, info.z) * turn
+		local coin: Coin = {
+			value = info.value,
+			golden = info.golden,
+			parts = {},
+			offsets = {},
+			radius = nil,
+			height = 0,
+			rest = rest,
+			at = rest,
+			size = 1,
+			phase = if returned then "floor" else "wait",
+			since = now + Balance.rattleSeconds + (index - 1) * 0.16 / #list,
+			from = MOUTH + Vector3.new((math.random() - 0.5) * 3, 0, 0),
+			side = Vector3.zero,
+		}
+		coins[info.id] = coin
+		-- Waiting coins stay under the floor until the machine kicks.
+		build(coin, info.drops)
+		if returned then
+			move(coin, coin.rest)
+		end
+	end
+end
+drop.OnClientEvent:Connect(showDrops)
+
+-- Show the value the server actually paid, even if the heap grew on the way.
+collect.OnClientEvent:Connect(function(paid: { Info }, refused: { Info })
+	for _, info in paid do
+		if pending[info.id] then
+			pending[info.id] = nil
+			local text = if info.golden then `GOLDEN! +{info.value}` else `+{info.value}`
+			Popups.show(Vector3.new(info.x, 0.62, info.z), text, info.golden)
+		end
+	end
+	if #refused > 0 then
+		showDrops(refused, true, false, true)
+	end
+end)
 
 -- What the sweeper's broom gathers slides into its pile.
 sweep.OnClientEvent:Connect(function(news: { gathered: { number }, x: number, z: number })

@@ -136,11 +136,15 @@ save.Activated:Connect(function()
 	end
 end)
 note.OnClientEvent:Connect(function(saved: boolean)
-	if saved and box.Text == sending then
+	if not saved then
+		status.Text = "Not saved. Check the note."
+	elseif box.Text == sending then
 		box.Text = ""
+		status.Text = "Saved. Anything else?"
+	else
+		status.Text = "Previous note saved. New edits unsaved."
 	end
 	sending = nil
-	status.Text = if saved then "Saved. Anything else?" else "Not saved. Check the note."
 end)
 
 local function toggle()

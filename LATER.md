@@ -287,7 +287,6 @@ Nothing here is needed for the first build in `BRIEF.md`. Don't build from it un
 
 The user asked for this list (27 December 2026). It covers going back to the top after a win. Look up the current state of each before starting.
 
-- **Codex, one fresh review** of the restart, before the next playtest with others. It changes what is saved: tokens, permanent upgrades, lit bulbs and their counts, and rides that end at once. Look at `Restart.luau`, `Saves.luau`, `Perks.luau`, `Victory.luau` and `quick` in `Main.server.luau`: can a win pay twice, or can anything be lost when a save fails, a player leaves or a server stops? The request is described under Reviews in AGENTS.md.
 - **Astra, sound.** All stand-ins; nobody has listened to them:
   - the night running backwards: the tick per jerk, the rush of ticks, the complete silence in the white;
   - the very first view: its ding, the doors, the rain;

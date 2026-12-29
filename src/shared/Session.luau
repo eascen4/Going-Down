@@ -1,9 +1,10 @@
--- Pure UpdateAsync transforms. A nil result cancels the write.
+-- Starting a session and the pure UpdateAsync transforms. A nil transform cancels the write.
 local Saves = require("./Saves")
 local Balance = require("./Balance")
 local Session = {}
 export type Record = { version: number, owner: string?, expires: number, data: Saves.Data? }
 
+-- During a paid ending there is no active floor, but the new run must wait for the lobby.
 function Session.canStart(
 	ready: boolean,
 	finished: boolean,

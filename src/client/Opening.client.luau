@@ -198,6 +198,7 @@ local function hideScreens()
 		local ours = screen == gui
 			or string.sub(screen.Name, 1, 7) == "Loading"
 			or screen.Name == "Playtest"
+			or screen.Name == "TravelDoors"
 		if screen:IsA("ScreenGui") and screen.Enabled and not ours then
 			screen.Enabled = false
 			table.insert(hidden, screen)
