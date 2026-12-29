@@ -92,6 +92,16 @@ test("a glimpse of the light costs nothing", function()
 	assert(fight.hearts == 3, "expected fight.hearts == 3")
 end)
 
+test("finishing during a warning cancels the next sweep, but not one already on", function()
+	local fight = new()
+	untilPhase(fight, "sweep")
+	local phase = fight.phase
+	phase.done = phase.warn - 0.1
+	assert(not NightGuard.beamAt(rules, phase, phase.warn + 0.1).on, "unwarned sweep")
+	phase.done = phase.warn + 0.1
+	assert(NightGuard.beamAt(rules, phase, phase.warn + 0.2).on, "cut off a sweep")
+end)
+
 test("every pillar hides you through a sweep", function()
 	for seed = 1, 12 do
 		for index = 1, rules.sweep.pillars do

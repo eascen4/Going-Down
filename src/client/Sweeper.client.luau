@@ -97,14 +97,14 @@ local function rattlePipe()
 	for index, wait in { 0, 0.13, 0.36, 0.52, 0.8, 0.94 } do
 		task.delay(wait, function()
 			if byThePipe() then
-				Sounds.play("clink", 1.1 - index * 0.07 + math.random() * 0.1, loud)
+				Sounds.onFloor(2, "clink", 1.1 - index * 0.07 + math.random() * 0.1, loud)
 				pipeShake = 0
 			end
 		end)
 	end
 	task.delay(1.15, function()
 		if byThePipe() then
-			Sounds.play("thump", 1.5, 0.35 * loud)
+			Sounds.onFloor(2, "thump", 1.5, 0.35 * loud)
 		end
 	end)
 end
@@ -122,7 +122,7 @@ sweep.OnClientEvent:Connect(function(news: News)
 			Popups.show(GRATE + Vector3.new(0, 1.5, 0), `+{Format.number(news.poured)}`, false)
 			for index = 0, 3 do
 				local loud = 0.9 * loudness(GRATE)
-				task.delay(index * 0.24, Sounds.play, "clink", 1.2 - index * 0.12, loud)
+				task.delay(index * 0.24, Sounds.onFloor, 1, "clink", 1.2 - index * 0.12, loud)
 			end
 		elseif floorNow() == 2 then
 			task.delay(0.6, rattlePipe)
@@ -204,7 +204,7 @@ local function build()
 	local made = Ghost.new()
 	made.onStroke = function()
 		if floorNow() == 1 and not player:GetAttribute("InScene") then
-			Sounds.play("broom", 0.7 + math.random() * 0.1, loudness(made.at.Position))
+			Sounds.onFloor(1, "broom", 0.7 + math.random() * 0.1, loudness(made.at.Position))
 		end
 	end
 	ghost = made

@@ -19,6 +19,10 @@ export type News = { leg: Leg?, gathered: { number }, poured: number }
 
 local Sweeper = {}
 
+function Sweeper.changed(news: News, before: number, after: number): boolean
+	return news.leg ~= nil or #news.gathered > 0 or before ~= after
+end
+
 function Sweeper.new(rules: Rules, floor: Floor)
 	local grate, room = rules.grate, rules.room
 	local sweeper = {

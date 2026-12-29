@@ -266,7 +266,8 @@ local function catch(): (Vector3?, CFrame?)
 	local held = who.root.CFrame.Rotation * CFrame.Angles(math.rad(80), 0, 0)
 		+ at
 		+ who.root.CFrame.LookVector * -0.12
-	return at, if frame >= clip.marks.blow and frame < letsGo then held else nil
+	return at,
+		if BodyMoves.catching(rolls[player].last, os.clock(), frame, letsGo) then held else nil
 end
 
 -- Rolling -------------------------------------------------------------------------------------
@@ -318,7 +319,7 @@ local function land(now: number)
 	-- return stroke, so a fast Auto roll can begin under the previous tail.
 	if done.drew then
 		Sounds.voice("draw"):Stop()
-		task.delay(0.08, Sounds.play, "sigh", 1, 1)
+		task.delay(0.08, Sounds.onFloor, 4, "sigh", 1, 1)
 	end
 	Sounds.play(
 		"stamp",
@@ -329,7 +330,7 @@ local function land(now: number)
 		Sounds.play("ironRoom", 0.98 - 0.16 * strength, strength)
 	end
 	for _, note in BadgeAudio.notes(index, done.new) do
-		task.delay(note.after, Sounds.play, "tine", note.pitch, note.volume)
+		task.delay(note.after, Sounds.onFloor, 4, "tine", note.pitch, note.volume)
 	end
 end
 
@@ -411,6 +412,11 @@ end
 player:GetAttributeChangedSignal("AutoRoll"):Connect(showAuto)
 showAuto()
 BadgeBook.changed:Connect(showPrice)
+player:GetAttributeChangedSignal("Cash"):Connect(function()
+	if menu.Visible and canPay() then
+		showPrice()
+	end
+end)
 
 -- Something to look at before the first roll.
 local function deal()

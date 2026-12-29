@@ -63,6 +63,18 @@ test("The gate takes a full hold and the whole price in keys, once", function()
 	assert(not room:finishHold(20 + T.hold, T) and room.keys == cost, "sold twice")
 end)
 
+test("partial bites are reported even when the heap stays", function()
+	math.randomseed(1)
+	local floor = floorWith(1, 100)
+	local sweeper = Sweeper.new(rules, floor)
+	untilMode(sweeper, "push")
+	local before = sweeper.drops
+	local news = sweeper:advance(0.1)
+	assert(sweeper.drops > before and not news.leg and #news.gathered == 0, "no partial bite")
+	assert(Sweeper.changed(news, before, sweeper.drops), "invisible pile")
+	assert(worthOf(floor, sweeper) == 300, "changed value")
+end)
+
 test("It pushes coins to the grate, and they pay only once they drop through", function()
 	math.randomseed(1)
 	local floor = floorWith(60, 60)

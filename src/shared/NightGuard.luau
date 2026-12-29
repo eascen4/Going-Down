@@ -141,6 +141,10 @@ function NightGuard.beamAt(rules: Rules, phase: Phase, t: number): Beam
 		local across = share((t - starts) / phase.each) * 2 - 1
 		aim += phase.ways[index] * across * math.rad(rules.sweepHalf)
 	end
+	-- A sweep already under way can finish. No new one starts after the repair.
+	if phase.done and starts > phase.done then
+		return { on = false, aim = aim, half = half }
+	end
 	if t >= starts and t < ends and t < phase.seconds then
 		return { on = true, aim = aim, half = half }
 	end

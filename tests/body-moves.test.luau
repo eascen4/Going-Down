@@ -138,6 +138,32 @@ for _, seconds in Balance.floorFour.upgrades[2].values do
 		assert(BodyMoves.badgeFrame(roll, stops + 9) > clip.frames, "never ends")
 	end
 end
+local rolls = assert(require("../src/shared/Perks").item("shopRolls"), "missing perk")
+for _, boost in rolls.values do
+	for _, base in Balance.floorFour.upgrades[2].values do
+		local seconds = base / boost
+		for _, strength in { 0, 0.4, 1 } do
+			local last = BodyMoves.roll(0, seconds, strength)
+			local nextRoll = BodyMoves.roll(seconds, seconds, 0)
+			local caught = last.stops + last.lands
+			assert(caught + 0.05 < nextRoll.stops, "next blow cuts off catch")
+			if caught >= seconds then
+				local doing = BodyMoves.playing(last, nextRoll, caught, rare.frames)
+				local frame = BodyMoves.badgeFrame(doing, caught)
+				assert(
+					BodyMoves.catching(
+						last,
+						caught,
+						frame,
+						if doing.rare then rare.frames - 1 else 105
+					),
+					"hand left early"
+				)
+			end
+		end
+	end
+end
+
 -- A rare badge is enjoyed to its end, but he ducks in time for the next blow. A common one makes way.
 local function playing(last: BodyMoves.Roll?, now: BodyMoves.Roll, at: number): BodyMoves.Roll
 	return BodyMoves.playing(last, now, at, rare.frames)

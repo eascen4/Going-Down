@@ -60,6 +60,12 @@ test("the first win pays a few tokens and starts the run over", function()
 	assert(after.at == 0, "not in the lobby")
 end)
 
+test("muting music survives a win and a rejoin", function()
+	local data = ready(5)
+	data.musicOff = true
+	assert(Saves.new(Restart.win(data, NOW)).musicOff, "win unmuted music")
+end)
+
 test("badges and the worn one stay", function()
 	local after = Restart.win(ready(5), NOW)
 	assert(after.four.worn == "housekeeper", "the worn badge is gone")

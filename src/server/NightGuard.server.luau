@@ -169,12 +169,14 @@ RunService.Heartbeat:Connect(function(dt)
 				paid = false,
 			}
 		entries[player] = entry
-		if entry.paid and entry.root ~= root then
-			finish(player) -- they started over with a new body in the middle of the ending
-			continue
-		end
 		local at = root.Position - CENTER
-		if entry.root ~= root or at.Magnitude > 150 then
+		if entry.paid and entry.root ~= root then
+			-- Keep the paid ending and clock running across character resets.
+			entry.root = root
+			root.CFrame = if entry.fight.phase.kind == "back"
+				then CFrame.new(CENTER + Vector3.new(0, 3.2, -9))
+				else START
+		elseif not entry.paid and (entry.root ~= root or at.Magnitude > 150) then
 			start(player, entry, root)
 			continue
 		end

@@ -2,6 +2,8 @@
 local Players = game:GetService("Players")
 local Storage = game:GetService("ReplicatedStorage")
 local Balance = require(Storage:WaitForChild("Shared"):WaitForChild("Balance"))
+local Perks = require(Storage.Shared:WaitForChild("Perks"))
+local Boosts = require(script.Parent:WaitForChild("Boosts"))
 local Format = require(script.Parent:WaitForChild("Format"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
 local player = Players.LocalPlayer
@@ -194,6 +196,7 @@ type Money = { attribute: string, word: string }
 local COINS: Money = { attribute = "Cash", word = "coins" }
 local KEYS: Money = { attribute = "Keys", word = "keys" }
 local function column(
+	number: number,
 	back: Frame,
 	index: number,
 	upgrade: Balance.Upgrade,
@@ -243,7 +246,7 @@ local function column(
 			elseif key == "rare" or key == "worth" or key == "badgeLuck" then
 				return `×{n}`
 			end
-			return tostring(n)
+			return tostring(Perks.boardValue(key, n, Boosts.value))
 		end
 		local nextValue = upgrade.values[level + 1]
 		effect.Text = value(upgrade.values[level])
@@ -254,7 +257,7 @@ local function column(
 		button.TextColor3 = if ready then dark else muted
 		button.AutoButtonColor = ready
 		if level > known then
-			Sounds.play("press")
+			Sounds.onFloor(number, "press")
 		end
 		known = level
 	end
@@ -277,6 +280,7 @@ local function column(
 end
 
 local function hang(
+	number: number,
 	part: BasePart,
 	board: { name: string, items: { Balance.Upgrade } },
 	inside: Inside,
@@ -293,7 +297,7 @@ local function hang(
 	gui.CanvasSize = Vector2.new(width, 420)
 	local back = box(gui, 0, 0, width, 420, dark)
 	for i, upgrade in board.items do
-		column(back, i, upgrade, inside, money)
+		column(number, back, i, upgrade, inside, money)
 	end
 	local border = box(back, 9, 9, width - 18, 402, dark)
 	border.BackgroundTransparency = 1
@@ -313,13 +317,14 @@ local function hang(
 	return gui
 end
 for _, board in Balance.boards do
-	hang(wall:WaitForChild(board.name) :: BasePart, board, Balance.inBoardRange, COINS)
+	hang(1, wall:WaitForChild(board.name) :: BasePart, board, Balance.inBoardRange, COINS)
 end
 
 -- Floor two's board stays dark until the first bulb, so nothing glows in the arrival.
 local two = Balance.floorTwo
 local below = workspace:WaitForChild("FloorTwo"):WaitForChild("UpgradeBoard")
 local lower = hang(
+	2,
 	below:WaitForChild("Panel") :: BasePart,
 	{ name = two.upgradeBoard, items = two.upgrades },
 	function(x, y, z)
@@ -334,6 +339,7 @@ end)
 local three = Balance.floorThree
 local deepest = workspace:WaitForChild("FloorThree"):WaitForChild("UpgradeBoard")
 hang(
+	3,
 	deepest:WaitForChild("Panel") :: BasePart,
 	{ name = three.upgradeBoard, items = three.upgrades },
 	function(x, y, z)
@@ -345,6 +351,7 @@ hang(
 local four = Balance.floorFour
 local press = workspace:WaitForChild("FloorFour"):WaitForChild("UpgradeBoard")
 hang(
+	4,
 	press:WaitForChild("Panel") :: BasePart,
 	{ name = four.upgradeBoard, items = four.upgrades },
 	function(x, y, z)
@@ -356,6 +363,7 @@ hang(
 -- A sign with one big price: how close you are, and a bell once you can pay. The prompt beside it,
 -- made by the server, takes the payment.
 local function priceSign(
+	number: number,
 	plate: BasePart,
 	prompt: ProximityPrompt,
 	money: Money,
@@ -398,9 +406,9 @@ local function priceSign(
 			rang = true
 			-- The gate only leads to the ghost. Its elevator rings after that scene.
 			if money == COINS then
-				Sounds.ready()
+				Sounds.ready(number)
 			else
-				Sounds.play("bell")
+				Sounds.onFloor(number, "bell")
 			end
 		end
 	end)
@@ -415,6 +423,7 @@ local function repairSign(
 )
 	local call = hall:WaitForChild("Elevator"):WaitForChild("CallButton")
 	priceSign(
+		if hall == floor then 1 else 2,
 		hall:WaitForChild("RepairSign"):WaitForChild("Plate") :: BasePart,
 		call:WaitForChild("Repair") :: ProximityPrompt,
 		COINS,
@@ -444,6 +453,7 @@ end)
 local cellar = workspace:WaitForChild("FloorThree")
 local lock = cellar:WaitForChild("Cage"):WaitForChild("Gate"):WaitForChild("LockPlate")
 priceSign(
+	3,
 	cellar:WaitForChild("GateSign"):WaitForChild("Plate") :: BasePart,
 	lock:WaitForChild("Unlock") :: ProximityPrompt,
 	KEYS,

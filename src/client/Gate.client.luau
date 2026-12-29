@@ -366,9 +366,9 @@ local function play(started: number)
 	while not comeBack do
 		RunService.PreRender:Wait()
 	end
-	Sounds.ready()
+	Sounds.ready(3)
 	task.wait(0.7)
-	Sounds.play("doors", 0.9, 0.8)
+	Sounds.onFloor(3, "doors", 0.9, 0.8)
 	openDoors()
 end
 
@@ -398,7 +398,7 @@ quickPaid.OnClientEvent:Connect(function(number: number)
 	if number ~= 4 then
 		return
 	end
-	Sounds.play("press", 0.7, 1.4)
+	Sounds.onFloor(3, "press", 0.7, 1.4)
 	local started = os.clock()
 	local function during(seconds: number, change: (number) -> ())
 		local t
@@ -413,7 +413,7 @@ quickPaid.OnClientEvent:Connect(function(number: number)
 		swing(3 * jump, smooth(0, 0.12, t))
 	end)
 	swing(0, 1)
-	Sounds.ready()
+	Sounds.ready(3)
 	started = os.clock()
 	during((#needle - 1) / doorMoves.fps, function(t)
 		Cars.setNeedle(car, Moves.at(needle, t * doorMoves.fps)[1])

@@ -117,7 +117,7 @@ local function refresh(new: boolean)
 			filled += 1
 			fill(slots[filled], badge.name, new)
 			if new then
-				Sounds.play("press", 0.8, 0.5)
+				Sounds.onFloor(4, "press", 0.8, 0.5)
 			end
 			if filled == SLOTS then
 				-- A moment after the last plate has slid in.
@@ -125,7 +125,7 @@ local function refresh(new: boolean)
 					enough = true
 					offer()
 					if new then
-						Sounds.ready()
+						Sounds.ready(4)
 					end
 				end)
 			end

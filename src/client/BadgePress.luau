@@ -13,7 +13,7 @@ local BadgePress = {}
 -- In seconds and studs. `strength` runs from 0 for everyday badges to 1 for the rare half.
 local FALL = 0.085
 local LIFT, LIFT_RARE = 0.28, 0.3
-local HOLD, HOLD_RARE = BodyMoves.press.hold, BodyMoves.press.holdRare
+local HOLD = BodyMoves.press.hold
 local RISE = 0.42
 local WAIT, FLY = BodyMoves.press.wait, BodyMoves.press.fly
 -- How large the badge still is in the player's hand.
@@ -38,6 +38,7 @@ type Stroke = {
 	stops: number,
 	hit: number,
 	-- Faster rolls leave less time for the way back and the badge.
+	hold: number,
 	pace: number,
 	strength: number,
 	color: Color3,
@@ -155,11 +156,13 @@ function BadgePress.new(room: Instance)
 
 	-- The names start sliding and stop at `stops`; the next roll can come after `seconds`.
 	function press.roll(key: string, name: string, strength: number, stops: number, seconds: number)
+		local hold, pace = BodyMoves.stroke(seconds, strength)
 		winding = {
 			started = os.clock(),
 			stops = stops,
 			hit = 0,
-			pace = BodyMoves.pace(seconds),
+			hold = hold,
+			pace = pace,
 			strength = strength,
 			color = BadgeBook.color(key),
 			name = name,
@@ -173,7 +176,7 @@ function BadgePress.new(room: Instance)
 		if not at then
 			return
 		end
-		at.hit = now
+		at.hit = math.min(now, at.stops)
 		winding, struck = nil, at
 		label.Text = at.name
 		local size = 84
@@ -209,7 +212,7 @@ function BadgePress.new(room: Instance)
 	local function ramAt(now: number): number
 		local where = 0
 		if struck then
-			local after = now - struck.hit - (HOLD + HOLD_RARE * struck.strength)
+			local after = now - struck.hit - struck.hold
 			where = -depth * (1 - spring(after / (RISE * struck.pace)))
 		end
 		if winding then
@@ -227,7 +230,7 @@ function BadgePress.new(room: Instance)
 
 	-- Out from under the press, up, and into the player's hand, which holds it for a while.
 	local function fly(at: Stroke, since: number, heart: Vector3?, held: CFrame?)
-		local start = (HOLD + HOLD_RARE * at.strength) + WAIT * at.pace
+		local start = at.hold + WAIT * at.pace
 		local k = (since - start) / (FLY * at.pace)
 		local inHand = k >= 1 and held ~= nil
 		local gone = not inHand and (k >= 1 or heart == nil)

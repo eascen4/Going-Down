@@ -945,8 +945,10 @@ local function crank(player: Player, trip: Trip, dt: number)
 end
 
 local function runSweeper(player: Player, floor: Floor, dt: number)
-	local news = sessions[player].state.sweeper:advance(dt)
-	if news.leg or #news.gathered > 0 then
+	local sweeper = sessions[player].state.sweeper
+	local before = sweeper.drops
+	local news = sweeper:advance(dt)
+	if Sweeper.changed(news, before, sweeper.drops) then
 		showSweeper(player, news, 0)
 	end
 	if news.poured > 0 then

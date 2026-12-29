@@ -179,13 +179,14 @@ local function fly(rank: number, amount: number, side: number, lift: number)
 	socket.lit = true
 	local bulb, mark, flash = show(rank, amount, new)
 	-- Deeper for rarer bulbs, with a bell under the rarest.
-	Sounds.play(
+	Sounds.onFloor(
+		2,
 		"clink",
 		(if new then 1.1 else 1.6) - 0.13 * rank,
 		if new then 1.4 elseif amount > 0 then 0.8 else 0.35
 	)
 	if rank >= 4 and amount > 0 then
-		Sounds.play("bell", 0.95 - 0.08 * rank, 0.5)
+		Sounds.onFloor(2, "bell", 0.95 - 0.08 * rank, 0.5)
 	end
 	local row = Vector3.new(side, lift, 0)
 	local burst = 0.3 + 0.12 * rank
@@ -222,12 +223,12 @@ local function fly(rank: number, amount: number, side: number, lift: number)
 			local power = Moves.at(glow, t * FPS)[1]
 			if power > 0.5 and not clicked then
 				clicked = true
-				Sounds.play("press", 0.8, 0.8)
+				Sounds.onFloor(2, "press", 0.8, 0.8)
 			end
 			setSocket(socket, power, if t < marks.seated + 0.05 then 0 else power)
 			if t >= marks.on and mark.Name == "Mark" then
 				mark.Name = "Lit"
-				Sounds.play("bell", if socket.name == "Window" then 0.8 else 1.1, 0.6)
+				Sounds.onFloor(2, "bell", if socket.name == "Window" then 0.8 else 1.1, 0.6)
 			end
 		end)
 		setSocket(socket, 1)
@@ -481,7 +482,7 @@ RunService.PreRender:Connect(function(dt)
 		if turn > lastTurn then
 			lastTurn = turn
 			if speed > 0.01 then
-				Sounds.play("press", 0.5 + 0.1 * (turn % 2), 0.18 * speed)
+				Sounds.onFloor(2, "press", 0.5 + 0.1 * (turn % 2), 0.18 * speed)
 			end
 		end
 	end
@@ -492,7 +493,7 @@ RunService.PreRender:Connect(function(dt)
 		motor = voice
 	end
 	if voice then
-		voice.Volume = 0.3 * speed
+		voice.Volume = if player:GetAttribute("Floor") == 2 then 0.3 * speed else 0
 		voice.PlaybackSpeed = 0.3 + 0.16 * speed * math.sqrt(pace.values[1] / findSeconds())
 	end
 

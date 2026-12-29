@@ -169,11 +169,11 @@ drop.OnClientEvent:Connect(function(list: { Info }, returned: boolean, fresh: bo
 		local strength = ((level("coins") - 1) / 4 + (level("speed") - 1) / 3) / 2
 		Machine.shake(Balance.rattleSeconds, strength)
 		if not elsewhere() then
-			Sounds.play("rattle", 0.95 + math.random() * 0.1, 0.6 + 0.5 * strength)
+			Sounds.play("rattle", 0.95 + math.random() * 0.1, 0.6 + 0.5 * strength, 1)
 		end
 		if #list > 0 and not elsewhere() then
 			local landing = Balance.rattleSeconds + Balance.coinFlightSeconds * 0.8
-			task.delay(landing, Sounds.play, "clink", 1.25 + math.random() * 0.2, 1)
+			task.delay(landing, Sounds.play, "clink", 1.25 + math.random() * 0.2, 1, 1)
 		end
 	end
 	for index, info in list do

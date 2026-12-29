@@ -670,6 +670,9 @@ began.OnClientEvent:Connect(function(newPhase: NightGuard.Phase, started: number
 	local fresh = not old or math.abs(started - startedAt) > 0.25 or old.kind ~= newPhase.kind
 	phase, startedAt = newPhase, started
 	if fresh then
+		if old and old.kind == "turn" and newPhase.kind == "enter" then
+			Sounds.stop("blackout")
+		end
 		hint.Text = HINTS[newPhase.kind] or ""
 		local scene = NightGuard.canSkip(newPhase.kind, tonumber(player:GetAttribute("Run")) or 0)
 		skipButton.Visible, skipping.Enabled = scene, scene
@@ -896,17 +899,22 @@ end
 -- Afterwards the player looks `toward` a place, or on from where the scene ended.
 local function hold(on: boolean, toward: Vector3?, from: CFrame?)
 	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-	if on and not held and humanoid then
+	if on and humanoid and held ~= humanoid then
+		if not held then
+			view = camera.FieldOfView
+		end
 		held = humanoid
 		walk, leap, jumpHeight = humanoid.WalkSpeed, humanoid.JumpPower, humanoid.JumpHeight
 		humanoid.WalkSpeed, humanoid.JumpPower, humanoid.JumpHeight = 0, 0, 0
-		view = camera.FieldOfView
 		camera.CameraType = Enum.CameraType.Scriptable
 	elseif not on and held then
 		held.WalkSpeed, held.JumpPower, held.JumpHeight = walk, leap, jumpHeight
 		held = nil
 		camera.FieldOfView = view
 		camera.CameraType = Enum.CameraType.Custom
+		if humanoid then
+			camera.CameraSubject = humanoid
+		end
 		local root = humanoid and humanoid.RootPart
 		if root and from then
 			release(from, root.Position + Vector3.new(0, 1.5, 0))

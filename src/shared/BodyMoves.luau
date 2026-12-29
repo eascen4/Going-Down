@@ -98,13 +98,21 @@ local function lands(strength: number, pace: number): number
 	return press.hold + press.holdRare * strength + (press.wait + press.fly) * pace
 end
 
+-- Leave the last quarter of a short Auto cycle for the catch and the next wind-up.
+function BodyMoves.stroke(seconds: number, strength: number): (number, number)
+	local pace = BodyMoves.pace(seconds)
+	local scale = math.min(1, seconds * 0.75 / lands(strength, pace))
+	return (BodyMoves.press.hold + BodyMoves.press.holdRare * strength) * scale, pace * scale
+end
+
 -- `strength` runs from 0 for everyday badges to 1.
 function BodyMoves.roll(now: number, seconds: number, strength: number): Roll
 	local rare = strength > 0
+	local hold, pace = BodyMoves.stroke(seconds, strength)
 	return {
 		started = now,
 		stops = now + seconds * SLIDE,
-		lands = lands(strength, BodyMoves.pace(seconds)),
+		lands = hold + (BodyMoves.press.wait + BodyMoves.press.fly) * pace,
 		recorded = lands(if rare then 1 else 0, 1),
 		rare = rare,
 	}
@@ -133,6 +141,14 @@ function BodyMoves.playing(last: Roll?, roll: Roll, now: number, rareFrames: num
 		return last
 	end
 	return roll
+end
+
+-- A common pose can make way for Auto's next wind-up while its badge is still flying.
+function BodyMoves.catching(last: Roll?, now: number, frame: number, letsGo: number): boolean
+	if last and now >= last.stops and now < last.stops + last.lands + 0.05 then
+		return true
+	end
+	return frame >= BLOW and frame < letsGo
 end
 
 -- An arm that has to reach something ----------------------------------------------------------------

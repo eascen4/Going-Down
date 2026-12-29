@@ -75,6 +75,7 @@ function Restart.win(data: Saves.Data, now: number): Saves.Data?
 	end
 	local fresh = Saves.snapshot(Saves.new(), now)
 	fresh.at = 0
+	fresh.musicOff = data.musicOff
 	fresh.four = { badges = table.clone(four.badges), worn = four.worn }
 	fresh.run = {
 		wins = before.wins + 1,

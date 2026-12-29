@@ -220,13 +220,29 @@ function Sounds.music(on: boolean, seconds: number)
 	TweenService:Create(musicOutput, TweenInfo.new(seconds), goal):Play()
 end
 
-function Sounds.play(name: string, pitch: number?, loudness: number?)
+-- Reused voices lose their old floor when they play again. A room sound already
+-- ringing when the player leaves must stop too, without cutting off the travel bell.
+local rooms: { [AudioPlayer]: number } = {}
+player:GetAttributeChangedSignal("Floor"):Connect(function()
+	for voice, floor in rooms do
+		if player:GetAttribute("Floor") ~= floor then
+			voice:Stop()
+			rooms[voice] = nil
+		end
+	end
+end)
+
+function Sounds.play(name: string, pitch: number?, loudness: number?, floor: number?)
+	if floor and player:GetAttribute("Floor") ~= floor then
+		return
+	end
 	local clip = clips[name]
 	if player:GetAttribute("Loading") or (clip.badgeRoom and not inBadgeRoom) then
 		return
 	end
 	nextVoice[name] = nextVoice[name] % clip.voices + 1
 	local voice = voices[name][nextVoice[name]]
+	rooms[voice] = floor
 	local volume = clip.volume * (loudness or 1)
 	voice:Stop()
 	voice.TimePosition = 0
@@ -252,6 +268,13 @@ function Sounds.play(name: string, pitch: number?, loudness: number?)
 	end
 end
 
+-- Check when the sound is due, including delayed hits and chimes.
+function Sounds.onFloor(floor: number, name: string, pitch: number?, loudness: number?)
+	if not player:GetAttribute("InScene") then
+		Sounds.play(name, pitch, loudness, floor)
+	end
+end
+
 -- Starts it this many seconds in, to join a scene that has already begun.
 function Sounds.join(name: string, seconds: number)
 	Sounds.play(name)
@@ -260,9 +283,9 @@ end
 
 -- The way to the next floor is there: enough coins or badges for a repair, or the elevator that comes
 -- back after the gate scene. Two quick high strikes, heard nowhere else. A stand-in until it gets its own recording.
-function Sounds.ready()
-	Sounds.play("ready", 1.5)
-	task.delay(0.16, Sounds.play, "ready", 2, 1)
+function Sounds.ready(floor: number)
+	Sounds.onFloor(floor, "ready", 1.5)
+	task.delay(0.16, Sounds.onFloor, floor, "ready", 2, 1)
 end
 
 -- Coins picked up in a row walk up and down a five-note scale, so a sweep sounds like a tune
@@ -275,14 +298,14 @@ function Sounds.coin(golden: boolean)
 		run = 0
 	end
 	if golden then
-		Sounds.play("coin", 0.75, 1.6)
-		task.delay(0.07, Sounds.play, "coin", 1.12, 1.4)
-		task.delay(0.14, Sounds.play, "coin", 1.5, 1.3)
+		Sounds.onFloor(1, "coin", 0.75, 1.6)
+		task.delay(0.07, Sounds.onFloor, 1, "coin", 1.12, 1.4)
+		task.delay(0.14, Sounds.onFloor, 1, "coin", 1.5, 1.3)
 	elseif now - lastCoin > 0.05 then
 		local round = 2 * (#scale - 1)
 		local place = run % round
 		local note = scale[(if place < #scale then place else round - place) + 1]
-		Sounds.play("coin", 0.8 * 2 ^ (note / 12), math.max(0.6, 1 - run * 0.03))
+		Sounds.onFloor(1, "coin", 0.8 * 2 ^ (note / 12), math.max(0.6, 1 - run * 0.03))
 		run += 1
 	else
 		return

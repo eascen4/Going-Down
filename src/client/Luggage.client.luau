@@ -263,7 +263,8 @@ local function slide(bag: Bag, now: number)
 		bag.sliding = false
 		CaseModel.put(bag.case, bag.rest, Vector3.one * bag.size)
 		if here() then
-			Sounds.play(
+			Sounds.onFloor(
+				3,
 				"land",
 				0.9 + math.random() * 0.25,
 				if bag.kind == "trunk" then 1.8 else 0.7 * bag.size
@@ -491,7 +492,7 @@ local function flyKeys(dt: number, root: BasePart?)
 				local now = os.clock()
 				if now - lastJingle > 0.07 then
 					lastJingle = now
-					Sounds.play("keys", 1.05 + math.random() * 0.3, 0.8)
+					Sounds.onFloor(3, "keys", 1.05 + math.random() * 0.3, 0.8)
 				end
 				continue
 			end
@@ -748,7 +749,7 @@ local function strike(hits: { FloorThree.Hit })
 			CaseModel.put(bag.case, bag.rest, Vector3.one * bag.size)
 			bag.case.model.Parent = folder
 			before:Destroy()
-			Sounds.play("clink", 0.7, 0.8)
+			Sounds.onFloor(3, "clink", 0.7, 0.8)
 		end
 		if pay then
 			bags[hit.id] = nil
@@ -766,20 +767,20 @@ local function strike(hits: { FloorThree.Hit })
 		end
 	end
 	if ordinary then
-		Sounds.play("thump", (if big then 0.55 else 0.72) + math.random() * 0.16, 1)
+		Sounds.onFloor(3, "thump", (if big then 0.55 else 0.72) + math.random() * 0.16, 1)
 	end
 	if trunk then
-		Sounds.play("jam", 0.75 + math.random() * 0.1, 0.45)
-		Sounds.play("keys", 0.7, 0.35) -- something rattles inside
+		Sounds.onFloor(3, "jam", 0.75 + math.random() * 0.1, 0.45)
+		Sounds.onFloor(3, "keys", 0.7, 0.35) -- something rattles inside
 	end
 	if crowd > 0 then
 		-- The locks snap, then the cloth.
-		Sounds.play("press", 1.5 + math.random() * 0.2, 0.7)
-		Sounds.play("rip", 0.85 + math.random() * 0.25, 1)
+		Sounds.onFloor(3, "press", 1.5 + math.random() * 0.2, 0.7)
+		Sounds.onFloor(3, "rip", 0.85 + math.random() * 0.25, 1)
 	end
 	if trunkBurst then
-		Sounds.play("crack", 0.8, 1)
-		Sounds.play("bell", 0.75, 0.5)
+		Sounds.onFloor(3, "crack", 0.8, 1)
+		Sounds.onFloor(3, "bell", 0.75, 0.5)
 		lampAge = 0
 	end
 end

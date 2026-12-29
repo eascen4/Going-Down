@@ -1,6 +1,19 @@
 local rules = require("../src/shared/Balance")
 local FloorOne = require("../src/shared/FloorOne")
 
+local Perks = require("../src/shared/Perks")
+local function boost(key: string)
+	return Perks.value({ shopBulbs = 4, shopRolls = 3 }, key)
+end
+assert(Perks.boardValue("crank", 2.2, boost) == 0.88, "crank seconds")
+assert(Perks.boardValue("crank", 1.6, boost) == 0.64, "next crank seconds")
+assert(Perks.boardValue("rolls", 1.1, boost) == 0.55, "roll seconds")
+assert(Perks.boardValue("rolls", 0.8, boost) == 0.4, "next roll seconds")
+assert(Perks.boardValue("rolls", 0.8, function()
+	return 2.5
+end) == 0.32, "fastest roll")
+assert(Perks.boardValue("speed", 1.6, boost) == 1.6, "changed floor one")
+
 local expected = { { "coins", "speed", "reach" }, { "value", "golden" } }
 assert(rules.boards and #rules.boards == 2, "expected two upgrade boards")
 local floor = FloorOne.new(rules, math.random)

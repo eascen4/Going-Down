@@ -26,6 +26,15 @@ function Perks.value(owned: Owned, key: string): number
 	return items[key].values[Perks.level(owned, key)]
 end
 
+-- Seconds on both sides of a board's upgrade arrow, rounded for the sign.
+function Perks.boardValue(key: string, value: number, boost: (string) -> number): number
+	if key == "crank" or key == "rolls" then
+		local pace = boost(if key == "crank" then "shopBulbs" else "shopRolls")
+		return math.round(value / pace * 100) / 100
+	end
+	return value
+end
+
 -- Whether a save may say this.
 function Perks.valid(owned: any): boolean
 	if type(owned) ~= "table" then
